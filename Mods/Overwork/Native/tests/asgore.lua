@@ -123,12 +123,21 @@ function Update()
     if frames == 1 then
         local onHit = wave.OnHit
         wave.OnHit = function(bullet)
+            -- A stationary soul can lose enough maximum HP to make a red hit lethal.
+            if not Player.isHurting and Player.maxhp <= 33 then
+                Player.SetMaxHPShift(99, 0, true, false, false)
+                Player.hp = Player.maxhp
+            end
             local before, maximum = Player.hp, Player.maxhp
             local kind = bullet.GetVar("type")
             onHit(bullet)
             contacts = contacts + 1
             local weapon = wave.scriptname == "ASGORE_phase1_tridentswing" or kind == "1hit" or kind == "red"
-            local lostMax = weapon and Player.hp < before and 2 or 0
+            local red = kind == "red" or (wave.scriptname == "ASGORE_phase1_tridentswing" and bullet.GetVar("color") == 3)
+            local capLoss = 1
+            if weapon then capLoss = red and 10 or 4
+            elseif kind == "stream" then capLoss = 3 end
+            local lostMax = Player.hp < before and capLoss or 0
             assert(Player.maxhp == math.max(1, maximum - lostMax), "wrong HATE on " .. wave.scriptname)
             if Player.hp < before then
                 local loss = before - Player.hp
@@ -136,7 +145,8 @@ function Update()
                     local expected = {["1hit"] = 5, stream = 4, fire = 1}
                     assert(loss == expected[bullet.GetVar("type")])
                 elseif wave.scriptname == "ASGORE_phase1_tridentswing_2" then
-                    assert(loss == (bullet.GetVar("type") == 1 and 1 or 33))
+                    assert(loss == (kind == 1 and 1 or 33),
+                           ("unexpected %s hit at %g/%g HP: lost %g"):format(tostring(kind), before, maximum, loss))
                 else
                     local color = bullet.GetVar("color")
                     assert((color == 1 and not Player.isMoving and loss == 6) or

@@ -18,9 +18,8 @@ local function startButtonBreak(setBattleButtons)
     UI.Hide(true)
     for _, button in ipairs({UI.fightbtn, act, item, mercy}) do button.alpha = 1 end
 
-    return function()
+    return function(skip)
         age = age + Time.dt
-        local skip = Input.Cancel == 1
         if age < 0.75 and not skip then
             local shake = math.floor(3 * ease((age - 0.35) / 0.4) * math.sin(age * 85))
             act.absx, mercy.absx = actX + shake, mercyX - shake
@@ -61,13 +60,18 @@ return function(cloak, reveal, pages, setBattleButtons)
     cloak.alpha = 0
 
     return function(lang)
+        local skipIntro = Input.Menu == 1
         if updateButtons then
-            if not updateButtons() then return false end
+            if not updateButtons(skipIntro) then return false end
             updateButtons = nil
         end
         local before = elapsed
         elapsed = elapsed + Time.dt
-        if Input.Cancel == 1 and elapsed < 18.2 then elapsed = 18.2 end
+        if skipIntro and elapsed < 18.2 then
+            elapsed = 18.2
+        elseif caption and caption.lineComplete and Input.Confirm == 1 then
+            elapsed = math.max(elapsed, cueTimes[page + 1] or 18.2)
+        end
         local function crossed(time) return before < time and elapsed >= time end
         if crossed(0.32) and elapsed < 18.2 then Audio.PlaySound("asgore_intro_bell", 0.7) end
         if elapsed < 18.2 then

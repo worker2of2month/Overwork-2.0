@@ -10,7 +10,7 @@ function EncounterStarting()
         local sprite = create(name, ...)
         if name == "px" then lastMask = sprite end
         if name == "UI/LastStand/hp_full" then burnFill, burnMask = sprite, lastMask end
-        if name == "UI/LastStand/hp_empty" then hateFill, hateMask = sprite, lastMask end
+        if not hateFill and name == "UI/LastStand/hp_empty" then hateFill, hateMask = sprite, lastMask end
         return sprite
     end
     start()
@@ -60,7 +60,7 @@ end
 
 -- Right edges for the health values visited by this replay. The 46-pixel
 -- texture has 43 interior columns, with one reserved at each nonempty end.
-local edge = {[1]=2, [2]=3, [3]=3, [55]=25, [74]=33, [75]=34, [89]=40, [91]=41, [94]=42, [95]=42, [97]=43}
+local edge = {[1]=2, [2]=3, [7]=4, [51]=23, [70]=31, [71]=32, [74]=33, [75]=34, [76]=34, [91]=41, [94]=42, [95]=42}
 local function checkBar(burning)
     local bar = UI.hpbar.background
     local hpEdge = assert(edge[Player.hp]) * bar.xscale
@@ -89,18 +89,18 @@ local replay = coroutine.create(function()
     health(99, 99)
     spear.SetVar("type", "1hit")
     frame()
-    health(94, 97)
+    health(94, 95)
     -- One stationary projectile remains in contact through recovery.
     for _ = 1, 14 do
         frame()
-        health(94, 97)
+        health(94, 95)
         checkBar(false)
     end
     for _ = 1, 2 do frame() end
-    health(89, 95)
+    health(89, 91)
     spear.Remove()
     Player.Heal(90)
-    health(95, 95)
+    health(91, 91)
     frame()
     checkBar(false)
 
@@ -109,31 +109,31 @@ local replay = coroutine.create(function()
     Player.hp = 20
     assert(Inventory.GetItem(2) == "Instant Noodles")
     Inventory.UseItem(2)
-    health(95, 95)
+    health(91, 91)
     frame()
     assert(GetCurrentState() == "DIALOGRESULT")
     nextwaves = {"ASGORE_phase1_tridentswing"}
     State("DEFENDING")
     wave = defense("tridentswing")
     local swing = contact(wave, "color", 1)
-    health(95, 95) -- No hit during the telegraph.
+    health(91, 91) -- No hit during the telegraph.
     wave.blinkstage = 4
     swing.SetVar("color", 2)
     frame()
-    health(95, 95) -- A stationary soul passes through cyan.
+    health(91, 91) -- A stationary soul passes through cyan.
     swing.SetVar("color", 1)
     frame()
-    health(89, 93)
+    health(85, 87)
     swing.Remove()
     wave.EndWave()
     waitFor("ACTIONSELECT")
     nextwaves = {"ASGORE_phase1_tridentswing_2"}
     State("DEFENDING")
     wave = defense("tridentswing_2")
-    contact(wave, "type", 1).Remove() -- The swing's fireballs only ignite.
-    health(88, 93)
+    contact(wave, "type", 1).Remove()
+    health(84, 86)
     contact(wave, "type", "red").Remove()
-    health(55, 91)
+    health(51, 76)
     frame()
     checkBar(true)
     wave.EndWave()
@@ -141,22 +141,22 @@ local replay = coroutine.create(function()
     local cold = "Cold"
     assert(Inventory.GetItem(3) == cold)
     Inventory.UseItem(3)
-    health(75, 91)
+    health(71, 76)
     assert(Inventory.ItemCount == 6)
     frame()
     checkBar(false)
 
     wave = defense("trident")
     contact(wave, "type", "fire").Remove()
-    for _ = 1, 65 do frame(); health(74, 91); checkBar(false) end
+    for _ = 1, 65 do frame(); health(70, 76); checkBar(false) end
     wave.EndWave()
     waitFor("ACTIONSELECT")
     -- With no fire and three HP of headroom, Cold restores exactly three.
     Inventory.AddItem(cold, 1)
     assert(Inventory.ItemCount == 7 and Inventory.GetItem(1) == cold)
-    Player.hp = 88
+    Player.hp = 73
     Inventory.UseItem(1)
-    health(91, 91)
+    health(76, 76)
     assert(Inventory.ItemCount == 6 and Inventory.GetItem(1) == "Butterscotch Pie")
     frame()
     checkBar(false)
@@ -167,18 +167,18 @@ local replay = coroutine.create(function()
     wave = defense("trident")
     contact(wave, "type", "fire").Remove()
     for _ = 1, 60 do frame() end
-    health(89, 91)
+    health(74, 75)
     frame()
     checkBar(true)
 
     -- ForceHP can grant overheal. The next accepted hit must clamp it.
     Player.ForceHP(120)
     contact(wave, "type", "1hit").Remove()
-    health(89, 89)
-    for _ = 1, 43 do AddAsgoreHate(0) end
-    health(3, 3)
+    health(71, 71)
+    for _ = 1, 16 do AddAsgoreHate(0) end
+    health(7, 7)
     Player.hp = 2
-    health(2, 3)
+    health(2, 7)
     frame()
     checkBar(true)
     for _ = 1, 3 do AddAsgoreHate(0) end

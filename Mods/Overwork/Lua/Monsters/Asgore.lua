@@ -154,6 +154,9 @@ function HandleAttack(attackstatus)
     if not timedOut then
         landedHits = math.min(30, landedHits + 1)
         exhausted = landedHits >= 20
+        if landedHits == 20 and Encounter.SaveAsgorePhaseCheckpoint then
+            Encounter.Call("SaveAsgorePhaseCheckpoint", {counterStrike})
+        end
     end
     if guarding and attackstatus == 0 then
         defensemisstext, previousMissText = previousMissText, nil

@@ -1517,11 +1517,20 @@ static int saveAsgoreCheckpoint(lua_State* L) {
     const double drain=luaL_checknumber(L,4);
     const lua_Integer charge=luaL_optinteger(L,6,0);
     luaL_argcheck(L,charge>=0 && charge<=std::numeric_limits<int>::max(),6,"charge out of range");
+    const lua_Integer armorPhases=luaL_optinteger(L,7,0);
+    luaL_argcheck(L,armorPhases>=0 && armorPhases<=std::numeric_limits<int>::max(),7,"armor duration out of range");
     try {
         const auto& s=state(L);
         AsgoreCheckpoint save;
         save.opening=lua_toboolean(L,5)!=0;
-        save.charge=save.opening?0:static_cast<int>(charge);
+        if(!save.opening) {
+            save.charge=static_cast<int>(charge);
+            save.armorPhases=static_cast<int>(armorPhases);
+            save.counter=lua_toboolean(L,8)!=0;
+            save.endure=lua_toboolean(L,9)!=0;
+            save.tauntPending=lua_toboolean(L,10)!=0;
+            save.counterTurn=lua_toboolean(L,11)!=0;
+        }
         auto& p=save.player;
         p.level=s.lv; p.hp=s.hp; p.maxhp=s.maxhp; p.name=s.name;
         p.exp=s.exp; p.gold=s.gold; p.defense=s.def;
@@ -1544,7 +1553,12 @@ static int loadAsgoreCheckpoint(lua_State* L) {
         lua_pushinteger(L,save->burning); lua_pushnumber(L,save->burnElapsed);
         lua_pushboolean(L,save->opening);
         lua_pushinteger(L,save->charge);
-        return 6;
+        lua_pushinteger(L,save->armorPhases);
+        lua_pushboolean(L,save->counter);
+        lua_pushboolean(L,save->endure);
+        lua_pushboolean(L,save->tauntPending);
+        lua_pushboolean(L,save->counterTurn);
+        return 11;
     } catch(const std::exception& e) { lua_pushstring(L,e.what()); }
     return lua_error(L);
 }

@@ -2,7 +2,7 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, choose, finish = Update, EnemyDialogueEnding, DefenseEnding
 local tier, frames = 1, 0
 local leaveCoverAt = {4.2, 4.2, 3.65, 3.52, 3.42}
-local minX, maxX, minY, maxY, baseY
+local minX, maxX, minY, maxY, baseY, startX, lastX
 local observed = {}
 local volleys
 
@@ -24,6 +24,7 @@ function Update()
     assert(wave.scriptname == possible_attacks[1])
     if frames == 1 then
         minX, maxX = Arena.currentx, Arena.currentx
+        startX = Arena.currentx
         minY, maxY, baseY = Arena.currenty, Arena.currenty, Player.y
         local hit = wave.OnHit
         if wave.scriptname == "ASGORE_phase1_ricochet" then
@@ -62,6 +63,7 @@ function Update()
         end
     end
     minX, maxX = math.min(minX, Arena.currentx), math.max(maxX, Arena.currentx)
+    lastX = Arena.currentx
     minY, maxY = math.min(minY, Arena.currenty), math.max(maxY, Arena.currenty)
     if wave.scriptname == "ASGORE_phase1_drag" then
         -- The summoned palm moves the rim. Both real hands keep the idle grip.
@@ -76,6 +78,8 @@ function Update()
         -- First sweep: stand downstream of the middle rock. Second sweep: stand in the open.
         Player.MoveTo(70, Time.wave < leaveCoverAt[tier] and 38 or 62)
     end
+    -- Keep the test soul alive while it samples collisions over five consecutive tiers.
+    Player.SetMaxHPShift(99, 0, true, false, false)
     Player.hp = Player.maxhp
 end
 
@@ -93,6 +97,8 @@ function DefenseEnding()
         assert(volleys.echo == echoes, "delayed fan missing or on the wrong tier")
     elseif possible_attacks[1] == "ASGORE_phase1_bellows" then
         assert(observed.wind, "breathing did not move the soul")
+        assert((maxX - minX > 20) == (tier >= 3), "missing lateral shove on the stronger breaths")
+        assert(math.abs(lastX - startX) < 0.1, "the second palm must bring the arena back")
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
         assert(observed.front, "the wave failed to hit an exposed soul")
     end

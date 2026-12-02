@@ -28,6 +28,20 @@ local backpink
 local closedPose
 local updateIntro
 local updateOutro
+local introHint, introHintUntil
+local function introHintText(lang)
+    return "[font:uidialog][novoice][instant]" .. (lang == "ru" and "Нажми C для пропуска" or "Press C to skip intro")
+end
+
+local function showIntroHint()
+    introHint = CreateText(introHintText(language()), {16, 462}, 540, "Top")
+    introHint.HideBubble()
+    introHint.progressmode = "none"
+    introHint.Scale(0.5, 0.5)
+    introHint.color32 = {210, 210, 210}
+    introHintUntil = Time.time + 4
+end
+
 local attemptNumber
 local rematch
 local attemptKey = "Overwork.Asgore.Attempts"
@@ -48,6 +62,17 @@ local function advanceStatus()
     showStatus(pool[statusIndex])
 end
 
+local function refreshActionMenu()
+    if UI.hatebtn and UI.hatebtn.shader.isactive then UI.hatebtn.shader.Revert() end
+    advanceStatus()
+end
+
+local function chooseAfterCounter()
+    refreshActionMenu()
+    SetAction("FIGHT")
+    State("ACTIONSELECT")
+end
+
 local missSplit
 local bowStarted = false
 local magicMenu = require "Libraries/AsgoreMagicMenu"
@@ -55,9 +80,12 @@ local magicText = require "Libraries/AsgoreMagicText"
 local magic, updateChargeBar
 local spellMessage, counterResolved = false, false
 
-local deck, appearances = {}, {}
+local deck, seenTired = {}, {}
+local lastAttack
+local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local finale = "ASGORE_phase1_final"
-local finalActive, finalScene, sceneTime
+local finalCue = "AsgoreFinalCue"
+local finalActive, finalScene
 practice_attacks = {finale}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
                        "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein"}
@@ -70,16 +98,25 @@ for _, name in ipairs(tiredPatterns) do
     practice_attacks[#practice_attacks + 1] = name
 end
 
-local function shuffleDeck(first)
+local function shuffleDeck()
     deck = {}
     for _, name in ipairs(tiredDeck and tiredPatterns or possible_attacks) do
         deck[#deck + 1] = name
-        if not first and not tiredDeck and math.random(2) == 2 then deck[#deck + 1] = name end
     end
     for i = #deck, 2, -1 do
         local j = math.random(i)
         deck[i], deck[j] = deck[j], deck[i]
     end
+end
+
+local function drawAttack(hits)
+    if hits == 19 and lastAttack then
+        -- Close with a different dodge skill when the deck still offers one.
+        for i = #deck, 1, -1 do
+            if timingAttack[deck[i]] ~= timingAttack[lastAttack] then return table.remove(deck, i) end
+        end
+    end
+    return table.remove(deck)
 end
 
 local function prepareWave(name, tier)
@@ -95,15 +132,15 @@ local function prepareWave(name, tier)
 end
 
 local hudOffsetY, buttonOffsetY = 0, 0
-local feetRestY, capeRestY
 
-local hatePerHit = 2
+local maxHPLoss = {fire = 1, stream = 3, trident = 4, red = 10}
 local minimumMaxHP = 1
 local initialMaxHP
 local burnTicksPerHit = 2
 local burnTicksLeft = 0
 local nextBurnTick, burnMask, burnFill, hateMask, hateFill
 local coldProtection = false
+local coldIcon
 local coldHealAmount = Inventory.GetItemRecovery("Cold")
 
 local function extinguishPlayer()
@@ -130,11 +167,11 @@ function AsgoreMagicOptions()
             available = available, reason = words.reasons[reason]
         }
     end
-    return options
+    return options, magic.castThisTurn and words.reasons.turn or nil
 end
 
 function AsgoreTutorialPages()
-    return magicText[language()].tutorial(magic, coldHealAmount, burnTicksPerHit, hatePerHit)
+    return magicText[language()].tutorial(magic, coldHealAmount, burnTicksPerHit, maxHPLoss)
 end
 
 function UseAsgoreMagic(id)
@@ -142,6 +179,7 @@ function UseAsgoreMagic(id)
     local words = magicText[language()]
     local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil)
     if not ok then return false, words.reasons[reason] end
+    if UI.hatebtn then UI.hatebtn.shader.Set("Asgore", "spent_hate") end
     if id == "extinguish" then extinguishPlayer() end
     spellMessage = true
     local line = words.cast[id]
@@ -158,8 +196,11 @@ function FinishAsgoreCounter()
     counterResolved = true
 end
 
-function AddAsgoreHate(recovery)
-    local limit = math.max(minimumMaxHP, Player.maxhp - hatePerHit)
+function AddAsgoreHate(recovery, kind, damageFraction)
+    if coldProtection and (kind == "fire" or kind == "stream") then return end
+    local baseLoss = maxHPLoss[kind] or maxHPLoss.trident
+    local loss = math.max(1, math.floor(baseLoss * (damageFraction or 1) + 0.5))
+    local limit = math.max(minimumMaxHP, Player.maxhp - loss)
     -- SetMaxHPShift also caps current HP. Pass the triggering hit's recovery
     -- because assigning Player.maxhp directly would clear its invulnerability.
     Player.SetMaxHPShift(limit, recovery, true, false, false)
@@ -229,6 +270,7 @@ end
 
 local function updateStatusBar()
     local bar = UI.hpbar.background
+    coldIcon.alpha = coldProtection and UI.hplabel.alpha or 0
     local width = bar.width * bar.xscale
     local health = math.min(Player.hp, Player.maxhp)
     local healthEnd = hpBoundary(health)
@@ -243,7 +285,12 @@ local function updateStatusBar()
     showSegment(hateMask, hateFill, availableEnd, width - availableEnd)
 end
 
-local function updateBattleLayout()
+local function setColdProtection(active)
+    coldProtection = active
+    updateStatusBar()
+end
+
+local function updateHudLayout()
     local bar = UI.hpbar.background
     local normalTop = bar.absy - hudOffsetY + bar.height * bar.yscale
     local offset = math.min(0, math.floor(Arena.currenty - 5 - 3 - normalTop))
@@ -263,18 +310,6 @@ local function updateBattleLayout()
             part.absy = part.absy + buttonOffset - buttonOffsetY
         end
         buttonOffsetY = buttonOffset
-    end
-
-    if feetRestY then
-        local lift = 0
-        if GetCurrentState() == "DEFENDING" and asgoreFeet.alpha > 0 then
-            -- The feet sprite has six transparent rows below the soles.
-            local soles = feetRestY - asgoreFeet.height * asgoreFeet.ypivot + 6
-            local arenaTop = Arena.currenty + Arena.currentheight + 5
-            lift = math.max(0, math.ceil(arenaTop + 3 - soles))
-        end
-        asgoreFeet.absy = feetRestY + lift
-        asgoreCape.absy = capeRestY + lift
     end
 end
 
@@ -312,13 +347,15 @@ end
 local function startFinalAttack()
     if finalScene == "memories" then FinishAsgoreMemories() end
     finalScene, finalActive = "bowed", true
+    NewAudio.PlayMusic("src", finale, true, NewAudio.GetVolume("src"))
+    if NewAudio.Exists(finalCue) then NewAudio.DestroyChannel(finalCue) end
     prepareWave(finale)
     State("DEFENDING")
 end
 
 function Update()
     backpink.yscale = 10 + math.sin(Time.time * 1.2) * 5
-    updateBattleLayout()
+    updateHudLayout()
     updateBurn()
     updateStatusBar()
     updateChargeBar(magic.charge)
@@ -327,6 +364,11 @@ function Update()
         currentLanguage = selected
         showStatus(currentStatus)
         enemies[1].Call("RefreshLanguage")
+        if introHint then introHint.SetText(introHintText(selected)) end
+    end
+    if introHint and (Time.time >= introHintUntil or Input.Menu == 1) then
+        introHint.Remove()
+        introHint = nil
     end
     if updateIntro then
         if updateIntro(selected) then
@@ -340,23 +382,23 @@ function Update()
     magicMenu.update()
     if missSplit and not missSplit.update() then finishMissSplit() end
     if counterResolved and GetCurrentState() == "ASGORECOUNTER" and not missSplit and not IsAsgoreGuarding() then
-        counterResolved = false
         State("ENEMYDIALOGUE")
     end
     local exhausted = enemies[1].exhausted
     if exhausted and not missSplit then bowStarted = true end
-    if not updateOutro and not Audio.isPlaying and Audio.playtime == 0 then
-        if bowStarted then Audio.LoadFile("Cloudburst") else Audio.Play() end
+    if not finalScene and not updateOutro and not Audio.isPlaying and Audio.playtime == 0 then
+        if bowStarted then Audio.LoadFile("ASGORE_phase1.5") else Audio.Play() end
     end
     if missSplit then return end
     if exhausted and closedPose then revealBattlePose() end
     local hits = enemies[1].landedHits
-    if hits == 30 and not finalActive and Input.Cancel == 1 then
+    if hits == 30 and not finalActive then
         local state = GetCurrentState()
-        if state == "ENEMYDIALOGUE" or state == "ASGOREBOW" then startFinalAttack() end
+        local skip = Input.Menu == 1 and (state == "ENEMYDIALOGUE" or state == "ASGOREBOW")
+        if skip or (finalScene and not Audio.isPlaying) then startFinalAttack() end
     end
-    if not closedPose and UpdateAsgore(exhausted, finalScene, sceneTime, hits) then
-        finalScene, sceneTime = "tears", Time.time
+    if not closedPose and UpdateAsgore(exhausted, finalScene, Audio.playtime, hits) then
+        finalScene = "tears"
         local lastStand = rematch and rematch.lastStand or {"Даже зная, что остался один.", "Even knowing I'm the only one left."}
         enemies[1].currentdialogue = {"[noskip]" .. lastStand[selected == "ru" and 1 or 2]}
         State("ENEMYDIALOGUE")
@@ -380,8 +422,16 @@ function BeforeDeath()
     if attemptNumber then SetAlMightyGlobal(defeatKey, attemptNumber) end
 end
 
+function SaveAsgorePhaseCheckpoint(counterTurn)
+    if not attemptNumber or debugBattle or not SaveAsgoreCheckpoint then return end
+    local burnSeconds = nextBurnTick and math.max(0, nextBurnTick - Time.time + burnTicksLeft - 1) or 0
+    SaveAsgoreCheckpoint(attemptNumber, UI.hatebtn ~= nil, 0, burnSeconds, false, magic.charge,
+                         magic.armorPhases, magic.counter, magic.endure, magic.tauntPending, counterTurn)
+end
+
 function EncounterStarting()
     enemies[1].unkillable = true
+    enemies[1].Call("BindToArena", {false, true})
     -- The 318px hitbox is wider than the visible face. Leave room for the 237px balloon.
     enemies[1].Call("SetBubbleOffset", {-96, 0})
     if #possible_attacks == 1 and possible_attacks[1] == finale then
@@ -393,7 +443,7 @@ function EncounterStarting()
             enemies[1].landedHits = 20
             enemies[1].exhausted = true
         end
-        shuffleDeck(true)
+        shuffleDeck()
     end
     CreateState("ASGOREBOW")
     CreateState("ASGOREOUTRO")
@@ -409,6 +459,13 @@ function EncounterStarting()
         Inventory.SetInventory(require "Libraries/AsgoreStartingItems")
     end
     UI.SetStatusSkin("UI/spr_hpname_0", "UI/LastStand/hp_empty", "UI/LastStand/hp_full", "outline", 2)
+    coldIcon = CreateSprite("UI/LastStand/cold_snowflake", "BelowArena")
+    coldIcon.SetParent(UI.hplabel)
+    coldIcon.SetAnchor(0, 0.5)
+    coldIcon.SetPivot(1, 0.5)
+    coldIcon.MoveTo(-6, 0)
+    coldIcon.pixeloutlinewidth = 1
+    coldIcon.alpha = 0
     local bar = UI.hpbar
     bar.background.Mask("sprite")
     -- The HUD updates its fill after Encounter.Update, including on healing.
@@ -429,7 +486,6 @@ function EncounterStarting()
         UI.ConfigureButton(name, "UI/LastStand/" .. name:lower() .. "_", button.absx)
     end
 	require "Animations/asgore"
-    feetRestY, capeRestY = asgoreFeet.absy, asgoreCape.absy
     Player.name = "Chara"
 
 	asgoreCape.layer = "BelowArena"
@@ -443,11 +499,16 @@ function EncounterStarting()
     HideAsgore()
     closedPose = CreateSprite("asgore_phase1/closed_cloak", "BelowArena")
     closedPose.MoveTo(asgoreFeet.x, asgoreFeet.y)
-    local retryOpening = false
+    local retryOpening, counterTurn = false, false
     if resumeAsgoreCheckpoint then
-        local _, legacyBurning, burnSeconds, charge
-        attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge = LoadAsgoreCheckpoint()
-        if not retryOpening then magic.charge = math.min(magic.capacity, charge or 0) end
+        local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending
+        attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge,
+            armorPhases, counter, endure, tauntPending, counterTurn = LoadAsgoreCheckpoint()
+        if not retryOpening then
+            magic.charge = math.min(magic.capacity, charge or 0)
+            magic.armorPhases, magic.counter = armorPhases or 0, counter or false
+            magic.endure, magic.tauntPending = endure or false, tauntPending or false
+        end
         -- Flagged checkpoints stored time elapsed in a fixed two-second burn.
         -- New checkpoints store time remaining until the last tick.
         if legacyBurning > 0 then burnSeconds = math.max(0, 2 - burnSeconds) end
@@ -465,9 +526,13 @@ function EncounterStarting()
         enemies[1].exhausted = true
         revealBattlePose()
         bowStarted = true
-        Audio.LoadFile("Cloudburst")
-        EnemyDialogueEnding()
-        State("DEFENDING")
+        Audio.LoadFile("ASGORE_phase1.5")
+        if counterTurn then
+            chooseAfterCounter()
+        else
+            EnemyDialogueEnding()
+            State("DEFENDING")
+        end
     elseif #possible_attacks == 1 then
         setBattleButtons()
         startBattleMusic()
@@ -497,21 +562,37 @@ function EncounterStarting()
         backpink.alpha = 0
         updateIntro = require("Animations/asgore_intro")(closedPose, revealBattlePose, rematch and rematch.intro, setBattleButtons)
         State("ASGOREINTRO")
+        showIntroHint()
     end
 end
 
 function EnemyDialogueStarting()
     revealBattlePose()
+    if enemies[1].landedHits == 30 and not finalScene and not NewAudio.Exists(finalCue) then
+        showIntroHint()
+        -- Decode the long battle theme during the speech so the musical handoff needs no disk read.
+        NewAudio.CreateChannel(finalCue)
+        NewAudio.PlayMusic(finalCue, finale, false, 0)
+        NewAudio.Stop(finalCue)
+    end
 end
 
 function EnemyDialogueEnding()
     finishMissSplit()
+    if counterResolved then
+        counterResolved = false
+        if enemies[1].landedHits < 30 then
+            chooseAfterCounter()
+            return
+        end
+    end
     if enemies[1].landedHits == 30 then
         if not finalScene then
-            finalScene, sceneTime = "memories", Time.time
+            NewAudio.PlayMusic("src", "ASGORE_phase1_final_intro", false, NewAudio.GetVolume("src"))
+            finalScene = "memories"
             State("ASGOREBOW")
         elseif finalScene == "tears" then
-            startFinalAttack()
+            State("ASGOREBOW") -- The last line can be dismissed while the intro finishes.
         end
         return
     end
@@ -522,7 +603,7 @@ function EnemyDialogueEnding()
     local openingTiredPhase = enemies[1].exhausted and not tiredDeck
     if openingTiredPhase then
         tiredDeck = true
-        shuffleDeck(true)
+        shuffleDeck()
         -- Open with the arena drag, keeping the other five in shuffled order.
         for i, name in ipairs(deck) do
             if name == tiredPatterns[1] then
@@ -530,7 +611,8 @@ function EnemyDialogueEnding()
                 break
             end
         end
-    elseif #deck == 0 then shuffleDeck(false) end
+    elseif #deck == 0 then shuffleDeck() end
+    local hits = enemies[1].landedHits
     local name
     if magic.tauntPending and not openingTiredPhase then
         name = tiredDeck and "ASGORE_phase1_ricochet" or "ASGORE_phase1_trident"
@@ -541,10 +623,16 @@ function EnemyDialogueEnding()
             end
         end
     else
-        name = table.remove(deck)
+        name = drawAttack(hits)
     end
-    appearances[name] = (appearances[name] or 0) + 1
-    prepareWave(name, appearances[name])
+    lastAttack = name
+    if tiredDeck then
+        local tier = openingTiredPhase and 1 or (seenTired[name] and 4 or 3)
+        seenTired[name] = true
+        prepareWave(name, tier)
+    else
+        prepareWave(name, math.max(1, math.ceil(hits / 3)))
+    end
 end
 
 function EnteringState(newState, oldState)
@@ -587,6 +675,7 @@ function DefenseEnding() --This built-in function fires after the defense round 
 
     ShowAsgore()
     local counterEarned = magic.endPhase(#Wave > 0)
+    setColdProtection(false)
     if finalActive and GetCurrentState() == "ACTIONSELECT" then
         if #Wave == 0 then
             -- Revival clears the interrupted wave; the epilogue requires a full defense.
@@ -594,22 +683,17 @@ function DefenseEnding() --This built-in function fires after the defense round 
             State("DEFENDING")
             return
         end
-        if attemptNumber and not debugBattle and SaveAsgoreCheckpoint then
-            local burnSeconds = nextBurnTick and math.max(0, (nextBurnTick - Time.time) + burnTicksLeft - 1) or 0
-            SaveAsgoreCheckpoint(attemptNumber, UI.hatebtn ~= nil, 0, burnSeconds, false, magic.charge)
-        end
         finalScene = "bowed"
         backpink.alpha = 0
         SetAsgorePlantedTrident(1, 0)
         updateOutro = require("Animations/asgore_outro")()
         State("ASGOREOUTRO")
     end
-    coldProtection = false
     if counterEarned and enemies[1].landedHits < 30 then
         State("ASGORECOUNTER")
         enemies[1].Call("LandAsgoreCounter")
     elseif not finalActive and GetCurrentState() == "ACTIONSELECT" then
-        advanceStatus()
+        refreshActionMenu()
     end
 end
 
@@ -620,7 +704,7 @@ end
 function HandleItem(item, slot)
     if item == "COLD" then
         extinguishPlayer()
-        coldProtection = true
+        setColdProtection(true)
         -- The normal consumable handler heals and removes this slot after HandleItem.
         local healed = math.min(coldHealAmount, Player.maxhp - Player.hp)
         local ru = language() == "ru"
@@ -628,8 +712,8 @@ function HandleItem(item, slot)
         if healed > 0 then
             message = (ru and "Восстановлено %g ОЗ." or "You recovered %g HP."):format(healed)
         end
-        BattleDialog({message .. "\n" .. (ru and "До конца следующей атаки ты не загоришься." or
-            "You can't catch fire until the next attack ends.")})
+        BattleDialog({message .. "\n" .. (ru and "На ход ты защищён от ожогов\nи потери максимума ОЗ от огня." or
+            "For one turn, fire can't burn you\nor reduce your max HP.")})
     elseif item == "INSTANT NOODLES" then
         -- Serious-mode noodles are eaten dry. Consume this slot before the stock cooking sequence.
         Inventory.RemoveItem(slot)

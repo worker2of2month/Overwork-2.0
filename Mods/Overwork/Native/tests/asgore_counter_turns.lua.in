@@ -1,0 +1,108 @@
+-- Play FIGHT and ITEM through the native menus. End each defense before
+-- contact so the number of landed strikes determines every threshold.
+resumeAsgoreCheckpoint = @resume@
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local update = Update
+local frame = coroutine.yield
+
+local function waitFor(target, forbidden, otherForbidden)
+    while GetCurrentState() ~= target do
+        local state = GetCurrentState()
+        assert(state ~= forbidden and state ~= otherForbidden, "unexpected " .. state .. " before " .. target)
+        if state == "ASGOREINTRO" then Input.Menu = 1 end
+        if state == "ENEMYDIALOGUE" or state == "DIALOGRESULT" then Input.Confirm = Time.frameCount % 2 end
+        frame()
+    end
+end
+
+local function pressConfirm()
+    Input.Confirm = 1
+    frame()
+    frame()
+end
+
+local function fight()
+    SetAction("FIGHT")
+    pressConfirm()
+    waitFor("ENEMYSELECT")
+    pressConfirm()
+    waitFor("ATTACKING")
+    for _ = 1, 30 do frame() end
+    pressConfirm()
+    waitFor("DEFENDING")
+    return Wave[1]
+end
+
+local function useItem()
+    SetAction("ITEM")
+    pressConfirm()
+    waitFor("ITEMMENU")
+    pressConfirm()
+    waitFor("DEFENDING")
+    return Wave[1]
+end
+
+local function readyCounter()
+    assert(UseAsgoreMagic("counter"))
+    waitFor("DIALOGRESULT")
+    waitFor("ACTIONSELECT", "DEFENDING")
+end
+
+local function fightUntil(target)
+    while enemies[1].landedHits < target do
+        local previous = enemies[1].landedHits
+        local wave = fight()
+        assert(enemies[1].landedHits == previous + 1)
+        wave.EndWave()
+        waitFor("ACTIONSELECT")
+    end
+end
+
+local function earnedCounter(wave, target)
+    wave.EndWave()
+    waitFor("ENEMYDIALOGUE")
+    assert(enemies[1].landedHits == target and enemies[1].exhausted)
+end
+
+local function idleMenu(hits)
+    waitFor("ACTIONSELECT", "DEFENDING")
+    for _ = 1, 65 do
+        frame()
+        assert(GetCurrentState() == "ACTIONSELECT" and #Wave == 0 and enemies[1].landedHits == hits)
+    end
+end
+
+local replay = coroutine.create(function()
+    waitFor("ACTIONSELECT", "DEFENDING")
+    if not resumeAsgoreCheckpoint then
+        fightUntil(18)
+        readyCounter()
+        earnedCounter(fight(), 20)
+    end
+    idleMenu(20)
+    local first = useItem()
+    assert(first.scriptname == "ASGORE_phase1_drag" and enemies[1].landedHits == 20)
+    first.EndWave()
+    waitFor("ACTIONSELECT")
+    if not resumeAsgoreCheckpoint then
+        fightUntil(27)
+        readyCounter()
+        earnedCounter(fight(), 29)
+        idleMenu(29)
+        readyCounter()
+        earnedCounter(useItem(), 30)
+        waitFor("ASGOREBOW", "DEFENDING", "ACTIONSELECT")
+        waitFor("ENEMYDIALOGUE", "DEFENDING", "ACTIONSELECT")
+        waitFor("DEFENDING", "ACTIONSELECT")
+        assert(Wave[1].scriptname == "ASGORE_phase1_final" and enemies[1].landedHits == 30)
+    end
+    print("checkpoint counter_turns resume=" .. tostring(resumeAsgoreCheckpoint) .. " verified")
+    State("DONE")
+end)
+
+function Update()
+    update()
+    Input = {}
+    local ok, err = coroutine.resume(replay)
+    assert(ok, debug.traceback(replay, err))
+end

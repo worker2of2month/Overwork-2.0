@@ -2,11 +2,15 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, create = Update, CreateSprite
 local skipAt = "@skip_at@"
 local memory, kneeling, pressed, lastWave
-local frame, wave = 0, 0
+local memoryParts = {}
+local frame, wave, cancelAt = 0, 0, nil
 
 function CreateSprite(name, ...)
     local sprite = create(name, ...)
-    if name:match("^asgore_phase1/monsters/") then memory = sprite end
+    if name:match("^asgore_phase1/monsters/") then
+        memory = sprite
+        memoryParts[#memoryParts + 1] = sprite
+    end
     if name == "asgore_phase1/ending/kneeling" then kneeling = sprite end
     return sprite
 end
@@ -20,20 +24,33 @@ function Update()
     local cut = state == "ENEMYDIALOGUE" and (kneeling and "tears" or "speech")
     if state == "ASGOREBOW" and kneeling then
         if not kneeling.isactive then cut = "rise"
-        elseif memory and memory.isactive then cut = "memory" end
+        elseif memory and memory.isactive and memory.spritename:match("/SansClutch$") then cut = "memory" end
     end
-    local skip = not pressed and cut == skipAt
-    rawset(Input, "Cancel", skip and 1 or 0)
-    rawset(Input, "Confirm", state == "ENEMYDIALOGUE" and frame % 6 == 0 and 1 or 0)
+    if not cancelAt and cut == skipAt then cancelAt = frame end
+    local age = cancelAt and frame - cancelAt
+    if age and age <= 20 then
+        assert(state == "ENEMYDIALOGUE" or state == "ASGOREBOW", "text skip jumped to the attack")
+        if skipAt == "speech" or skipAt == "tears" then
+            assert(state == "ENEMYDIALOGUE", "holding text skip dismissed the speech")
+        end
+    end
+    rawset(Input, "Cancel", age == 0 and 1 or (age and age < 15 and 2 or 0))
+    local skip = age == 20
+    rawset(Input, "Menu", skip and 1 or 0)
+    rawset(Input, "Confirm", not age and state == "ENEMYDIALOGUE" and frame % 6 == 0 and 1 or 0)
     if skip then pressed = true end
     update()
     if state == "DEFENDING" then
-        Player.ForceHP(99)
+        Player.SetMaxHPShift(99, 0, true, false, false)
+        Player.hp = Player.maxhp
         if Wave[1] ~= lastWave then
             lastWave, wave = Wave[1], wave + 1
             assert(pressed and lastWave.scriptname == "ASGORE_phase1_final")
             if wave == 1 then
+                assert(NewAudio.GetAudioName("src", false) == "asgore_phase1_final" and Audio.isPlaying
+                       and Audio.playtime < 0.08, "skip must start the final theme at its beginning")
                 assert(not (memory and memory.isactive) and not (kneeling and kneeling.isactive))
+                for _, part in ipairs(memoryParts) do assert(not part.isactive, "memory survived the skip") end
                 assert(asgoreFeet.alpha == 1 and asgoreLegs.yscale == 1 and asgoreCape.yscale == 1)
                 assert(asgoreHead.spritename == "asgore_phase1/ending/bowed", "skipping replayed the tears")
             end

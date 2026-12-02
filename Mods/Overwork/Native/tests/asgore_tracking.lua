@@ -1,30 +1,51 @@
 -- Observe the actual wave sprites as the player baits consecutive strikes to opposite sides.
-local body, spear, mask, weapon
+local body, spear, mask
 local createSprite, createBullet = CreateSprite, CreateProjectileAbs
 function CreateSprite(name, ...)
     local obj = createSprite(name, ...)
     if name == "asgore_phase1/attack/silhouette" then body = obj end
-    if name == "asgore_phase1/attack/trident_horizontal" then weapon = obj end
     return obj
 end
 function CreateProjectileAbs(name, x, y, layer)
     local obj = createBullet(name, x, y, layer)
-    if name == "asgore_phase1/attack/asgore_spear" then spear = obj
+    if name == "asgore_phase1/attack/trident_horizontal" then spear = obj
     elseif name == "asgore_phase1/attack/tridentswing" then mask = obj end
     return obj
 end
 Encounter = {Call = function(name) assert(name == "HideAsgore") end}
 dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase1_tridentswing_2.lua")
--- Heart positions on either side of the teeth during the initial 30-degree wind-up.
-local startX, startY = Player.absx, Player.absy
-Player.MoveToAbs(spear.absx + 117.25, spear.absy + 34.25, true)
-assert(not spear.isColliding(), "heart in the gap between the teeth took a hit")
-Player.MoveToAbs(spear.absx + 143.75, spear.absy + 113.75, true)
-assert(spear.isColliding(), "outer tooth missed the heart")
-Player.MoveToAbs(startX, startY, true)
+local weapon = spear.sprite
+local function checkOutline()
+    local startX, startY = Player.absx, Player.absy
+    local a = math.rad(weapon.rotation)
+    -- Place the 8x8 soul hitbox at pixel centres in the displayed PNG.
+    local function probe(x, y, expected)
+        local dx = (x + 0.5 - weapon.width / 2) * weapon.xscale
+        local dy = (weapon.height / 2 - y - 0.5) * weapon.yscale
+        Player.MoveToAbs(spear.absx + dx*math.cos(a) - dy*math.sin(a),
+                         spear.absy + dx*math.sin(a) + dy*math.cos(a), true)
+        assert(spear.isColliding() == expected, "wrong trident contact at "..x..","..y.." facing "..weapon.rotation)
+    end
+    probe(340, 4, true)    -- flared base of either outer tooth
+    probe(340, 89, true)
+    probe(448, 22, false)  -- empty space beyond the two shorter tips
+    probe(448, 71, false)
+    probe(400, 28, true)
+    probe(400, 46, true)
+    probe(400, 64, true)
+    probe(120, 46, true)  -- shaft
+    probe(120, 29, false)
+    if weapon.rotation == 270 then
+        probe(400, 37, false)
+        probe(400, 56, false)
+    end
+    Player.MoveToAbs(startX, startY, true)
+end
+assert(spear.ppcollision and not spear.GetVar("type"))
+checkOutline()
 local advance = Update
 local left, right, flashes = false, false, 0
-local lastFlash
+local lastFlash, wasArmed, armedStrikes = nil, false, 0
 local shake = Misc.ShakeScreen
 local impactFrame, impacts, sawShift = nil, 0, false
 function Misc.ShakeScreen(frames, amplitude, fade)
@@ -35,7 +56,19 @@ end
 function Update()
     Player.hp = Player.maxhp
     Player.MoveTo(flashes % 2 == 0 and -100 or 100, Player.y, true)
+    local previousY = spear.y
     advance()
+    local armed = spear.GetVar("type") == "red"
+    if armed then
+        assert(weapon.alpha32 == 255 and weapon.rotation == 270 and spear.y <= previousY,
+               "spear armed during wind-up or withdrawal")
+        if not wasArmed then
+            assert(spear.y < previousY and not (eyeflash and eyeflash.isactive))
+            checkOutline()
+            armedStrikes = armedStrikes + 1
+        end
+    end
+    wasArmed = armed
     if impactFrame then
         -- The coroutine samples immediately and then once after each subsequent Update.
         local age = math.max(0, Time.frameCount-impactFrame-1)
@@ -50,8 +83,6 @@ function Update()
     end
     assert(body and spear and mask and weapon)
     assert(math.abs(body.absx - spear.absx) < .001 and math.abs(body.absy - mask.absy - 7) < .001, "body detached")
-    assert(spear.sprite.alpha32 == 0 and math.abs(weapon.absx - spear.absx) < .001
-        and math.abs(weapon.absy - spear.absy) < .001, "visible spear detached from the collision mask")
     local c = weapon.color32
     assert(c[1] == 255 and c[2] == 0 and c[3] == 0, "spear not red")
     left = left or body.absx < 250
@@ -65,9 +96,9 @@ end
 local finish = EndingWave
 function EndingWave()
     assert(right and left and flashes >= 2, "tracking did not reach both sides")
-    assert(impacts == 6 and not impactFrame, "all six impacts must finish their camera shake")
+    assert(impacts == 6 and armedStrikes == impacts and not impactFrame and not wasArmed)
     assert(math.abs(body.absx-320)<.001,"body did not return to center")
     finish()
-    assert(not body.isactive and not weapon.isactive, "attack sprites survived the wave")
+    assert(not body.isactive and not spear.isactive, "attack sprites survived the wave")
     print("red spear, eye and moving body verified in both directions")
 end

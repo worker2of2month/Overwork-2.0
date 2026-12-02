@@ -1,4 +1,5 @@
 local dealDamage = require "AsgoreDamage"
+local summonPalm = require "ArenaPalm"
 local presets = {
     -- Seconds for warnings and drop spacing, pixels/second for projectile speeds.
     easy   = { pointWarning = 1.05, dropInterval = 2.50, laneInterval = 5.25, sparkSpeed = 145, laneWarning = 1.35, streamSpeed = 345 },
@@ -18,6 +19,8 @@ local presets = {
 }
 local names = {"easy", "normal", "hard", "expert", "master"}
 local settings = assert(presets[names[Encounter.attackTier] or Encounter.fireballsDifficulty or "normal"], "Unknown fireballs difficulty")
+local shoveDistance = 24 + 6 * (Encounter.attackTier or 2)
+local push
 local volleys = settings.volleys or 4
 Encounter.wavetimer = math.huge
 Arena.Resize(216, 180)
@@ -94,36 +97,38 @@ local function updateFlames(dt)
 end
 
 local elapsed, nextDrop, round = 0, 0.5, 0
-local point, falling, spawnY, fallStart, impactAt
-local laneX, blastAt, followUpAt
+local falling, spawnY, fallStart, impactAt
+local blastAt, followUpAt
 local firstLane = settings.followUpInterval and nextDrop + 2 * settings.dropInterval or math.max(3, nextDrop + settings.dropInterval)
 local nextLane, lanesStarted = firstLane, 0
 
 function Update()
     local dt = Time.dt
     elapsed = elapsed + dt
+    if push and push(dt) then push = nil end
     updateFlames(dt)
 
     if round < #dropPoints and elapsed >= nextDrop and not pointMarker then
         round = round + 1
-        point = dropPoints[round]
+        local point = dropPoints[round]
         pointMarker = warning(point.x, point.y, 26, 26, 0.375, {1, 0.35, 0.15})
         fallStart = elapsed + settings.pointWarning
         impactAt = fallStart + fallTime
         nextDrop = nextDrop + settings.dropInterval
     end
     if pointMarker and elapsed >= fallStart then
+        -- Aim at the original world-space mark even while the arena moves under it.
         if not falling then
             spawnY = 480 + Misc.cameraY + 21 - (pointMarker.absy - pointMarker.y)
-            falling = CreateProjectile("bigfire", point.x, spawnY, "ArenaRain")
+            falling = CreateProjectile("bigfire", pointMarker.x, spawnY, "ArenaRain")
             falling.SetVar("type", "falling")
         end
         local fraction = math.min(1, (elapsed - fallStart) / fallTime)
-        falling.MoveTo(point.x, point.y + (spawnY - point.y) * (1 - fraction))
+        falling.MoveTo(pointMarker.x, pointMarker.y + (spawnY - pointMarker.y) * (1 - fraction))
         falling.sprite.xscale = math.floor(elapsed * 10) % 2 == 0 and 1 or -1
         if elapsed >= impactAt then
-            falling.MoveTo(point.x, point.y)
-            burst(point)
+            falling.MoveTo(pointMarker.x, pointMarker.y)
+            burst(pointMarker)
             pointMarker.Remove()
             falling.Remove()
             pointMarker, falling = nil, nil
@@ -132,7 +137,7 @@ function Update()
     local mainVolley = lanesStarted < volleys and elapsed >= nextLane
     local followUp = followUpAt and elapsed >= followUpAt
     if not laneMarker and (mainVolley or followUp) then
-        laneX = Player.x < -laneWidth / 2 and -laneWidth or (Player.x > laneWidth / 2 and laneWidth or 0)
+        local laneX = Player.x < -laneWidth / 2 and -laneWidth or (Player.x > laneWidth / 2 and laneWidth or 0)
         laneMarker = warning(laneX, 0, laneWidth, Arena.height, 0.65, {1, 0.85, 0.15})
         Audio.PlaySound("Warning")
         Encounter.Call("PlayAsgoreFlameGesture")
@@ -141,6 +146,10 @@ function Update()
             followUpAt = nil
         else
             lanesStarted = lanesStarted + 1
+            -- The first two volleys push out and back; later volleys keep their own rhythm.
+            if lanesStarted <= 2 then
+                push = summonPalm(lanesStarted == 1 and shoveDistance or -shoveDistance, 0, 0.82, 1.05, 0.32)
+            end
             nextLane = nextLane + settings.laneInterval
             if settings.followUpInterval and lanesStarted % 2 == 0 then
                 followUpAt = elapsed + settings.followUpInterval
@@ -148,9 +157,9 @@ function Update()
         end
     end
     if laneMarker and elapsed >= blastAt then
+        blastWave(laneMarker.x)
         laneMarker.Remove()
         laneMarker = nil
-        blastWave(laneX)
     end
     if round == #dropPoints and not pointMarker and lanesStarted == volleys and not followUpAt and not laneMarker and #flying == 0 then
         EndWave()

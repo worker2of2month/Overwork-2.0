@@ -1,0 +1,101 @@
+local spell = "@spell@"
+resumeAsgoreCheckpoint = @resume@
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local update = Update
+local frame = coroutine.yield
+
+local function waitFor(state, forbidden)
+    while GetCurrentState() ~= state do
+        assert(GetCurrentState() ~= forbidden, "unexpected " .. GetCurrentState() .. " before " .. state)
+        if GetCurrentState() == "ASGOREINTRO" then Input.Menu = 1 end
+        if GetCurrentState() == "ENEMYDIALOGUE" or GetCurrentState() == "DIALOGRESULT" then
+            Input.Confirm = Time.frameCount % 2
+        end
+        frame()
+    end
+end
+
+local function nextWave()
+    State("ENEMYDIALOGUE")
+    waitFor("DEFENDING")
+    return Wave[1]
+end
+
+local function endWave(wave)
+    wave.EndWave()
+    waitFor("ACTIONSELECT")
+end
+
+local function hit(wave, kind, expectedDamage)
+    while Player.isHurting do frame() end
+    local before = Player.hp
+    local bullet = wave.CreateProjectile("px", Player.x, Player.y)
+    bullet.sprite.Scale(40, 40)
+    bullet.SetVar("type", kind)
+    frame()
+    bullet.Remove()
+    assert(Player.hp == before - expectedDamage, "wrong damage for " .. kind)
+end
+
+local function writeSpell()
+    waitFor("ACTIONSELECT")
+    local cost
+    for _, option in ipairs(AsgoreMagicOptions()) do
+        if option.id == spell then cost = option.cost end
+    end
+    while AsgoreMagicCharge() < cost do endWave(nextWave()) end
+    assert(UseAsgoreMagic(spell))
+    waitFor("ACTIONSELECT")
+    assert(AsgoreMagicCharge() == 0)
+    if spell == "armor" then endWave(nextWave()) end -- Save one remaining phase.
+    enemies[1].landedHits = 19
+    enemies[1].Call("HandleAttack", {1})
+    assert(enemies[1].landedHits == 20)
+end
+
+local function readSpell()
+    waitFor("DEFENDING")
+    local wave = Wave[1]
+    assert(wave.scriptname == "ASGORE_phase1_drag" and enemies[1].landedHits == 20)
+    assert(AsgoreMagicCharge() == (spell == "armor" and 5 or 0))
+    wave.Update = function() end
+    if spell == "armor" then
+        hit(wave, "heavy", 2)
+        endWave(wave)
+        wave = nextWave()
+        wave.Update = function() end
+        hit(wave, "heavy", 4)
+    elseif spell == "endure" then
+        hit(wave, "red", 5)
+        hit(wave, "red", 33)
+    elseif spell == "counter" then
+        wave.EndWave()
+        waitFor("ENEMYDIALOGUE")
+        assert(enemies[1].landedHits == 21)
+        waitFor("ACTIONSELECT", "DEFENDING")
+        for _ = 1, 60 do
+            frame()
+            assert(GetCurrentState() == "ACTIONSELECT" and #Wave == 0 and enemies[1].landedHits == 21)
+        end
+    else
+        endWave(wave)
+        wave = nextWave()
+        assert(wave.scriptname == "ASGORE_phase1_ricochet" and asgoreTauntedWave)
+        wave.Update = function() end
+        hit(wave, "trident", 3)
+        hit(wave, "trident", 5)
+    end
+end
+
+local replay = coroutine.create(function()
+    if resumeAsgoreCheckpoint then readSpell() else writeSpell() end
+    print("checkpoint " .. spell .. " resume=" .. tostring(resumeAsgoreCheckpoint) .. " verified")
+    State("DONE")
+end)
+
+function Update()
+    update()
+    Input = {}
+    local ok, err = coroutine.resume(replay)
+    assert(ok, debug.traceback(replay, err))
+end

@@ -41,12 +41,12 @@ function Update()
         assert(track == "asgore_phase1" and Audio.isPlaying and Audio.playtime > Audio.totaltime - 0.5,
                "bow interrupted or restarted the opening theme")
     elseif frame == 85 then
-        assert(track == "cloudburst" and Audio.isPlaying and Audio.playtime < 0.25,
-               "Cloudburst did not start at the end of the opening theme")
+        assert(track == "asgore_phase1.5" and Audio.isPlaying and Audio.playtime < 0.25,
+               "ASGORE_phase1.5 did not start at the end of the opening theme")
         Audio.playtime = Audio.totaltime - 0.1
     elseif frame == 101 then
-        assert(track == "cloudburst" and Audio.isPlaying and Audio.playtime < 0.3,
-               "Cloudburst did not repeat")
+        assert(track == "asgore_phase1.5" and Audio.isPlaying and Audio.playtime < 0.3,
+               "ASGORE_phase1.5 did not repeat")
         print("Asgore music transition verified")
         State("DONE")
     end

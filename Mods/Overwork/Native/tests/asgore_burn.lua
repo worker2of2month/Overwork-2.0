@@ -1,6 +1,6 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local start, update = EncounterStarting, Update
-local mask, fill
+local mask, fill, snowflake
 
 function EncounterStarting()
     local create = CreateSprite
@@ -8,16 +8,27 @@ function EncounterStarting()
         local sprite = create(name, layer)
         if not fill and name == "px" then mask = sprite end
         if name == "UI/LastStand/hp_full" then fill = sprite end
+        if name == "UI/LastStand/cold_snowflake" then snowflake = sprite end
         return sprite
     end
     start()
     CreateSprite = create
     assert(Inventory.GetItem(4) == "Cold")
     assert(mask and fill and fill.alpha == 0)
+    assert(snowflake and snowflake.alpha == 0, "Cold indicator visible before using the item, or missing")
     Player.hp = 50
 end
 
 local frame = coroutine.yield
+
+local function checkSnowflake()
+    local label = UI.hplabel
+    local left = snowflake.absx - snowflake.xpivot * snowflake.width * snowflake.xscale
+    local right = left + snowflake.width * snowflake.xscale
+    assert(snowflake.alpha > 0 and snowflake.alpha == label.alpha, "Cold indicator hidden during protection")
+    assert(left > UI.namelv.absx + UI.namelv.GetTextWidth() and right < label.absx, "Cold indicator overlaps the HUD")
+    assert(math.abs(snowflake.absy - (label.absy + label.height * label.yscale / 2)) <= 1, "Cold indicator moved away from HP")
+end
 
 local function waitForState(state)
     while GetCurrentState() ~= state do
@@ -36,12 +47,13 @@ local function defense()
     return Wave[1]
 end
 
-local function hit(wave)
-    local hp = Player.hp
+local function hit(wave, kind, damage, maxLoss)
+    local hp, limit = Player.hp, Player.maxhp
     local shot = wave.CreateProjectile("firebullet0", Player.x, Player.y)
-    shot.SetVar("type", "spark")
+    shot.SetVar("type", kind or "spark")
     frame()
-    assert(Player.hp == hp - 1, "one fireball must deal exactly one contact damage")
+    assert(Player.hp == hp - (damage or 1), "unexpected fire contact damage")
+    assert(Player.maxhp == limit - (maxLoss or 1), "unexpected fire contact max HP loss")
     shot.Remove()
     return Time.time
 end
@@ -80,6 +92,7 @@ local replay = coroutine.create(function()
         local totalBurn = contacts * 2
         local ticks = math.min(totalBurn, math.floor(Time.time - lit + 1e-9))
         assert(Player.hp == 50 - contacts - ticks, "early, delayed or duplicated burn tick")
+        assert(Player.maxhp == 99 - contacts, "burn ticks reduced max HP")
         checkBar(totalBurn - ticks)
     end
     -- Observe the first tick in the menu and the rest in a fresh wave.
@@ -109,25 +122,38 @@ local replay = coroutine.create(function()
     Input.Confirm = 1
     frame()
     assert(GetCurrentState() == "DIALOGRESULT" and Inventory.ItemCount == 7)
-    assert(Inventory.GetItem(4) == "Snowman Piece" and Player.hp == 59 and Player.maxhp == 99)
+    assert(Inventory.GetItem(4) == "Snowman Piece" and Player.hp == 59 and Player.maxhp == 94)
+    checkSnowflake()
     checkBar(0)
 
     wave = defense()
     assert(Player.hp == 59)
-    local protectedHit = hit(wave)
+    UI.Hide(true)
+    frame()
+    assert(snowflake.alpha == 0, "Cold indicator visible while HP is hidden")
+    UI.Hide(false)
+    frame()
+    checkSnowflake()
+    local protectedHit = hit(wave, "spark", 1, 0)
     while Time.time - protectedHit < 1.2 do
         assert(Player.hp == 58)
+        checkSnowflake()
         checkBar(0)
         frame()
     end
-    hit(wave)
+    hit(wave, "falling", 5, 0)
+    while Player.isHurting do frame() end
+    hit(wave, "stream", 4, 0)
+    checkSnowflake()
     checkBar(0)
     wave.EndWave()
     waitForState("ACTIONSELECT")
+    assert(snowflake.alpha == 0, "Cold indicator still visible after protection ended")
     State("DEFENDING")
     wave = defense()
     Player.hp = 10
     local relit = hit(wave)
+    assert(snowflake.alpha == 0, "Cold indicator reappeared on the next wave")
     while Time.time - relit < 3.2 do
         local ticks = math.min(2, math.floor(Time.time - relit + 1e-9))
         assert(Player.hp == 9 - ticks, "a single spark must only cost two HP after contact")
@@ -144,6 +170,11 @@ local replay = coroutine.create(function()
         if Player.hp == 1 then checkBar(0) end
         frame()
     end
+    Player.Heal(99)
+    hit(wave, "stream", 4, 3)
+    hit(wave, "stream", 0, 0) -- Overlapping flames during recovery count as one contact.
+    while Player.isHurting do frame() end
+    hit(wave, "falling", 5, 1)
     print("burn timing, health bar and Cold verified", GetLanguage())
     State("DONE")
 end)

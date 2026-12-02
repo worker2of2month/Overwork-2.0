@@ -2,16 +2,24 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, transition, beginSpeech = Update, EnteringState, EnemyDialogueStarting
 local speech, step, frames, lastWave = 0, 0, 0, nil
 local create, memory, kneeling = CreateSprite, nil, nil
-local memoryCels = {"Papaya", "Papaya2", "Papaya3", "Papaya4", "Und1", "Und2", "Und3", "Und4", "Und5",
-                    "MTT1", "MTT2", "MTT3", "Tori1", "Tori2", "Tori3", "Tori4", "Tori5"}
+local memoryCels = {"Tori1", "Tori2", "Tori3", "Tori4", "Tori5", "Papaya", "Papaya2", "Papaya3", "Papaya4",
+                    "MTT1", "MTT2", "MTT3", "SansReady", "SansHit", "SansWounded", "SansClutch", "SansSpent"}
+local introStart, introDuration
 local cel, standingY, floorY, cryingFrames = 0, nil, nil, 0
 local sawLowering = false
 local kneelX, dodgeX = nil, nil
 local createText, playSound = CreateText, Audio.PlaySound
 local caption, fade, pages, bells, readFrames = nil, nil, 0, 0, 0
 local stripes, walls, drops, sparks = {}, {}, 0, 0
+local thrown, previousGap
+local coloredSweeps = {}
 
 local function watchFinale(wave)
+    local hit = wave.OnHit
+    wave.OnHit = function(p)
+        if p.GetVar("type") == "trident" then thrown = p end
+        hit(p)
+    end
     local spawn = wave.CreateProjectile
     wave.CreateProjectile = function(image, x, y, layer)
         local p = spawn(image, x, y, layer)
@@ -23,7 +31,7 @@ local function watchFinale(wave)
                 local list = math.abs(x) > 140 and walls or stripes
                 local batch = list[#list]
                 if not batch or batch.at ~= Time.wave then
-                    batch = {at = Time.wave, parts = {}}
+                    batch = {at = Time.wave, parts = {}, startX = p.absx}
                     list[#list + 1] = batch
                 end
                 batch.parts[#batch.parts + 1] = p
@@ -34,6 +42,18 @@ local function watchFinale(wave)
 end
 
 local function checkHazards()
+    if thrown and thrown.isactive then
+        local kind = thrown.GetVar("type")
+        if kind == "cyan_sweep" or kind == "orange_sweep" then coloredSweeps[kind] = true end
+    end
+    if Time.wave >= 3.4 and Time.wave < 39.5 then
+        assert(thrown and thrown.isactive, "the opening throw missed its marked lane")
+        local tilt = math.rad(thrown.sprite.rotation)
+        assert(math.abs(math.sin(tilt)) < 0.001, "the embedded shaft is tilted")
+        -- The two outer tips end ten texture pixels behind the centre tip.
+        local outerTipX = math.abs(thrown.x) - 10.5 * thrown.sprite.xscale
+        assert(outerTipX >= Arena.width / 2, "the outer teeth came loose before retrieval")
+    end
     for _, batch in ipairs(stripes) do
         local pilot = batch.parts[1]
         if not batch.y and pilot.isactive and pilot.sprite.alpha > 0 then
@@ -45,22 +65,34 @@ local function checkHazards()
             batch.burned = true
         end
     end
-    for _, batch in ipairs(walls) do
-        if not batch.passed then
-            local first = batch.parts[1]
-            if first.isactive and math.abs(first.x) < 10 then
-                local open, hot = 0, 0
+    for i, batch in ipairs(walls) do
+        local first = batch.parts[1]
+        if first.isactive and first.GetVar("type") == "stream" then
+            local travel = math.abs(first.absx - batch.startX)
+            if not batch.entry or (not batch.passed and travel >= 225) then
+                local open, hot, totalY = 0, 0, 0
                 for _, part in ipairs(batch.parts) do
                     if part.sprite.alpha == 0 then
                         assert(not part.GetVar("type"), "the gap has a hitbox")
                         open = open + 1
+                        totalY = totalY + part.y
                     else
                         assert(part.GetVar("type") == "stream")
                         hot = hot + 1
                     end
                 end
                 assert(open >= 4 and hot >= 7)
-                batch.passed = true
+                local gap = totalY / open
+                if not batch.entry then
+                    assert(not previousGap or math.abs(gap - previousGap) > 70,
+                           "successive wall entrances did not alternate")
+                    previousGap, batch.entry = gap, gap
+                else
+                    local moved = math.abs(gap - batch.entry)
+                    assert(i <= 2 and moved == 0 or i > 2 and moved >= 12,
+                           "the opening did not follow its marked path")
+                    batch.passed = true
+                end
             end
         end
     end
@@ -116,9 +148,13 @@ function Update()
     local state = GetCurrentState()
     frames = frames + 1
     rawset(Input, "Confirm", state == "ENEMYDIALOGUE" and frames % 6 == 0 and 1 or 0)
-    rawset(Input, "Cancel", state == "ASGOREBOW" and 2 or 0)
+    local inIntro = state == "ENEMYDIALOGUE" or state == "ASGOREBOW"
+    rawset(Input, "Cancel", inIntro and frames % 9 == 1 and 1 or 0)
     rawset(Input, "Right", 0)
     if state == "ASGOREBOW" then
+        assert(NewAudio.GetAudioName("src", false) == "asgore_phase1_final_intro" and Audio.isPlaying,
+               "the kneeling animation must play the finale intro")
+        if not introStart then introStart, introDuration = Time.time - Audio.playtime, Audio.totaltime end
         kneelX = kneelX or Player.absx
         assert(Player.absx == kneelX, "the soul moved during the memories")
         rawset(Input, "Right", 2)
@@ -148,16 +184,12 @@ function Update()
     if speech == 2 and state == "ENEMYDIALOGUE" then
         cryingFrames = cryingFrames + 1
         if asgoreHead.spritename == "asgore_phase1/ending/lower_3" then sawLowering = true end
-        if cryingFrames >= 240 then
-            assert(sawLowering and asgoreHead.spritename == "asgore_phase1/ending/bowed",
-                   "Asgore did not lower his head after crying")
-        else
-            rawset(Input, "Confirm", cryingFrames <= 8 and cryingFrames % 2 or 0)
-        end
+        rawset(Input, "Confirm", 0) -- The music ends the scene even if the player never advances this line.
     end
     if state == "DEFENDING" then
         assert(asgoreHead.spritename == "asgore_phase1/ending/bowed", "the tears restarted during the attack")
-        Player.ForceHP(99)
+        Player.SetMaxHPShift(99, 0, true, false, false)
+        Player.hp = Player.maxhp
         if dodgeX then
             assert(Player.absx > dodgeX, "movement did not resume in the first wave")
             dodgeX = nil
@@ -170,6 +202,9 @@ function Update()
             assert(lastWave.scriptname == "ASGORE_phase1_final", "unexpected final wave: " .. lastWave.scriptname)
             assert(attackTier == 5)
             if step == 1 then
+                assert(sawLowering and math.abs(Time.time - introStart - introDuration) < 0.06,
+                       "final defense did not start at the end of the intro")
+                assert(NewAudio.GetAudioName("src", false) == "asgore_phase1_final" and Audio.isPlaying)
                 dodgeX = Player.absx
                 rawset(Input, "Right", 1)
             end
@@ -182,7 +217,8 @@ function EnteringState(new, old)
     transition(new, old)
     if new == "DONE" then
         assert(step == 1)
-        assert(drops == 7 and sparks == 8 * drops and #walls == 5)
+        assert(drops == 7 and sparks == 8 * drops and #walls == 8)
+        assert(coloredSweeps.cyan_sweep and coloredSweeps.orange_sweep, "missing a colored ricochet")
         for _, wall in ipairs(walls) do assert(wall.passed) end
         assert(#stripes == 1 + drops + 3)
         local middle = stripes[1]

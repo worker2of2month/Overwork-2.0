@@ -1,17 +1,16 @@
 return function(capacity)
-    local width = 100
-    local bar = CreateBar(0, 0, width, 6)
-    bar.AddOutline(1, 0.48, 0.39, 0.45)
-    bar.background.color32 = {32, 15, 23}
-    bar.fill.color32 = {236, 35, 61}
+    -- The empty HP skin already has a red bevel and its own inked border.
+    local hp = UI.hpbar.background
+    local bar = CreateBarWithSprites(0, 0, hp.spritename, hp.spritename)
+    bar.background.shader.Set("Asgore", "charge_empty")
     local label = CreateText("", {0, 0}, 200, "BelowArena")
     label.SetFont("uibattlesmall")
     label.HideBubble()
     label.progressmode = "NONE"
+    local outlineWidth = UI.hplabel.pixeloutlinewidth
     local lastCharge, wasVisible, labelWidth
     return function(charge)
         local button = UI.hatebtn
-        local hp = UI.hpbar.background
         local visible = button ~= nil and button.alpha > 0 and hp.alpha > 0
         if visible ~= wasVisible then
             bar.SetVisible(visible)
@@ -21,12 +20,21 @@ return function(capacity)
         if not visible then return end
         if lastCharge ~= charge then
             bar.SetInstant(charge / capacity)
+            if charge > 0 and charge < capacity then
+                -- The middle row has one border pixel on the left and two on the right.
+                local innerWidth = bar.background.width - 3
+                local filled = math.floor(innerWidth * charge / capacity + 0.5)
+                bar.mask.xscale = (1 + math.max(1, math.min(innerWidth - 1, filled))) / bar.mask.width
+            end
             label.SetText(("[instant]HATE %d/%d"):format(charge, capacity))
+            for _, glyph in ipairs(label.GetLetters()) do
+                glyph.pixeloutlinewidth = outlineWidth
+            end
             labelWidth = label.GetTextWidth()
             lastCharge = charge
         end
-        local center = button.absx + button.width * button.xscale / 2
-        bar.outline.MoveToAbs(math.floor(center - width / 2) - 1, hp.absy)
-        label.MoveToAbs(math.floor(center - labelWidth / 2), hp.absy + 10)
+        local barX = 640 - 6 - bar.background.width
+        bar.background.MoveToAbs(barX, hp.absy)
+        label.MoveToAbs(barX - 8 - labelWidth, UI.hptext.absy)
     end
 end

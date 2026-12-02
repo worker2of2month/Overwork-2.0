@@ -1,5 +1,6 @@
 local dealDamage = require "AsgoreDamage"
 local effects = require "TridentEffects"
+local summonPalm = require "ArenaPalm"
 
 local warningScale = 0.75
 local tridentScale = 88 * warningScale / 41
@@ -25,6 +26,8 @@ Arena.MoveTo(Arena.x, Arena.y - 12, true, false)
 attack_number, spawntimer = 0, 0
 fireballs, FireWall = {}, {}
 local frame, rainFrame, rows = 0, 0, 0
+local push, returning
+local shoveDistance = 24 + 6 * tier
 local direction = 1
 local wallInterval = math.floor(15 / pattern.wallSpeed)
 local extraWarning = Encounter.asgoreTauntedWave and 18 or 0
@@ -174,12 +177,19 @@ function Update()
         end
     end
     if attack_number == 6 then
+        if rainFrame == 0 then
+            push = summonPalm(-shoveDistance, 0, 0.82, 0.92, 0.32)
+        elseif rainFrame >= 128 and not push and not returning then
+            returning = true
+            push = summonPalm(shoveDistance, 0, 0.82, 0.92, 0.32)
+        end
+        if push and push(Time.dt) then push = nil end
         if rows < pattern.rows and (not original or rainFrame > 15) and rainFrame % pattern.rowInterval == 0 then rainRow() end
         rainFrame = rainFrame + 1
     end
     advance(FireWall, pattern.wallSpeed, true)
     advance(fireballs, pattern.rainSpeed, false)
-    if rows == pattern.rows and #fireballs == 0 and #FireWall == 0 then EndWave() end
+    if rows == pattern.rows and #fireballs == 0 and #FireWall == 0 and returning and not push then EndWave() end
 end
 
 EndingWave = effects.clear

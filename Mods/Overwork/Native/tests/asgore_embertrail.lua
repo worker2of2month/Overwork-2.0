@@ -51,6 +51,8 @@ function Update()
         Input = {Confirm = Time.frameCount % 8 == 0 and 1 or 0}
         return
     end
+    -- The replay deliberately walks into fire on all five tiers.
+    Player.SetMaxHPShift(99, 0, true, false, false)
     Player.hp = Player.maxhp
     local wave = Wave[1]
     if tracked ~= wave then
@@ -88,16 +90,16 @@ function Update()
             return shot
         end
         wave.OnHit = function(shot)
-            local before = Player.hp
+            local before, limit = Player.hp, Player.maxhp
             hit(shot)
             local kind = shot.GetVar("type")
             if kind == "gate_fire" then
-                assert(Player.hp == before - 1 and not Player.isHurting)
+                assert(Player.hp == before - 1 and Player.maxhp == limit - 1 and not Player.isHurting)
             elseif kind == "fire" or kind == "aimed_fire" then
-                assert(Player.hp == before - 1 and not Player.isHurting)
+                assert(Player.hp == before - 1 and Player.maxhp == limit - 1 and not Player.isHurting)
                 if kind == "fire" then touched = touched + 1 else boltHits = boltHits + 1 end
             else
-                assert(Player.hp == before, "a warning or cooling coal dealt damage")
+                assert(Player.hp == before and Player.maxhp == limit, "a warning or cooling coal dealt damage")
             end
         end
     end

@@ -214,6 +214,10 @@ if(BUILD_TESTING)
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
     add_test(NAME asgore_checkpoint COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_checkpoint.cmake)
+    add_test(NAME asgore_saved_spell COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+        "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_saved_spell.cmake)
+    add_test(NAME asgore_counter_turns COMMAND ${CMAKE_COMMAND} -DCOUNTER_TURNS=ON -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+        "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_saved_spell.cmake)
     add_test(NAME asgore_bowed_dodge COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_bowed_dodge.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 1700)
     set_tests_properties(asgore_bowed_dodge PROPERTIES PASS_REGULAR_EXPRESSION "bowed timeout dodge and trident block verified")
@@ -223,6 +227,20 @@ if(BUILD_TESTING)
     add_test(NAME asgore_final_practice COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_final_practice.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
     set_tests_properties(asgore_final_practice PROPERTIES PASS_REGULAR_EXPRESSION "standalone three-furrow finale completed")
+    set(final_camp false)
+    foreach(final_side IN ITEMS -1 1)
+        set(final_route "${CMAKE_CURRENT_BINARY_DIR}/final-routes/side${final_side}.lua")
+        configure_file(tests/asgore_final_combinations.lua.in "${final_route}" @ONLY)
+        add_test(NAME asgore_final_route_${final_side} COMMAND UTPRmaster encounter "${final_route}"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
+        set_tests_properties(asgore_final_route_${final_side} PROPERTIES PASS_REGULAR_EXPRESSION "combined finale cleared without damage")
+    endforeach()
+    set(final_side 1)
+    set(final_camp true)
+    configure_file(tests/asgore_final_combinations.lua.in "${CMAKE_CURRENT_BINARY_DIR}/final-routes/camp.lua" @ONLY)
+    add_test(NAME asgore_final_broken_shelter COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/final-routes/camp.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
+    set_tests_properties(asgore_final_broken_shelter PROPERTIES PASS_REGULAR_EXPRESSION "the shattered slab cannot shelter the second blast")
     foreach(skip_at IN ITEMS speech memory rise tears)
         set(skip_test "${CMAKE_CURRENT_BINARY_DIR}/final-skip/${skip_at}.lua")
         configure_file(tests/asgore_final_skip.lua.in "${skip_test}" @ONLY)
@@ -231,7 +249,7 @@ if(BUILD_TESTING)
         set_tests_properties(asgore_final_skip_${skip_at} PROPERTIES PASS_REGULAR_EXPRESSION "completed finale after skipping ${skip_at}")
     endforeach()
     add_test(NAME asgore_buttons COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_buttons.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 240)
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 550)
     set_tests_properties(asgore_buttons PROPERTIES PASS_REGULAR_EXPRESSION "three Asgore buttons and MERCY replacement verified")
     add_test(NAME monster_results COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/monster_results.lua" --frames 160)
     set_tests_properties(monster_results PROPERTIES PASS_REGULAR_EXPRESSION "spare and kill rewards verified")

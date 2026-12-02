@@ -1,17 +1,24 @@
 local P = require "TiredPatterns"
 local warning = require "FireWarning"
+local magic = require "FinalFurrowMagic"
+local startReprise = require "FinalTridentReprise"
+local startShelter = require "FinalShelter"
+local floor = require "FinalForgeFloor"
+local damage = require "AsgoreDamage"
 local width, height = 300, 170
 P.arena(width, height)
 
 local lockAt, throwAt, pinAt = 1.65, 2.65, 3.28
 local dropTimes = {8.4, 11.6, 14.8, 17.9, 20.6, 24.0, 27.1}
-local wallTimes = {18.7, 25.0}
+local wallTimes = {5.4, 10.6, 15.7, 20.6, 25.5}
 local pullTimes = {30.7, 33.65, 36.6}
 local pullOrder = {1, 3, 2}
 local clock, nextDrop, nextWall, nextPull = 0, 1, 1, 1
 local tracks, fronts, sparks = {}, {}, {}
-local side, entryY, pinY, slope, angle
+local side, laneY, angle
 local drop, wall, castFrom, returnFrom
+local releaseAt = 39.55
+local reprise, catchAt, shelter, exposed
 local toothSpacing = 13
 local unlit = {0.40, 0.32, 0.27}
 
@@ -22,26 +29,22 @@ for i = 1, 3 do
     tracks[i] = track
 end
 local weapon = P.trident(0, 0)
+weapon.sprite.shader.Set("Asgore", "final_trident")
 local weaponScale = 260 / weapon.sprite.width
+-- The outer teeth are ten source pixels shorter than the centre tooth.
+local pinDepth = 11 * weaponScale + 6
 weapon.sprite.Scale(weaponScale, weaponScale)
 weapon.sprite.alpha = 0
 
 local function aim()
-    -- Place the far end near the baited height. Keep all three cuts on the floor,
-    -- including when the soul waits in a corner. The displayed lines are the hit cue.
     side = Player.x < 0 and -1 or 1
-    local progress = (width / 2 + side * Player.x) / width
-    local tilt = 35 * (0.25 + 0.75 * math.abs(Player.x) / (width / 2))
-    if Player.y > 0 then tilt = -tilt end
-    entryY = math.max(-65, math.min(65, Player.y - progress * tilt))
-    pinY = math.max(-65, math.min(65, Player.y + (1 - progress) * tilt))
-    slope = (pinY - entryY) / width
-    angle = math.deg(math.atan(pinY - entryY, side * width))
+    laneY = math.max(-65, math.min(65, Player.y))
+    angle = side == 1 and 0 or 180
 end
 
 -- u is distance across the arena, measured from the side the weapon entered.
 local function point(u, track)
-    return side * (u - width / 2), entryY + slope * u + (track and track.offset or 0)
+    return side * (u - width / 2), laneY + (track and track.offset or 0)
 end
 
 local function paint(length, alpha, color)
@@ -49,7 +52,7 @@ local function paint(length, alpha, color)
         local x, y = point(length / 2, track)
         track.line.MoveTo(x, y)
         track.line.sprite.rotation = angle
-        track.line.sprite.Scale(math.max(0.1, length * math.sqrt(1 + slope * slope)), 1.5)
+        track.line.sprite.Scale(math.max(0.1, length), 1.5)
         track.line.sprite.alpha = alpha
         track.line.sprite.color = color
         track.notch.MoveTo(point(width - 3, track))
@@ -96,7 +99,7 @@ local function animateThrow()
                 Encounter.Call("SetAsgoreFreeHand", "release")
             end
             local x, y = point(-24)
-            flyBetween(castFrom, {x = Arena.currentx + x, y = Arena.currenty + 5 + height/2 + y,
+            flyBetween(castFrom, {x = Arena.currentx + x, y = Arena.currenty + height/2 + y,
                        angle = angle, length = 260}, P.ease((clock - 2.18) / (throwAt - 2.18)), 38)
             P.pose(8, 10, -5, 0)
         end
@@ -104,37 +107,34 @@ local function animateThrow()
     end
     if clock < pinAt then
         local f = (clock - throwAt) / (pinAt - throwAt)
-        local u = -24 + f * (width + 26)
+        local u = -24 + f * (width + pinDepth + 24)
         weapon.MoveTo(point(u))
         weapon.sprite.rotation = angle
         weapon.sprite.alpha = 1
         weapon.SetVar("type", "trident")
-        paint(math.max(0, u), 0.85, P.gold)
+        paint(math.max(0, math.min(width, u)), 0.85, P.gold)
         P.pose(8, 10, -5, 0)
         return
     end
-    if not returnFrom then
-        local age = pullAge()
-        local strain = age and math.sin(math.pi * math.min(1, age / 0.85)) or 0
-        local tug = (nextPull - 1) * 4 + strain * 5
-        local x, y = point(width + 2 - tug)
-        weapon.MoveTo(x, y)
-        weapon.sprite.rotation = angle + strain * math.sin(clock * 33) * 2
-        weapon.sprite.alpha = 0.63 + 0.37 * strain
-        weapon.SetVar("type", false)
-        local castAge = nextDrop > 1 and clock - dropTimes[nextDrop - 1] or 2
-        local lift = 0
-        local hand = "release"
-        if castAge < 1.48 then
-            lift = P.ease(castAge / 0.45) * (1 - P.ease((castAge - 0.8) / 0.68))
-            if lift > 0.97 then hand = "burn_" .. math.floor(clock * 10) % 6
-            elseif lift > 0.68 then hand = "reach"
-            elseif lift > 0.39 then hand = "lift"
-            elseif lift > 0.14 then hand = "turn" end
-        elseif strain > 0.35 then hand = strain > 0.75 and "reach" or "turn" end
-        Encounter.Call("SetAsgoreFreeHand", hand)
-        P.pose(3 - 13 * strain - 5 * lift, 3 - 11 * strain + 4 * lift, -2 + 5 * strain + 3 * lift, 0)
-    end
+    local age = pullAge()
+    local strain = age and math.sin(math.pi * math.min(1, age / 0.85)) or 0
+    local x, y = point(width + pinDepth - strain * 4)
+    weapon.MoveTo(x, y)
+    weapon.sprite.rotation = angle
+    weapon.sprite.alpha = 0.78 + 0.22 * strain
+    weapon.SetVar("type", false)
+    local castAge = nextDrop > 1 and clock - dropTimes[nextDrop - 1] or 2
+    local lift = 0
+    local hand = "release"
+    if castAge < 1.48 then
+        lift = P.ease(castAge / 0.45) * (1 - P.ease((castAge - 0.8) / 0.68))
+        if lift > 0.97 then hand = "burn_" .. math.floor(clock * 10) % 6
+        elseif lift > 0.68 then hand = "reach"
+        elseif lift > 0.39 then hand = "lift"
+        elseif lift > 0.14 then hand = "turn" end
+    elseif strain > 0.35 then hand = strain > 0.75 and "reach" or "turn" end
+    Encounter.Call("SetAsgoreFreeHand", hand)
+    P.pose(3 - 13 * strain - 5 * lift, 3 - 11 * strain + 4 * lift, -2 + 5 * strain + 3 * lift, 0)
 end
 
 local function front(track, origin, direction, lead, speed)
@@ -170,7 +170,7 @@ local function advanceFronts()
         local head = math.min(reach, age * f.speed)
         local tail = math.min(reach, math.max(0, (age - f.lead) * f.speed))
         f.glint.MoveTo(point(f.origin + f.dir * (head + tail) / 2, f.track))
-        f.glint.sprite.Scale(math.max(0.1, (head - tail) * math.sqrt(1 + slope * slope)), 2)
+        f.glint.sprite.Scale(math.max(0.1, head - tail), 2)
         f.glint.sprite.alpha = head > tail and 0.65 or 0
         if (age - f.lead) * f.speed > reach + 20 then
             f.pilot.Remove()
@@ -182,13 +182,10 @@ local function advanceFronts()
 end
 
 local function markDrop()
-    local x = math.random(-115, 115)
-    local u = width / 2 + side * x
-    local _, nearTrack = point(u, tracks[2])
-    local direction = nearTrack > 0 and -1 or 1
-    -- An offset landing gives an inward spark time to reach an actual cut.
-    local y = nearTrack + direction * math.random(23, 49)
-    drop = {x = x, y = y, age = 0, marker = warning(x, y, 25, 25, 0.36, P.gold)}
+    -- Lock the landing when the marker appears; leave its full frame on screen.
+    local x = math.max(-width/2 + 13, math.min(width/2 - 13, Player.x))
+    local y = math.max(-height/2 + 13, math.min(height/2 - 13, Player.y))
+    drop = {age = 0, marker = warning(x, y, 25, 25, 0.36, P.gold)}
 end
 
 local function advanceDrop(dt)
@@ -197,16 +194,18 @@ local function advanceDrop(dt)
     local flight = (drop.age - 0.80) / 0.33
     if flight < 0 then return end
     if not drop.ball then
-        drop.ball = P.piece("bigfire", drop.x, 0, "falling", "ArenaRain")
-        drop.top = 502 - (drop.marker.absy - drop.marker.y)
+        drop.ball = P.piece("bigfire", drop.marker.x, 0, "falling", "ArenaRain")
+        drop.ball.sprite.color = {1, .84, .57}
     end
-    drop.ball.y = drop.y + (drop.top - drop.y) * (1 - math.min(1, flight * flight))
+    local y = drop.marker.absy
+    drop.ball.MoveToAbs(drop.marker.absx, y + (502 - y) * (1 - math.min(1, flight * flight)))
     if flight < 1 then return end
     Audio.PlaySound("plusexplode", 0.65)
+    floor.impact(drop.marker.x, drop.marker.y, .9)
     local burst = {lit = false}
     for ray = 0, 7 do
         local a = ray * math.pi / 4
-        local p = P.flame(drop.x, drop.y, 0.72, "spark", "ArenaRain")
+        local p = P.flame(drop.marker.x, drop.marker.y, 0.72, "spark", "ArenaRain")
         sparks[#sparks + 1] = {p = p, vx = math.cos(a) * 174, vy = math.sin(a) * 174, burst = burst}
     end
     drop.ball.Remove()
@@ -221,9 +220,8 @@ local function advanceSparks(dt)
         local u = width / 2 + side * p.x
         if not spark.burst.lit then
             for _, track in ipairs(tracks) do
-                local offset = p.y - entryY - slope * u - track.offset
-                local relative = dy - slope * side * dx
-                local t = relative ~= 0 and -offset / relative
+                local offset = p.y - laneY - track.offset
+                local t = dy ~= 0 and -offset / dy
                 if t and t >= 0 and t <= 1 then
                     local contact = u + side * dx * t
                     if contact >= 0 and contact <= width then
@@ -245,15 +243,17 @@ local function advanceSparks(dt)
     end
 end
 
-local function warnWall(pull)
-    -- When a tooth breaks free its wake passes on alternating sides of the
-    -- cut. The opening at the rim shows which way to cross before release.
-    local offset = pull and (pull == 2 and 38 or -38) or 0
-    local gap = math.max(-60, math.min(60, pinY + offset))
-    local halfGap = pull and 22 or 30
-    wall = {at = clock, parts = {}, markers = {}, gap = gap, offset = offset,
-            lead = pull and 1.40 or 1.65, speed = pull and 215 or 160}
+local function warnWall(index, pulling)
+    local gap = index % 2 == 0 and 44 or -44
+    local halfGap = pulling and 19 or 23
+    local bends = {0, 0, 34, -26, 36, -70, -18, -34}
+    local bend = bends[index]
+    wall = {at = clock, parts = {}, markers = {}, gap = gap, bend = bend, halfGap = halfGap,
+            lead = pulling and 1.22 or 1.35, speed = pulling and 215 or 190}
     local x = side * (width / 2 - 3)
+    wall.rimX = Arena.currentx + x
+    floor.route(x, side, gap, bend)
+    floor.gate(x, gap, halfGap, .48)
     -- The bracket is interrupted at exactly the opening the wall will carry.
     for edge = -1, 1, 2 do
         local lip = math.max(-height/2, math.min(height/2, gap + edge * halfGap))
@@ -271,10 +271,11 @@ local function warnWall(pull)
     end
     for y = -height/2 + 3, height/2, 8 do
         local p = P.flame(x, y, 0.84)
+        local tier = #wall.parts % 3
+        p.sprite.color = {1, .63 + tier*.12, .29 + tier*.12}
         p.sprite.alpha = math.abs(y - gap) >= halfGap and 0.38 or 0
         wall.parts[#wall.parts + 1] = p
     end
-    wall.halfGap = halfGap
     Audio.PlaySound("Warning", 0.6)
 end
 
@@ -287,10 +288,10 @@ local function advanceWall()
         Audio.PlaySound("bwoar", 0.70)
         for _, p in ipairs(wall.markers) do p.Remove() end
     end
-    local u = width - 3 - age * wall.speed
-    local x = side * (u - width/2)
-    local gap = wall.gap
-    if wall.offset ~= 0 then gap = math.max(-60, math.min(60, entryY + slope * u + wall.offset)) end
+    local x = wall.rimX - Arena.currentx - side * age * wall.speed
+    local gap = wall.gap + wall.bend * P.ease((age*wall.speed/width-.15)/.68)
+    floor.gate(x, gap, wall.halfGap, 1)
+    floor.route(wall.rimX - Arena.currentx, side, wall.gap, wall.bend)
     for _, p in ipairs(wall.parts) do
         p.x = x
         local hot = math.abs(p.y - gap) >= wall.halfGap
@@ -298,6 +299,7 @@ local function advanceWall()
         p.sprite.alpha = hot and 1 or 0
     end
     if side * x < -width/2 - 12 then
+        floor.gate(0, 0, 0, 0)
         for _, p in ipairs(wall.parts) do p.Remove() end
         wall = nil
     end
@@ -308,36 +310,45 @@ function Update()
     local dt = Time.dt
     local before = clock
     clock = clock + dt
+    if magic.update(clock, dt) then paint(width, 0.84, unlit) end
+    floor.update(clock)
     if before < lockAt and clock >= lockAt then Audio.PlaySound("Warning", 0.7) end
     if before < throwAt and clock >= throwAt then
         Audio.PlaySound("spearswing")
-        weapon.sprite.layer = "ArenaClipped"
         weapon.sprite.Scale(weaponScale, weaponScale)
     end
     if before < pinAt and clock >= pinAt then
+        weapon.sprite.layer = "ArenaClipped"
+        floor.impact(side * width/2, laneY, 1)
         Audio.PlaySound("hammerhit")
         Misc.ShakeScreen(8, 3, true)
         paint(width, 0.84, unlit)
     end
-    animateThrow()
+    if clock < releaseAt then animateThrow() end
     if before < 4.65 and clock >= 4.65 then
         front(tracks[2], width, -1, 0.9, 135)
+        magic.ring(side, laneY)
         Audio.PlaySound("toss", 0.55)
     end
     if dropTimes[nextDrop] and clock >= dropTimes[nextDrop] then
         markDrop()
+        if nextDrop == 1 or nextDrop == 5 then magic.record(clock) end
         nextDrop = nextDrop + 1
     end
     if wallTimes[nextWall] and clock >= wallTimes[nextWall] then
-        warnWall()
+        warnWall(nextWall, false)
+        if nextWall == 2 then magic.shove(side * 58)
+        elseif nextWall == 4 then magic.shove(-side * 58)
+        elseif nextWall == 3 then magic.ring(-side, -44) end
         nextWall = nextWall + 1
     end
     if pullTimes[nextPull] and clock >= pullTimes[nextPull] then
         local track = tracks[pullOrder[nextPull]]
         track.notch.sprite.color = P.gold
         track.line.sprite.color = {0.65, 0.49, 0.22}
-        front(track, width, -1, 0.82, 170 + 12 * nextPull)
-        warnWall(nextPull)
+        front(track, width, -1, 0.76, 230 + 10 * nextPull)
+        warnWall(#wallTimes + nextPull, true)
+        if nextPull == 2 then magic.record(clock) end
         Audio.PlaySound("trident_pickup", 0.75)
         Misc.ShakeScreen(7, 2, true)
         nextPull = nextPull + 1
@@ -346,28 +357,53 @@ function Update()
     advanceDrop(dt)
     advanceFronts()
     advanceWall()
-    if clock >= 39.55 and clock < 40.14 then
-        if not returnFrom then
-            returnFrom = {x = weapon.absx, y = weapon.absy, angle = angle, length = 260}
-            weapon.sprite.layer = "BelowPlayer"
-            P.pose(0, 0, 0, 0)
-            Audio.PlaySound("spearswing", 0.45)
-        end
-        flyBetween(returnFrom, handTip(), P.ease((clock - 39.55) / 0.59), 32)
-    elseif clock >= 40.14 then
-        if before < 40.14 then
-            weapon.sprite.alpha = 0
-            Encounter.Call("SetAsgoreTiredMotion")
-            Encounter.Call("SetAsgoreFreeHand")
-        end
-        Encounter.Call("SetAsgorePlantedTrident", {P.ease((clock - 40.14) / 0.63), 0})
+    if clock < releaseAt then return end
+    if not reprise then
+        reprise = startReprise(weapon, side, flyBetween, floor)
+        for _, track in ipairs(tracks) do track.line.Remove(); track.notch.Remove() end
     end
-    if before < 40.77 and clock >= 40.77 then Audio.PlaySound("hammerhit", 0.42) end
-    if clock >= 41 then EndWave() end
+    if not catchAt then
+        if not reprise(clock - releaseAt) then return end
+        catchAt = clock
+        returnFrom = {x = weapon.absx, y = weapon.absy, angle = weapon.sprite.rotation,
+                      length = weapon.sprite.width * weapon.sprite.xscale}
+        weapon.sprite.layer = "BelowPlayer"
+        P.pose(0, 0, 0, 0)
+        Audio.PlaySound("spearswing", 0.45)
+    end
+    local age = clock - catchAt
+    if age < 0.59 then
+        flyBetween(returnFrom, handTip(), P.ease(age / 0.59), 32)
+        return
+    end
+    if weapon.isactive then
+        weapon.Remove()
+        Encounter.Call("SetAsgoreTiredMotion")
+        Encounter.Call("SetAsgoreFreeHand")
+    end
+    if age < 1.22 then
+        Encounter.Call("SetAsgorePlantedTrident", {P.ease((age - 0.59) / 0.63), 0})
+    else
+        if not shelter then
+            Audio.PlaySound("hammerhit", 0.42)
+            shelter, exposed = startShelter(floor)
+        end
+        if shelter(age - 1.22) then EndWave() end
+    end
 end
 
-OnHit = P.hit
+function OnHit(p)
+    local kind = p.GetVar("type")
+    if kind == "cyan_sweep" then
+        if Player.isMoving then damage("colored") end
+    elseif kind == "orange_sweep" then
+        if not Player.isMoving then damage("colored") end
+    elseif kind == "blast" then
+        if exposed and exposed() then damage(kind) end
+    else P.hit(p) end
+end
 function EndingWave()
+    if Encounter.clearTridentEffects then Encounter.Call("clearTridentEffects") end
     P.clear()
     Encounter.Call("SetAsgoreFreeHand")
     Encounter.Call("SetAsgoreTiredMotion")

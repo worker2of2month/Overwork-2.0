@@ -50,12 +50,13 @@ local function drawMenu(reason)
     locale = GetLanguage()
     local ru = locale == "ru"
     options = {{label = ru and "Туториал" or "Tutorial"}}
-    for _, spell in ipairs(AsgoreMagicOptions()) do options[#options + 1] = spell end
+    local spells, turnMessage = AsgoreMagicOptions()
+    for _, spell in ipairs(spells) do options[#options + 1] = spell end
     local charge = AsgoreMagicCharge()
     local left = math.floor(Arena.currentx - 262)
     local top = math.floor(Arena.currenty + Arena.currentheight - 22)
     local title = ru and "Магия" or "Magic"
-    visuals[1] = label(reason or title, left, top, 392, 0.8, {255, 170, 172})
+    visuals[1] = label(reason or turnMessage or title, left, top, 392, 0.8, {255, 170, 172})
     visuals[2] = label(ru and "X - Назад" or "X - Back", left + 418, top, 104, 0.75, {206, 203, 208})
 
     local pageSize = 8 -- Two columns of four choices inside the battle box.

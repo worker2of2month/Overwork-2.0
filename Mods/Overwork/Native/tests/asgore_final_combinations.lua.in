@@ -1,0 +1,107 @@
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local encounterUpdate = Update
+local side = @final_side@
+local stayByRock = @final_camp@
+-- Arena-relative waypoints. The driver presses the same directional buttons as a player.
+local cues = {
+    {0, 20, 0}, {1.70, -68, -44}, {8.15, -68, 46}, {8.65, -110, 46},
+    {10, -70, 52}, {11.7, -22, 38}, {13.05, -100, -44}, {14.9, -38, -57},
+    {17.3, -102, -15}, {18.25, -105, 46}, {19.65, -40, 46}, {20.7, -90, 23},
+    {23.95, -90, -44}, {24.1, -28, 0}, {26.1, -80, -45}, {27.22, -137, -12},
+    {28.52, -137, -49}, {29.65, -68, -32}, {32.66, -68, -15}, {33.15, -68, -59},
+    {35.05, -100, -59}, {36.1, -68, 15}, {40, -89, 39}, {41.35, -125, -15}, {42.35, -47, -58},
+    {43.66, -12, -55}, {44.75, -66, -77}, {46.4, -12, -77}, {47.15, 58, -77},
+    {49.1, -81, -42}, {53.04, 7, -42}, {54.88, 24, -42}, {55.23, 50, -42},
+    {55.49, 74, -42}, {55.92, 88, -42}
+}
+local index, watched, observed = 1, {}, {}
+local slowMovement = false
+local initialHP, originX, originY, originalColor
+local samples = {
+    a_torielflameL0 = "ring", firebullet0 = "ember",
+    ["asgore_phase1/attack/forge/prong_warning"] = "brand",
+    ["asgore_phase1/attack/forge/basalt"] = "slab",
+    ["asgore_phase1/attack/forge/gust"] = "wind"
+}
+
+local function steer(key, down)
+    rawset(Input, key, down and 2 or 0)
+end
+
+function Update()
+    rawset(Input, "Menu", GetCurrentState() == "ENEMYDIALOGUE" and 1 or 0)
+    encounterUpdate()
+    local state = GetCurrentState()
+    if state == "ASGOREOUTRO" then
+        assert(Player.hp == initialHP)
+        for _, name in ipairs({"ring:stream", "ember:fire", "ember:spark", "floor:blast",
+                               "brand:stream", "slab:heavy", "shove", "wind", "jump",
+                               "lateTrail", "jumpedFloorWave"}) do
+            assert(observed[name], "missing finale mechanic " .. name)
+        end
+        for i = 1, 3 do assert(Player.sprite.color32[i] == originalColor[i]) end
+        print("combined finale cleared without damage")
+        State("DONE")
+        return
+    end
+    if state ~= "DEFENDING" or not Wave[1] then return end
+    -- Hold the precision-movement button through the fire walls and ricochets.
+    local slow = Time.wave < 44
+    rawset(Input, "Cancel", slow and (slowMovement and 2 or 1) or (slowMovement and -1 or 0))
+    slowMovement = slow
+    if not initialHP then
+        initialHP, originX, originY = Player.hp, Arena.currentx, Arena.currenty
+        originalColor = Player.sprite.color32
+        local wave = Wave[1]
+        local hit = wave.OnHit
+        wave.OnHit = function(p)
+            if p.GetVar("type") == "blast" then observed["floor:blast"] = true end
+            hit(p)
+        end
+        local create = wave.CreateProjectile
+        wave.CreateProjectile = function(image, x, y, layer)
+            local p = create(image, x, y, layer)
+            if samples[image] then watched[#watched + 1] = {p = p, name = samples[image]} end
+            return p
+        end
+    end
+    if stayByRock and Player.hp < initialHP then
+        assert(Time.wave >= 54.5 and Time.wave < 55.0 and observed["floor:blast"],
+               "the intact slab failed to shelter the player")
+        print("the shattered slab cannot shelter the second blast")
+        State("DONE")
+        return
+    end
+    assert(Player.hp == initialHP, "route was hit at " .. Time.wave)
+    for i = #watched, 1, -1 do
+        local shot = watched[i]
+        if not shot.p.isactive then table.remove(watched, i)
+        elseif shot.p.GetVar("type") then
+            local kind = shot.p.GetVar("type")
+            observed[shot.name .. ":" .. kind] = true
+            if shot.name == "ember" and kind == "fire" and Time.wave > 33 then observed.lateTrail = true end
+            if shot.name == "brand" and kind == "stream" then
+                shot.startX = shot.startX or shot.p.x
+                if math.abs(shot.p.x - shot.startX) > 20 and math.abs(shot.p.x - Player.x) < 14
+                   and Player.y > shot.p.y + 16 then observed.jumpedFloorWave = true end
+            end
+        elseif shot.name == "wind" and shot.p.sprite.alpha > 0 then observed.wind = true end
+    end
+    if math.abs(Arena.currentx - originX) > 50 then observed.shove = true end
+    if Time.wave > 25 then
+        assert(math.abs(Arena.currentx - originX) < 0.1 and Arena.currenty == originY)
+    end
+    local t = Time.wave
+    while cues[index + 1] and t >= cues[index + 1][1] do index = index + 1 end
+    local x, y = cues[index][2] * side, cues[index][3]
+    -- The slab and the planted weapon occupy the same side in either version.
+    if t >= 49.1 then x = stayByRock and -81 or cues[index][2] end
+    steer("Left", Player.x > x + 1)
+    steer("Right", Player.x < x - 1)
+    steer("Down", Player.y > y + 1)
+    local jump = (t >= 45.30 and t < 45.85) or (t >= 48.10 and t < 48.53)
+    steer("Up", Player.y < y - 1 or jump)
+    if t > 45.5 and t < 45.85 and Player.sprite.color32[3] == 255 and Player.y > -52 then
+        observed.jump = true
+    end
+end

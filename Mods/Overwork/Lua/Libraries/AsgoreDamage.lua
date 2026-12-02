@@ -20,11 +20,14 @@ return function(kind)
         amount = Encounter.Call("ResolveAsgoreMagicHit", {kind, amount, hit.trident == true})
     end
     Player.Hurt(amount, hit.recovery, hit.ignoreDefense)
-    if hit.trident and Encounter and Encounter.AddAsgoreHate then
+    if hit.ignites and Player.hp < before and Encounter and Encounter.IgnitePlayer then
+        Encounter.Call("IgnitePlayer")
+    end
+    if (hit.trident or hit.ignites) and amount > 0 and Encounter and Encounter.AddAsgoreHate then
+        local group = kind
+        if hit.ignites and kind ~= "stream" then group = "fire" end
         -- A lethal hit can restore HP for revival inside Hurt. The engine
         -- clears recovery in that case, so preserve the post-hit state.
-        Encounter.Call("AddAsgoreHate", Player.isHurting and hit.recovery or 0)
-    elseif hit.ignites and Player.hp < before and Encounter and Encounter.IgnitePlayer then
-        Encounter.Call("IgnitePlayer")
+        Encounter.Call("AddAsgoreHate", {Player.isHurting and hit.recovery or 0, group, amount / hit.damage})
     end
 end

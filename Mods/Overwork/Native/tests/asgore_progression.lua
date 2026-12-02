@@ -4,6 +4,8 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local start, update, transition = EncounterStarting, Update, EnteringState
 local prevState, age, timedOut = nil, 0, false
 local seen, final, lastWave = {}, {}, nil
+local firstDeck, deckSize, previousName = {}, 0, nil
+local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
                ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true}
 local speeches, heard = {}, {}
@@ -106,9 +108,19 @@ function Update()
                 if monster.landedHits == 20 then assert(name == "ASGORE_phase1_drag") end
                 if tired[name] then
                     if monster.landedHits <= 25 then assert(not seen[name], "repeated an opening phase 1.5 attack") end
+                    local expected = monster.landedHits == 20 and 1 or (seen[name] and 4 or 3)
+                    assert(attackTier == expected, "wrong tired difficulty on hit " .. monster.landedHits)
+                else
+                    if deckSize == 6 then firstDeck, deckSize = {}, 0 end
+                    assert(not firstDeck[name], "repeated a card before all six were dealt")
+                    firstDeck[name], deckSize = true, deckSize + 1
+                    local hits = monster.landedHits
+                    local tiers = {1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,5,5,5,5}
+                    assert(attackTier == (tiers[hits] or 1), "wrong first-phase difficulty on hit " .. hits)
+                    if hits == 19 then assert(timingAttack[name] ~= timingAttack[previousName], "same closing challenge twice") end
+                    previousName = name
                 end
                 seen[name] = (seen[name] or 0) + 1
-                assert(attackTier == math.min(5, seen[name]))
             end
         end
     elseif state == "ASGOREBOW" and asgoreLegs.yscale < 0.4 and asgoreHead.spritename:match("/bowed$") then

@@ -50,7 +50,7 @@ function Update()
             inHit = true
             hit(bullet)
             inHit = false
-            assert(Player.maxhp == cap - (accepted and 2 or 0),
+            assert(Player.maxhp == cap - (accepted and 4 or 0),
                    "a lethal trident hit must count once even when HP is restored")
             if deaths == 1 then
                 assert(Player.hp == 4 and Player.isHurting)
@@ -76,7 +76,7 @@ function EnteringState(next, old)
     if deaths == 2 and next == "ACTIONSELECT" then
         assert(old == "DEFENDING" and GetCurrentState() == old, "revival lost the interrupted state")
         assert(defenseEnds == 0)
-        assert(Player.hp == Player.maxhp and Player.maxhp == 95 and #Wave == 0)
+        assert(Player.hp == Player.maxhp and Player.maxhp == 91 and #Wave == 0)
         assert(Arena.currentwidth == 565 and Arena.currentheight == 130)
     end
 end

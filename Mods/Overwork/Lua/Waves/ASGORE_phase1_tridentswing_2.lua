@@ -76,22 +76,13 @@ Encounter["wavetimer"] = math.huge
 
 local Asgore = CreateAsgoreSilhouette()
 
-local Trident = CreateProjectileAbs("asgore_phase1/attack/asgore_spear", 320, 360, "Top")
-Trident.SetVar("type", "red")
-Trident.sprite.Scale(0.9, 0.9)
-Trident.sprite.alpha32 = 0
+local Trident = CreateProjectileAbs("asgore_phase1/attack/trident_horizontal", 320, 360, "Top")
+local weapon = Trident.sprite
 Trident.ppcollision = true
-
--- The projectile keeps its original collision mask while the mod supplies its artwork.
-local weapon = effects.create("asgore_phase1/attack/trident_horizontal", "Top")
-local weaponScale = Trident.sprite.width * Trident.sprite.xscale / weapon.width
-weapon.Scale(weaponScale, weaponScale)
-weapon.SetParent(Trident.sprite)
-weapon.SetAnchor(0.5, 0.5)
-weapon.MoveTo(0, 0)
+weapon.Scale(0.9, 0.9)
 weapon.color32 = {255, 0, 0}
 weapon.alpha32 = 0
-Trident.sprite.rotation = 30
+weapon.rotation = 30
 
 whiteover = effects.create("bgwhite", "Top")
 whiteover.alpha = 1 
@@ -151,6 +142,7 @@ function AttackStagePreparing()
 end
 
 function AttackStageHitting()
+    if not WaitVar then Trident.SetVar("type", "red") end
     local impactY = Arena.y + Arena.height + 20
     local previousY = Trident.y
     Trident.y = math.max(previousY - 10, impactY)
@@ -161,6 +153,7 @@ function AttackStageHitting()
     WaitVar = WaitVar or elapsedTime + delayAfterHit
 
     if elapsedTime - WaitVar >= 0 then
+        Trident.SetVar("type", nil)
         attackStage = 2
         eyeflashStatus = false
         tempPLYx = nil
@@ -265,4 +258,7 @@ function OnHit(bullet)
     local kind = bullet.GetVar("type")
     dealDamage(kind == 1 and "fire" or kind)
 end
-EndingWave = effects.clear
+function EndingWave()
+    if Trident.isactive then Trident.Remove() end
+    effects.clear()
+end

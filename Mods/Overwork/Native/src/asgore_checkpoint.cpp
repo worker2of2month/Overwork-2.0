@@ -10,6 +10,7 @@ namespace {
 auto checkpointPath() { return profileDirectory()/"asgore-phase-1-5.sav"; }
 constexpr char signature[]="UTPR-Asgore-1";
 constexpr char openingSignature[]="UTPR-Asgore-Opening-1";
+constexpr char counterSignature[]="UTPR-Asgore-Counter-1";
 }
 
 std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
@@ -21,7 +22,7 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
     auto& p=save.player;
     int count;
     std::string version;
-    if(!(in>>version) || (version!=signature && version!=openingSignature) ||
+    if(!(in>>version) || (version!=signature && version!=openingSignature && version!=counterSignature) ||
        !(in>>p.level>>p.hp>>p.maxhp>>save.attack>>p.defense>>p.exp>>p.gold>>save.speed
            >>save.attempt>>save.hate>>save.burning>>save.burnElapsed
            >>std::quoted(p.name)>>std::quoted(p.weapon)>>std::quoted(p.armor)>>count)) return {};
@@ -30,6 +31,7 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
        !std::isfinite(save.speed) || save.attempt<1 || save.burning<0 || save.burning>1 ||
        !std::isfinite(save.burnElapsed) || save.burnElapsed<0 || count<0 || count>8) return {};
     save.opening=version==openingSignature;
+    save.counterTurn=version==counterSignature;
     for(int i=0;i<count;++i) {
         std::string item;
         if(!(in>>std::quoted(item)) || item.empty()) return {};
@@ -41,7 +43,12 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
         std::string field;
         if(!(in>>field>>save.charge) || field!="charge" || save.charge<0 || save.opening) return {};
         in>>std::ws;
-        if(!in.eof()) return {};
+        if(!in.eof()) {
+            if(!(in>>field>>save.armorPhases>>save.counter>>save.endure>>save.tauntPending) ||
+               field!="effects" || save.armorPhases<0) return {};
+            in>>std::ws;
+            if(!in.eof()) return {};
+        }
     }
     return save;
 }
@@ -49,13 +56,20 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
 void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
     const auto& p=save.player;
     std::ostringstream out;
+    const char* version=signature;
+    if(save.opening) version=openingSignature;
+    else if(save.counterTurn) version=counterSignature;
     out<<std::setprecision(std::numeric_limits<double>::max_digits10)
-       <<(save.opening?openingSignature:signature)<<'\n'<<p.level<<' '<<p.hp<<' '<<p.maxhp<<' '<<save.attack<<' '<<p.defense
+       <<version<<'\n'<<p.level<<' '<<p.hp<<' '<<p.maxhp<<' '<<save.attack<<' '<<p.defense
        <<' '<<p.exp<<' '<<p.gold<<' '<<save.speed<<'\n'
        <<save.attempt<<' '<<save.hate<<' '<<save.burning<<' '<<save.burnElapsed<<'\n'
        <<std::quoted(p.name)<<' '<<std::quoted(p.weapon)<<' '<<std::quoted(p.armor)<<'\n'
        <<p.items.size()<<'\n';
     for(const auto& item:p.items) out<<std::quoted(item)<<'\n';
-    if(save.charge>0 && !save.opening) out<<"charge "<<save.charge<<'\n';
+    if(!save.opening) {
+        const bool active=save.armorPhases>0 || save.counter || save.endure || save.tauntPending;
+        if(save.charge>0 || active) out<<"charge "<<save.charge<<'\n';
+        if(active) out<<"effects "<<save.armorPhases<<' '<<save.counter<<' '<<save.endure<<' '<<save.tauntPending<<'\n';
+    }
     writeProfileFile(checkpointPath(),out.str());
 }

@@ -1,8 +1,10 @@
 local P = require "TiredPatterns"
+local summonPalm = require "ArenaPalm"
 P.arena(208, 148)
 local ash, coals, gap, markers
 local breathIn, breathOut = 1.15, 1.30
 local tier = P.tier
+local push, curtainX
 local opening = ({52, 40, 38, 36, 34})[tier]
 local rows = tier >= 4 and 3 or 2
 local rowDelay = ({0.72, 0.72, 0.67, 0.65, 0.60})[tier]
@@ -18,6 +20,11 @@ local function begin(round)
     breathOut = breathOut - math.max(0, tier - 2) * 0.08
     ash, coals = {}, {}
     gap = ({-45, 28, -10, 48})[round]
+    curtainX = Arena.currentx
+    if tier >= 3 and (round == 2 or round == 3) then
+        local distance = 12 * tier
+        push = summonPalm(round == 2 and distance or -distance, 0, breathIn, breathOut, 0.32)
+    end
     for i = 1, 16 do
         local x, y = (i * 43) % 204 - 102, (i * 29) % 146 - 73
         if i % 2 == 0 then
@@ -43,6 +50,7 @@ local function begin(round)
 end
 
 local function tick(round, t, prev)
+    if push and push(Time.dt) then push = nil end
     local inhale = t < breathIn
     local active = t < breathIn + breathOut
     Encounter.tiredInhale = inhale and P.ease(t / breathIn) or 1 - P.ease((t - breathIn) / breathOut)
@@ -63,7 +71,7 @@ local function tick(round, t, prev)
         local upcoming = 2 + math.floor((t - breathIn) / rowDelay)
         for i, marker in ipairs(markers) do
             marker.sprite.alpha = upcoming <= rows and 1 or 0
-            marker.x = openingAt(upcoming) + (i == 1 and -0.5 or 0.5) * opening
+            marker.x = curtainX - Arena.currentx + openingAt(upcoming) + (i == 1 and -0.5 or 0.5) * opening
         end
         for _, coal in ipairs(coals) do
             local wait = (coal.row - 1) * rowDelay

@@ -3,9 +3,13 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local originalUpdate, start = Update, EncounterStarting
 local seen = {}
+local standingPositions = {}
 function EncounterStarting()
     math.randomseed(42)
     start()
+    for _, sprite in ipairs({asgoreFeet, asgoreCape, enemies[1].monstersprite}) do
+        standingPositions[sprite] = {sprite.absx, sprite.absy}
+    end
 end
 local rounds = 0
 local shadowDodgeY = 0
@@ -18,7 +22,7 @@ local function dodgeBlue(wave)
     if lit and not flashWasLit then targetX = Player.x >= 0 and -80 or 80 end
     flashWasLit = lit
     local stride = 0
-    local walkSpeed = 3.5 -- blue soul on the first tier
+    local walkSpeed = attackTier == 1 and 3.5 or 4
     if math.abs(targetX - Player.x) > walkSpeed / 2 then
         stride = targetX > Player.x and walkSpeed or -walkSpeed
         key(stride > 0 and "Right" or "Left", 2)
@@ -69,27 +73,55 @@ local function dodgeFireballs(wave)
     local point, lane = wave.pointMarker, wave.laneMarker
     if (point and point ~= lastPoint) or (lane and lane ~= lastLane) then
         if point and point ~= lastPoint then
-            lastPoint, burstX, burstY = point, point.x, point.y
+            lastPoint, burstX, burstY = point, point.absx, point.y
         end
-        if lane and lane ~= lastLane then lastLane, laneX = lane, lane.x end
+        if lane and lane ~= lastLane then lastLane, laneX = lane, lane.absx end
 
         -- Walk to the nearest gap between rays in an unmarked lane.
         local best = math.huge
         for x = -Arena.width/2 + 12, Arena.width/2 - 12, 4 do
             for y = -Arena.height/2 + 12, Arena.height/2 - 12, 4 do
-                local dx, dy = math.abs(x - burstX), math.abs(y - burstY)
+                local worldX = Arena.currentx + x
+                local dx, dy = math.abs(worldX - burstX), math.abs(y - burstY)
                 local rayGap = math.min(dx, dy, math.abs(dx - dy) / math.sqrt(2))
-                local laneClear = not laneX or math.abs(x - laneX) > Arena.width/6 + 12
+                local laneClear = not laneX or math.abs(worldX - laneX) > Arena.width/6 + 12
                 local distance = (x - Player.x)^2 + (y - Player.y)^2
                 if laneClear and rayGap >= 21 and dx >= 26 and distance < best then
-                    best, dodgeX, dodgeY = distance, x, y
+                    best, dodgeX, dodgeY = distance, worldX, y
                 end
             end
         end
         assert(best < math.huge, "no gap between fireballs and the marked lane")
     end
-    if dodgeX and math.abs(dodgeX - Player.x) > 1 then key(Player.x < dodgeX and "Right" or "Left", 2) end
+    if dodgeX and math.abs(dodgeX - Player.absx) > 1 then key(Player.absx < dodgeX and "Right" or "Left", 2) end
     if dodgeY and math.abs(dodgeY - Player.y) > 1 then key(Player.y < dodgeY and "Up" or "Down", 2) end
+end
+
+local gate, gapX, entryY
+local function dodgeTrail(wave)
+    if age == 1 then
+        local create = wave.CreateProjectile
+        local lastX
+        wave.CreateProjectile = function(name, x, y, ...)
+            local shot = create(name, x, y, ...)
+            if name == "asgore_phase1/attack/forge/fire0" then
+                if lastX and x - lastX > 18 then
+                    gate, gapX, entryY = shot, (x + lastX) / 2, y
+                end
+                lastX = x
+            end
+            return shot
+        end
+    end
+    if gate and gate.isactive then
+        -- The opening is visible during the warning. Cross the row through it.
+        if math.abs(Player.x - gapX) > 1 then key(Player.x < gapX and "Right" or "Left", 2) end
+        local targetY = entryY / 2
+        if math.abs(Player.y - targetY) > 1 then key(Player.y < targetY and "Up" or "Down", 2) end
+    else
+        local leg = math.floor((age - 1) / 40) % 4
+        key(({"Right", "Up", "Left", "Down"})[leg + 1], 2)
+    end
 end
 
 function BeforeDeath() error("player died during the six-turn replay") end
@@ -114,14 +146,15 @@ function Update()
         assert(bar.absy + bar.height * bar.yscale <= arenaBottom - 3, "arena covers HP")
         local button = UI.fightbtn
         assert(button.absy - button.height * button.ypivot * button.yscale >= 2, "button leaves screen")
-        if asgoreFeet.alpha > 0 then
-            local soles = asgoreFeet.absy - (asgoreFeet.height * asgoreFeet.ypivot - 6) * asgoreFeet.yscale
-            assert(soles >= Arena.currenty + Arena.currentheight + 5 + 3, "Asgore overlaps the arena")
+        for sprite, position in pairs(standingPositions) do
+            assert(sprite.absx == position[1] and sprite.absy == position[2],
+                   sprite.spritename .. " moved with the arena")
         end
         local wave = Wave[1]
         if age == 1 then
             rounds = rounds + 1
-            assert(not seen[wave.scriptname] and attackTier == 1 and Player.lasthitmultiplier == 2.2)
+            assert(not seen[wave.scriptname] and Player.lasthitmultiplier == 2.2)
+            assert(attackTier == (rounds <= 3 and 1 or 2), "opening difficulty on strike " .. rounds)
             seen[wave.scriptname] = true
         end
         if wave.scriptname == "ASGORE_phase1_tridentswing" then
@@ -133,10 +166,14 @@ function Update()
         elseif wave.scriptname == "ASGORE_phase1_fireballs" then dodgeFireballs(wave)
         elseif wave.scriptname == "ASGORE_phase1_tridentshadow" then
             if age == 1 then
-                -- Watch the side spark appear at the height marked by its warning line.
+                -- Move farther in the same direction for the second spark of a pulse.
+                local lastAim, direction = -10, -1
                 local create = wave.CreateProjectile
                 wave.CreateProjectile = function(name, x, y, ...)
-                    if name == "hitbox_fire" then shadowDodgeY = y >= 0 and -24 or 24 end
+                    if name == "hitbox_fire" then
+                        if Time.wave - lastAim > 1.2 then direction = -direction end
+                        lastAim, shadowDodgeY = Time.wave, y + 22 * direction
+                    end
                     return create(name, x, y, ...)
                 end
             end
@@ -148,10 +185,7 @@ function Update()
             elseif math.abs(Player.x - (left + right) / 2) > 1 then
                 key(Player.x < (left + right) / 2 and "Right" or "Left", 2)
             end
-        elseif wave.scriptname == "ASGORE_phase1_embertrail" then
-            -- Lay the trail in a rectangle, leaving the last corner before it catches fire.
-            local leg = math.floor((age - 1) / 40) % 4
-            key(({"Right", "Up", "Left", "Down"})[leg + 1], 2)
+        elseif wave.scriptname == "ASGORE_phase1_embertrail" then dodgeTrail(wave)
         end
     end
 end

@@ -157,13 +157,16 @@ local function endingPose(elapsed)
 end
 
 local memories = {
-    {x = 474, y = 343, frames = {"Papaya", "Papaya2", "Papaya3", "Papaya4"}},
-    {x = 59, y = 319, frames = {"Und1", "Und2", "Und3", "Und4", "Und5"}},
-    {x = 510, y = 340, frames = {"MTT1", "MTT2", "MTT3"}},
-    {x = 72, y = 349, frames = {"Tori1", "Tori2", "Tori3", "Tori4", "Tori5"}}
+    {x = 72, y = 349, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
+    {x = 474, y = 343, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
+    {x = 510, y = 340, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
+    -- Sans battle cels from Dazz and asym's sheet, The Spriters Resource asset 76017.
+    {x = 88, y = 329, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
+                                {1.02, "SansClutch"}, {1.54, "SansSpent"}}}
 }
 local memorySprite, kneelingSprite
-local fallDuration, firstMemoryAt, memoryDuration = 0.42, 0.70, 1.65
+-- Cues in the 16.692 s intro. The final 3.37 s cover the last line and the tears.
+local fallDuration, firstMemoryAt, memoryDuration = 0.42, 0.70, 2.90
 local riseAt = firstMemoryAt + #memories * memoryDuration + 0.24
 local riseDuration = 0.78
 
@@ -182,8 +185,7 @@ local function updateMemory(elapsed)
         return
     end
     local age = elapsed - index * memoryDuration
-    local frame = 1 + math.floor(math.max(0, age - 0.30) / 0.19)
-    local name = folder .. "monsters/" .. memory.frames[math.min(frame, #memory.frames)]
+    local name = folder .. "monsters/" .. celAt(memory.frames, age)[2]
     if not memorySprite or memorySprite.spritename ~= name then
         if memorySprite then
             memorySprite.Set(name)
@@ -197,7 +199,7 @@ local function updateMemory(elapsed)
         memorySprite.MoveTo(memory.x, memory.y)
     end
     memorySprite.alpha = math.min(1, age / 0.25)
-    memorySprite.shader.SetFloat("dissolve", math.max(0, (age - 1.28) / (memoryDuration - 1.28)))
+    memorySprite.shader.SetFloat("dissolve", math.min(1, math.max(0, (age - 1.82) / 0.92)))
 end
 
 local function kneelingPose(depth)
@@ -561,7 +563,7 @@ local function poseWeapon(grip)
     asgoreRightForearm.MoveTo((x + 110 * (c - 1) + 42 * s) / 2, (y + 110 * s - 42 * (c - 1)) / 2)
 end
 
-function UpdateAsgore(exhausted, finalScene, sceneTime, landedHits)
+function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     if exhausted and not endingStarted then
         stopFlameGesture()
         endingStarted = Time.time
@@ -575,7 +577,7 @@ function UpdateAsgore(exhausted, finalScene, sceneTime, landedHits)
         local elapsed = Time.time - endingStarted
         local poseTime = math.min(elapsed, 0.36)
         if finalScene == "memories" then
-            local t = Time.time - sceneTime
+            local t = introTime
             local fall = math.min(1, t / fallDuration)
             local rise = math.max(0, math.min(1, (t - riseAt) / riseDuration))
             local easedRise = rise * rise * (3 - 2 * rise)
@@ -584,7 +586,7 @@ function UpdateAsgore(exhausted, finalScene, sceneTime, landedHits)
             poseTime = 0.36 + 0.80 * easedRise
             stoodUp = rise == 1
         elseif finalScene == "tears" then
-            poseTime = ending[#ending][1] + (Time.time - sceneTime)
+            poseTime = ending[#ending][1] + math.max(0, introTime - riseAt - riseDuration)
         elseif finalScene == "bowed" then
             poseTime = 0.36
         end

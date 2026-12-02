@@ -1,6 +1,16 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local startBattle, updateBattle = EncounterStarting, Update
 local mercyX
+local createText, caption, captionAge, page = CreateText, nil, 0, 0
+
+function CreateText(content, ...)
+    local text = createText(content, ...)
+    if GetCurrentState() == "ASGOREINTRO" and type(content) == "string" and content:find("[voice:", 1, true) then
+        if page > 0 then assert(captionAge >= 25, "holding text skip advanced the caption") end
+        caption, captionAge, page = text, 0, page + 1
+    end
+    return text
+end
 
 function EncounterStarting()
     startBattle()
@@ -47,11 +57,19 @@ function Update()
     end
     updateBattle()
     if wasIntro then
-        if Time.frameCount == 10 then key("Cancel") else rawset(Input, "Cancel", 0) end
+        if caption and caption.isactive then
+            captionAge = captionAge + 1
+            if captionAge == 5 then assert(caption.lineComplete, "text skip did not reveal the current caption") end
+            rawset(Input, "Cancel", captionAge == 2 and 1 or (captionAge > 2 and captionAge < 20 and 2 or 0))
+            rawset(Input, "Confirm", captionAge == 25 and 1 or 0)
+        else
+            rawset(Input, "Cancel", Time.frameCount == 10 and 1 or 0)
+            rawset(Input, "Confirm", 0)
+        end
         return
     end
     if step == 0 then
-        assert(Time.frameCount < 160, "Cancel did not skip the opening")
+        assert(page == 4 and Time.frameCount < 550, "manually advancing the four opening captions failed")
         assert(UI.actbtn.alpha == 0 and UI.mercybtn == nil and UI.hatebtn.absx == mercyX)
         assert(UI.itembtn.absx == 265 and UI.hatebtn.alpha == 1)
         assert(not pcall(SetAction, "MERCY"))

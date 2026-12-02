@@ -5,7 +5,9 @@
 struct AsgoreCheckpoint {
     Traveler player;
     int attack=0, attempt=0, burning=0, charge=0;
-    bool hate=false, opening=false;
+    bool hate=false, opening=false, counterTurn=false;
+    int armorPhases=0;
+    bool counter=false, endure=false, tauntPending=false;
     double speed=120, burnElapsed=0;
 };
 std::optional<AsgoreCheckpoint> readAsgoreCheckpoint();

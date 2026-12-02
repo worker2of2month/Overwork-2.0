@@ -1,20 +1,20 @@
 local maximumCharge = 100
 local chargePerPhase = 5
 local chargePerHit = 2
-local cleanseHP = 5
 local armorDuration = 2
-local costs = {cleanse = 20, counter = 25, armor = 30, endure = 15, taunt = 15, extinguish = 10}
+local costs = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15}
 
 return function(initialMaxHP)
     local magic = {
         charge = 0, capacity = maximumCharge, phaseGain = chargePerPhase, hitGain = chargePerHit,
-        cleanseAmount = cleanseHP, costs = costs, armorPhases = 0,
-        counter = false, endure = false, tauntPending = false
+        costs = costs, armorPhases = 0,
+        counter = false, endure = false, tauntPending = false, castThisTurn = false
     }
     local inPhase, tauntedFirstHit = false, false
 
     function magic.canCast(id, canTaunt, burning)
         if not costs[id] then return false, "unknown" end
+        if magic.castThisTurn then return false, "turn" end
         if id == "extinguish" and not burning then return false, "notBurning" end
         if id == "taunt" and not canTaunt then return false, "wave" end
         if id == "cleanse" and Player.maxhp >= initialMaxHP then return false, "maxhp" end
@@ -29,9 +29,10 @@ return function(initialMaxHP)
     function magic.cast(id, canTaunt, burning)
         local allowed, reason = magic.canCast(id, canTaunt, burning)
         if not allowed then return false, reason end
+        magic.castThisTurn = true
         magic.charge = magic.charge - costs[id]
         if id == "cleanse" then
-            Player.SetMaxHPShift(math.min(initialMaxHP, Player.maxhp + cleanseHP), 0, true, false, false)
+            Player.SetMaxHPShift(initialMaxHP, 0, true, false, false)
         elseif id == "armor" then
             magic.armorPhases = armorDuration
         elseif id == "taunt" then
@@ -68,6 +69,7 @@ return function(initialMaxHP)
 
     function magic.endPhase(completed)
         if not inPhase then return false end
+        magic.castThisTurn = false
         local counter = completed and magic.counter
         if completed then magic.charge = math.min(maximumCharge, magic.charge + chargePerPhase) end
         magic.armorPhases = math.max(0, magic.armorPhases - 1)
