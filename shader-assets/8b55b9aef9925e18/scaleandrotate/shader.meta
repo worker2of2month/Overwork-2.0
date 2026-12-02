@@ -1,0 +1,29 @@
+property texture _MainTex white
+property float _StencilComp 8.0
+property float _Stencil 0.0
+property float _StencilOp 0.0
+property float _StencilWriteMask 255.0
+property float _StencilReadMask 255.0
+property float _ColorMask 15.0
+property float _UseUIAlphaClip 0.0
+property float HorMult 1.0
+property float VerMult 1.0
+property float Rotation 0.0
+property float xPivot 0.5
+property float yPivot 0.5
+variant 8b87869276863ca41717.vert 17c26a7d4ee96062deb4.frag
+variant 8b87869276863ca41717.vert b9f28e7d936b39845439.frag NO_PIXEL_SNAP
+variant 8b87869276863ca41717.vert 5cd5dae7eb14d1286efc.frag NO_PIXEL_SNAP UNITY_UI_ALPHACLIP
+variant 8b87869276863ca41717.vert 8d308a3f12823d1625c9.frag NO_PIXEL_SNAP UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert 1250784ce0fd7cf241ac.frag NO_PIXEL_SNAP UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT WRAP
+variant 8b87869276863ca41717.vert 484491e3f8023370fe47.frag NO_PIXEL_SNAP UNITY_UI_ALPHACLIP WRAP
+variant 8b87869276863ca41717.vert d3d8597cf08286787cdc.frag NO_PIXEL_SNAP UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert 09883c968a70cc3c95ed.frag NO_PIXEL_SNAP UNITY_UI_CLIP_RECT WRAP
+variant 8b87869276863ca41717.vert eadeffc76b210318a709.frag NO_PIXEL_SNAP WRAP
+variant 8b87869276863ca41717.vert 029bb0fb19e95ee97009.frag UNITY_UI_ALPHACLIP
+variant 8b87869276863ca41717.vert b986e0a5b18906cb089d.frag UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert a176c2aeb90fe37b21da.frag UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT WRAP
+variant 8b87869276863ca41717.vert 1fd01a42a7f044ef2f8e.frag UNITY_UI_ALPHACLIP WRAP
+variant 8b87869276863ca41717.vert aaa8107dc618fe25eda1.frag UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert eab4f7bd18b786f6f330.frag UNITY_UI_CLIP_RECT WRAP
+variant 8b87869276863ca41717.vert fec9398edbc276160b84.frag WRAP

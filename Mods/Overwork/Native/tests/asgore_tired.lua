@@ -1,0 +1,102 @@
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local update, choose, finish = Update, EnemyDialogueEnding, DefenseEnding
+local tier, frames = 1, 0
+local minX, maxX, minY, maxY, baseY
+local observed = {}
+local volleys
+
+function EnemyDialogueEnding()
+    choose()
+    assert(attackTier == 2 and enemies[1].exhausted and enemies[1].landedHits == 20)
+    attackTier = tier
+end
+
+function Update()
+    update()
+    Input = {}
+    if GetCurrentState() ~= "DEFENDING" then
+        Input.Confirm = Time.frameCount % 8 == 0 and 1 or 0
+        return
+    end
+    frames = frames + 1
+    local wave = Wave[1]
+    assert(wave.scriptname == possible_attacks[1])
+    if frames == 1 then
+        minX, maxX = Arena.currentx, Arena.currentx
+        minY, maxY, baseY = Arena.currenty, Arena.currenty, Player.y
+        local hit = wave.OnHit
+        if wave.scriptname == "ASGORE_phase1_ricochet" then
+            volleys = {pending = {}, launch = 0, impact = 0, echo = 0}
+            local create = wave.CreateProjectile
+            wave.CreateProjectile = function(image, x, y, layer)
+                local p = create(image, x, y, layer)
+                if image == "asgore_phase1/attack/forge/fire0" then
+                    table.insert(volleys.pending, {p = p, born = Time.wave,
+                        source = layer == "BelowPlayer" and "launch" or "impact"})
+                end
+                return p
+            end
+        end
+        wave.OnHit = function(p)
+            local before = Player.hp
+            hit(p)
+            if Player.hp < before then
+                local kind = p.GetVar("type")
+                assert(kind, "a warning dealt damage")
+                if kind == "front" then assert(Time.wave > 4.2, "fire passed through solid cover") end
+                observed[kind] = true
+            end
+        end
+    end
+    if volleys then
+        for i = #volleys.pending, 1, -1 do
+            local shot = volleys.pending[i]
+            if shot.p.GetVar("type") == "spark" then
+                local age = Time.wave - shot.born
+                assert(age >= 0.26, "a ricochet spark armed during its warning")
+                volleys[shot.source] = volleys[shot.source] + 1
+                if age > 0.9 then volleys.echo = volleys.echo + 1 end
+                table.remove(volleys.pending, i)
+            end
+        end
+    end
+    minX, maxX = math.min(minX, Arena.currentx), math.max(maxX, Arena.currentx)
+    minY, maxY = math.min(minY, Arena.currenty), math.max(maxY, Arena.currenty)
+    if wave.scriptname == "ASGORE_phase1_drag" then
+        -- The summoned palm moves the rim. Both real hands keep the idle grip.
+        assert(asgoreSpear.alpha == 1 and asgoreSpear.rotation == 0)
+        for _, hand in ipairs({asgoreLeftHand, asgoreRightHand}) do
+            assert(hand.alpha == 1 and hand.rotation == 0 and hand.x == 0 and hand.y == 0)
+            assert(hand.xpivot == 0.5 and hand.ypivot == 0.5)
+        end
+    end
+    if wave.scriptname == "ASGORE_phase1_bellows" and math.abs(Player.y - baseY) > 10 then observed.wind = true end
+    if wave.scriptname == "ASGORE_phase1_cavein" then
+        -- First sweep: stand downstream of the middle rock. Second sweep: stand in the open.
+        Player.MoveTo(70, Time.wave < 4.2 and 38 or 62)
+    end
+    Player.hp = Player.maxhp
+end
+
+function DefenseEnding()
+    finish()
+    assert(frames > 300)
+    if possible_attacks[1] == "ASGORE_phase1_drag" then
+        assert(maxX - minX >= 100 and (maxY - minY > 50) == (tier == 2))
+    elseif possible_attacks[1] == "ASGORE_phase1_ricochet" then
+        assert(#volleys.pending == 0)
+        assert(volleys.launch == (tier == 1 and 15 or 21) and volleys.impact == (tier == 1 and 30 or 81))
+        assert(volleys.echo == (tier == 1 and 0 or 36), "delayed fan missing or on the wrong tier")
+    elseif possible_attacks[1] == "ASGORE_phase1_bellows" then
+        assert(observed.wind, "breathing did not move the soul")
+    elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
+        assert(observed.front, "the wave failed to hit an exposed soul")
+    end
+    if tier == 2 then
+        print("completed both phase 1.5 variants of " .. possible_attacks[1])
+        State("DONE")
+    else
+        tier, frames, observed = 2, 0, {}
+        State("ENEMYDIALOGUE")
+    end
+end

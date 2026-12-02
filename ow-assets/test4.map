@@ -1,0 +1,94 @@
+map "mus_core" "@OverWorld Test" 1 0
+animator "Player" 0 "StopDown" ""
+clip "Player" "MovingDown" 0.25 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.25 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.25 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.25 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+clip "Player" "StopDown" 1 2 "FriskUT/1" "FriskUT/3"
+clip "Player" "StopLeft" 1 2 "FriskUT/5" "FriskUT/7"
+clip "Player" "StopRight" 1 2 "FriskUT/9" "FriskUT/11"
+clip "Player" "StopUp" 1 2 "FriskUT/13" "FriskUT/15"
+clip "Player" "CharaMovingDown" 0.25 4 "CharaOW/0" "CharaOW/1" "CharaOW/2" "CharaOW/3"
+clip "Player" "CharaMovingLeft" 0.25 4 "CharaOW/4" "CharaOW/5" "CharaOW/6" "CharaOW/7"
+clip "Player" "CharaMovingRight" 0.25 4 "CharaOW/8" "CharaOW/9" "CharaOW/10" "CharaOW/11"
+clip "Player" "CharaMovingUp" 0.25 4 "CharaOW/12" "CharaOW/13" "CharaOW/14" "CharaOW/15"
+clip "Player" "CharaStopDown" 1 2 "CharaOW/1" "CharaOW/3"
+clip "Player" "CharaStopLeft" 1 2 "CharaOW/5" "CharaOW/7"
+clip "Player" "CharaStopRight" 1 2 "CharaOW/9" "CharaOW/11"
+clip "Player" "CharaStopUp" 1 2 "CharaOW/13" "CharaOW/15"
+clip "Player" "MKMovingDown" 0.25 4 "MonsterKidOW/0" "MonsterKidOW/1" "MonsterKidOW/2" "MonsterKidOW/3"
+clip "Player" "MKMovingLeft" 0.25 4 "MonsterKidOW/4" "MonsterKidOW/5" "MonsterKidOW/6" "MonsterKidOW/7"
+clip "Player" "MKMovingRight" 0.25 4 "MonsterKidOW/8" "MonsterKidOW/9" "MonsterKidOW/10" "MonsterKidOW/11"
+clip "Player" "MKMovingUp" 0.25 4 "MonsterKidOW/12" "MonsterKidOW/13" "MonsterKidOW/14" "MonsterKidOW/15"
+clip "Player" "MKStopDown" 1 2 "MonsterKidOW/1" "MonsterKidOW/3"
+clip "Player" "MKStopLeft" 1 2 "MonsterKidOW/5" "MonsterKidOW/7"
+clip "Player" "MKStopRight" 1 2 "MonsterKidOW/9" "MonsterKidOW/11"
+clip "Player" "MKStopUp" 1 2 "MonsterKidOW/13" "MonsterKidOW/15"
+clip "Player" "CharaTadMovingDown" 0.25 4 "CharaTadOW/0" "CharaTadOW/1" "CharaTadOW/2" "CharaTadOW/3"
+clip "Player" "CharaTadMovingLeft" 0.25 4 "CharaTadOW/4" "CharaTadOW/5" "CharaTadOW/6" "CharaTadOW/7"
+clip "Player" "CharaTadMovingRight" 0.25 4 "CharaTadOW/8" "CharaTadOW/9" "CharaTadOW/10" "CharaTadOW/11"
+clip "Player" "CharaTadMovingUp" 0.25 4 "CharaTadOW/12" "CharaTadOW/13" "CharaTadOW/14" "CharaTadOW/15"
+clip "Player" "CharaTadStopDown" 1 2 "CharaTadOW/1" "CharaTadOW/3"
+clip "Player" "CharaTadStopLeft" 1 2 "CharaTadOW/5" "CharaTadOW/7"
+clip "Player" "CharaTadStopRight" 1 2 "CharaTadOW/9" "CharaTadOW/11"
+clip "Player" "CharaTadStopUp" 1 2 "CharaTadOW/13" "CharaTadOW/15"
+clip "Player" "AsrielMovingDown" 0.25 4 "AsrielOW/0" "AsrielOW/1" "AsrielOW/2" "AsrielOW/3"
+clip "Player" "AsrielMovingLeft" 0.25 4 "AsrielOW/4" "AsrielOW/5" "AsrielOW/6" "AsrielOW/7"
+clip "Player" "AsrielMovingRight" 0.25 4 "AsrielOW/8" "AsrielOW/9" "AsrielOW/10" "AsrielOW/11"
+clip "Player" "AsrielMovingUp" 0.25 4 "AsrielOW/12" "AsrielOW/13" "AsrielOW/14" "AsrielOW/15"
+clip "Player" "AsrielStopDown" 1 2 "AsrielOW/1" "AsrielOW/3"
+clip "Player" "AsrielStopLeft" 1 2 "AsrielOW/5" "AsrielOW/7"
+clip "Player" "AsrielStopRight" 1 2 "AsrielOW/9" "AsrielOW/11"
+clip "Player" "AsrielStopUp" 1 2 "AsrielOW/13" "AsrielOW/15"
+image "PC Computer - Undertale - Core Tileset(1)" "test4-mesh-1.png" 0 0 1240 320 0 0 0 "" 141.000000
+image "PC Computer - Undertale - Core Tileset(1)" "test4-mesh-2.png" 0 0 1240 480 0 0 0 "" 140.000000
+portal 1220.000005 200.000002 1219.999995 279.999998 "test" 1480.000000 960.000000 4 0 0
+portal 20.000005 200.000002 19.999995 279.999998 "test2" 320.000000 80.000000 8 0 0
+wall 0.000019 280.000014 1319.999990 280.000014
+wall 1319.999990 280.000014 1319.999990 480.000010
+wall 1319.999990 480.000010 0.000019 480.000010
+wall 0.000019 480.000010 0.000019 280.000014
+image "PC Computer - Undertale - Core Tileset(1)" "test4-mesh-7.png" 0 0 1240 480 0 0 0 "" -1.000000
+wall 0.000019 0.000004 1319.999990 0.000004
+wall 1319.999990 0.000004 1319.999990 199.999999
+wall 1319.999990 199.999999 0.000019 199.999999
+wall 0.000019 199.999999 0.000019 0.000004
+actor "8ba3f2c2 (2)" "none" 0.000000 0.000000 1 2.000000 0  0.000000
+actorbox "8ba3f2c2 (2)" 21 0 0.000000 10.000000 10.000000 0.000000 0.000000 10.000000
+animator "8ba3f2c2 (2)" 0 "StopDown" ""
+clip "8ba3f2c2 (2)" "Fall" 0.25 4 "MonsterKidOW/f0" "MonsterKidOW/f1" "MonsterKidOW/f0" "MonsterKidOW/f1"
+clip "8ba3f2c2 (2)" "Fallen" 60 2 "MonsterKidOW/13" "MonsterKidOW/13"
+clip "8ba3f2c2 (2)" "Fallen2" 0.100000001 4 "MonsterKidOW/12" "MonsterKidOW/13" "MonsterKidOW/14" "MonsterKidOW/15"
+clip "8ba3f2c2 (2)" "StopDown" 60 2 "empty" "empty"
+image "8ba3f2c2 (2)" "test4-13.png" 0.000000 0.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "Punder1" "punderTest1" 1060.000000 240.000000 1 2.000000 2 0 0 1 0 0.000000
+actorbox "Punder1" 21 0 0.000000 15.000001 19.000000 0.000000 0.000000 15.000001
+animator "Punder1" 0 "StopDown" ""
+clip "Punder1" "NoAnim" 60 2 "empty" "empty"
+clip "Punder1" "StopDown" 60 2 "Overworld/Punder/1" "Overworld/Punder/1"
+clip "Punder1" "StopLeft" 60 2 "Overworld/Punder/5" "Overworld/Punder/5"
+clip "Punder1" "StopRight" 60 2 "Overworld/Punder/9" "Overworld/Punder/9"
+clip "Punder1" "StopUp" 60 2 "Overworld/Punder/13" "Overworld/Punder/13"
+clip "Punder1" "MovingDown" 0.25 4 "Overworld/Punder/0" "Overworld/Punder/1" "Overworld/Punder/2" "Overworld/Punder/3"
+clip "Punder1" "MovingLeft" 0.25 4 "Overworld/Punder/4" "Overworld/Punder/5" "Overworld/Punder/6" "Overworld/Punder/7"
+clip "Punder1" "MovingRight" 0.349999994 4 "Overworld/Punder/8" "Overworld/Punder/9" "Overworld/Punder/10" "Overworld/Punder/11"
+clip "Punder1" "MovingUp" 0.25 4 "Overworld/Punder/12" "Overworld/Punder/13" "Overworld/Punder/14" "Overworld/Punder/15"
+clip "Punder1" "Knockout" 60 2 "Overworld/Punder/Secret/Knockout" "Overworld/Punder/Secret/Knockout"
+image "Punder1" "test4-12.png" 1060.000000 240.000000 56.000000 76.000000 0.5 0.0 0 "1" 0.000000
+actor "8ba3f2c2 (1)" "none" -20.000000 240.000000 1 2.000000 0  0.000000
+actorbox "8ba3f2c2 (1)" 21 0 0.000000 10.000000 10.000000 0.000000 0.000000 10.000000
+animator "8ba3f2c2 (1)" 0 "StopDown" "NoAnim"
+clip "8ba3f2c2 (1)" "StopDown" 60 2 "FriskUT/1" "FriskUT/1"
+clip "8ba3f2c2 (1)" "MovingRight" 0.25 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "8ba3f2c2 (1)" "Glitch" 0.200000003 3 "FriskUT/Glitch/g0" "FriskUT/Glitch/g1" "FriskUT/Glitch/g2"
+clip "8ba3f2c2 (1)" "CharaStopDown" 60 2 "CharaOW/1" "CharaOW/1"
+clip "8ba3f2c2 (1)" "NoAnim" 60 2 "empty" "empty"
+image "8ba3f2c2 (1)" "test4-11.png" -20.000000 240.000000 38.000000 58.000000 0.5 0.0 0 "1" 0.000000
+actor "8ba3f2c2" "Secret/8ba3f2c2" 380.000000 240.000000 1 1.000000 2 0 0 1 1 0.000000
+actorbox "8ba3f2c2" 0 1 0.000000 0.000000 0.500000 0.000000 0.000000 40.000001
+image "8ba3f2c2" "test4-15.png" 380.000000 240.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "Save" "SaveTest" 1140.000000 280.000000 1 1.000000 2 0 0 1 0 0.000000
+actorbox "Save" 21 0 0.000000 19.000000 20.000000 0.000000 0.000000 19.000000
+image "Save" "test4-14.png" 1140.000000 280.000000 40.000000 38.000000 0.5 0.0 0 "savepoint1" 0.000000
+bounds 1239.999962 480.000019
+entry 40.000000 240.000000 6

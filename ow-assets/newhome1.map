@@ -1,0 +1,71 @@
+map "mus_undertale" "@0.5.0_SEE_CRATE" 1 1
+animator "Player" 0 "StopDown" ""
+clip "Player" "MovingDown" 0.25 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.25 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.25 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.25 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+clip "Player" "StopDown" 1 2 "FriskUT/1" "FriskUT/3"
+clip "Player" "StopLeft" 1 2 "FriskUT/5" "FriskUT/7"
+clip "Player" "StopRight" 1 2 "FriskUT/9" "FriskUT/11"
+clip "Player" "StopUp" 1 2 "FriskUT/13" "FriskUT/15"
+clip "Player" "CharaMovingDown" 0.25 4 "CharaOW/0" "CharaOW/1" "CharaOW/2" "CharaOW/3"
+clip "Player" "CharaMovingLeft" 0.25 4 "CharaOW/4" "CharaOW/5" "CharaOW/6" "CharaOW/7"
+clip "Player" "CharaMovingRight" 0.25 4 "CharaOW/8" "CharaOW/9" "CharaOW/10" "CharaOW/11"
+clip "Player" "CharaMovingUp" 0.25 4 "CharaOW/12" "CharaOW/13" "CharaOW/14" "CharaOW/15"
+clip "Player" "CharaStopDown" 1 2 "CharaOW/1" "CharaOW/3"
+clip "Player" "CharaStopLeft" 1 2 "CharaOW/5" "CharaOW/7"
+clip "Player" "CharaStopRight" 1 2 "CharaOW/9" "CharaOW/11"
+clip "Player" "CharaStopUp" 1 2 "CharaOW/13" "CharaOW/15"
+clip "Player" "MKMovingDown" 0.25 4 "MonsterKidOW/0" "MonsterKidOW/1" "MonsterKidOW/2" "MonsterKidOW/3"
+clip "Player" "MKMovingLeft" 0.25 4 "MonsterKidOW/4" "MonsterKidOW/5" "MonsterKidOW/6" "MonsterKidOW/7"
+clip "Player" "MKMovingRight" 0.25 4 "MonsterKidOW/8" "MonsterKidOW/9" "MonsterKidOW/10" "MonsterKidOW/11"
+clip "Player" "MKMovingUp" 0.25 4 "MonsterKidOW/12" "MonsterKidOW/13" "MonsterKidOW/14" "MonsterKidOW/15"
+clip "Player" "MKStopDown" 1 2 "MonsterKidOW/1" "MonsterKidOW/3"
+clip "Player" "MKStopLeft" 1 2 "MonsterKidOW/5" "MonsterKidOW/7"
+clip "Player" "MKStopRight" 1 2 "MonsterKidOW/9" "MonsterKidOW/11"
+clip "Player" "MKStopUp" 1 2 "MonsterKidOW/13" "MonsterKidOW/15"
+clip "Player" "CharaTadMovingDown" 0.25 4 "CharaTadOW/0" "CharaTadOW/1" "CharaTadOW/2" "CharaTadOW/3"
+clip "Player" "CharaTadMovingLeft" 0.25 4 "CharaTadOW/4" "CharaTadOW/5" "CharaTadOW/6" "CharaTadOW/7"
+clip "Player" "CharaTadMovingRight" 0.25 4 "CharaTadOW/8" "CharaTadOW/9" "CharaTadOW/10" "CharaTadOW/11"
+clip "Player" "CharaTadMovingUp" 0.25 4 "CharaTadOW/12" "CharaTadOW/13" "CharaTadOW/14" "CharaTadOW/15"
+clip "Player" "CharaTadStopDown" 1 2 "CharaTadOW/1" "CharaTadOW/3"
+clip "Player" "CharaTadStopLeft" 1 2 "CharaTadOW/5" "CharaTadOW/7"
+clip "Player" "CharaTadStopRight" 1 2 "CharaTadOW/9" "CharaTadOW/11"
+clip "Player" "CharaTadStopUp" 1 2 "CharaTadOW/13" "CharaTadOW/15"
+clip "Player" "AsrielMovingDown" 0.25 4 "AsrielOW/0" "AsrielOW/1" "AsrielOW/2" "AsrielOW/3"
+clip "Player" "AsrielMovingLeft" 0.25 4 "AsrielOW/4" "AsrielOW/5" "AsrielOW/6" "AsrielOW/7"
+clip "Player" "AsrielMovingRight" 0.25 4 "AsrielOW/8" "AsrielOW/9" "AsrielOW/10" "AsrielOW/11"
+clip "Player" "AsrielMovingUp" 0.25 4 "AsrielOW/12" "AsrielOW/13" "AsrielOW/14" "AsrielOW/15"
+clip "Player" "AsrielStopDown" 1 2 "AsrielOW/1" "AsrielOW/3"
+clip "Player" "AsrielStopLeft" 1 2 "AsrielOW/5" "AsrielOW/7"
+clip "Player" "AsrielStopRight" 1 2 "AsrielOW/9" "AsrielOW/11"
+clip "Player" "AsrielStopUp" 1 2 "AsrielOW/13" "AsrielOW/15"
+wall 2000.000000 160.000002 2020.000000 160.000002
+wall 2020.000000 160.000002 2020.000000 240.000000
+wall 2020.000000 240.000000 2000.000000 240.000000
+wall 2000.000000 240.000000 2000.000000 160.000002
+portal 1980.000024 160.000002 1980.000014 239.999997 "newhome2" 40.000000 200.000000 6 0 0
+wall 0.000000 160.000002 159.999996 160.000002
+wall 159.999996 160.000002 159.999996 240.000000
+wall 159.999996 240.000000 0.000000 240.000000
+wall 0.000000 240.000000 0.000000 160.000002
+portal 200.000005 160.000002 199.999995 239.999997 "test2" 600.000000 200.000000 4 0 0
+wall 0.000000 239.999991 1999.999955 239.999991
+wall 1999.999955 239.999991 1999.999955 479.999986
+wall 1999.999955 479.999986 0.000000 479.999986
+wall 0.000000 479.999986 0.000000 239.999991
+wall 0.000000 0.000008 1999.999955 0.000008
+wall 1999.999955 0.000008 1999.999955 160.000005
+wall 1999.999955 160.000005 0.000000 160.000005
+wall 0.000000 160.000005 0.000000 0.000008
+image "UT NewHome 1" "newhome1-mesh-10.png" 0 0 2000 480 0 0 0 "" 280.000000
+actor "Story2" "Story2" 1600.000000 200.000000 2 1.000000 2 1 1 2 2 1.000000
+actorbox "Story2" 0 1 0.000000 0.000000 0.500000 0.000000 0.000000 38.999999
+actortransform "Story2" 0.01 3 0 0 0 0 50 12.9999995
+image "Story2" "newhome1-2.png" 1600.000000 200.000000 0.010000 3.000000 0.5 0.5 0 "empty" 1.000000
+actor "Story1" "Story1" 800.000000 200.000000 2 1.000000 2 1 1 2 2 1.000000
+actorbox "Story1" 0 1 0.000000 0.000000 0.500000 0.000000 0.000000 38.999999
+actortransform "Story1" 0.01 3 0 0 0 0 50 12.9999995
+image "Story1" "newhome1-8.png" 800.000000 200.000000 0.010000 3.000000 0.5 0.5 0 "empty" 1.000000
+bounds 2000.000000 480.000019
+entry 240.000000 200.000000 6

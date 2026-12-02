@@ -1,0 +1,48 @@
+function EventPage0()
+    assert(not Event.Exists("Tone") and not Event.Exists("flash"))
+    assert(not pcall(Screen.SetTone, false, false, 256))
+    assert(not pcall(Screen.Flash, 0, 255, 255, 255, 255, true))
+end
+
+function EventPage1()
+    local start = Time.frameCount
+    Screen.SetTone(true, true)
+    assert(Time.frameCount - start == 32)
+    local tone = Event.GetSprite("Tone")
+    assert(tone.width == 1000 and tone.height == 800)
+    assert(tone.x == 0 and tone.y == 0 and tone.alpha32 == 128)
+    Screen.MoveCamera(30, 15, 30, false, true)
+    assert(Misc.cameraX == 30 and Misc.cameraY == 15)
+    Misc.MoveCamera(-5, 4)
+    assert(tone.absx == 345 and tone.absy == 259)
+    Misc.cameraY = 537
+    assert(Misc.cameraY == 537 and tone.absy == 777 and tone.y == 0)
+    Misc.ResetCamera()
+    assert(tone.absx == 320 and tone.absy == 240)
+    tone.color32 = {24, 16, 8, 12}
+    Screen.SetTone(true, false, 8, 8, 8, 8)
+    assert(tone.color32[1] == 20 and tone.color32[2] == 14 and tone.alpha32 == 11)
+    General.Wait(1)
+    assert(tone.color32[1] == 16 and tone.alpha32 == 10)
+    Screen.SetTone(true, true, 16, 12, 8, 0)
+    assert(Event.Exists("Tone") and tone.alpha32 == 0)
+    Screen.SetTone(false, false, 0, 0, 0, 0)
+    assert(not Event.Exists("Tone") and not tone.isactive)
+    Screen.SetTone(false, false, 20, 30, 40, 60)
+    Event.Remove("Tone")
+    assert(not Event.Exists("Tone"))
+
+    Screen.Flash(4, 255, 0, 0, 255, false)
+    assert(Event.Exists("flash"))
+    General.Wait(3)
+    assert(Event.Exists("flash"))
+    General.Wait(1)
+    assert(not Event.Exists("flash"))
+    start = Time.frameCount
+    Screen.Flash(5)
+    assert(not Event.Exists("flash") and Time.frameCount - start == 5)
+    Screen.Flash(0)
+    assert(not Event.Exists("flash"))
+    print("screen effects completed")
+    Event.SetPage(Event.GetName(), -1)
+end

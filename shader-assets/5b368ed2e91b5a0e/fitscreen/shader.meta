@@ -1,0 +1,17 @@
+property texture _MainTex white
+property float _StencilComp 8.0
+property float _Stencil 0.0
+property float _StencilOp 0.0
+property float _StencilWriteMask 255.0
+property float _StencilReadMask 255.0
+property float _ColorMask 15.0
+property float _UseUIAlphaClip 0.0
+property float Width 640.0
+variant 8b87869276863ca41717.vert 52e19529076f766ecf89.frag
+variant 8b87869276863ca41717.vert e329a659ef6ff84f6503.frag NO_PIXEL_SNAP
+variant 8b87869276863ca41717.vert 20f1a234f6e998cd31a5.frag NO_PIXEL_SNAP UNITY_UI_ALPHACLIP
+variant 8b87869276863ca41717.vert 2a744aeb210889327435.frag NO_PIXEL_SNAP UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert 32ecd18d236208690085.frag NO_PIXEL_SNAP UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert f1da9b58b19bea1f0633.frag UNITY_UI_ALPHACLIP
+variant 8b87869276863ca41717.vert 936f8f749235a7b24a95.frag UNITY_UI_ALPHACLIP UNITY_UI_CLIP_RECT
+variant 8b87869276863ca41717.vert 4e11c241c05714bc264d.frag UNITY_UI_CLIP_RECT

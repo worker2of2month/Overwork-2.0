@@ -1,0 +1,2 @@
+map "none" "Health Test" 0 1
+actor "Driver" "ShopDeath" 0 0 1 0 2 0 0 1 2

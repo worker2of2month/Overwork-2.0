@@ -1,0 +1,46 @@
+#version 330 core
+uniform float nativeFlipY;
+uniform int nativeUseOverride;
+uniform sampler2D nativePrimaryOverride;
+vec4 nativeSample(sampler2D original,vec2 uv) {
+if(nativeUseOverride!=0) return texture(nativePrimaryOverride,vec2(uv.x,1.0-uv.y));
+return texture(original,vec2(uv.x,mix(uv.y,1.0-uv.y,nativeFlipY))); }
+vec2 nativeUV(vec2 uv,float flip) { return vec2(uv.x,mix(uv.y,1.0-uv.y,flip)); }
+uniform 	vec4 _Time;
+uniform 	vec4 _MainTex_TexelSize;
+uniform 	vec4 _TextureSampleAdd;
+uniform 	float XWidth;
+uniform 	float XRate;
+uniform 	float YWidth;
+uniform 	float YRate;
+uniform  sampler2D texture0;
+in  vec4 vs_COLOR0;
+in  vec2 vs_TEXCOORD0;
+layout(location = 0) out vec4 SV_Target0;
+vec2 u_xlat0;
+bool u_xlatb0;
+vec4 u_xlat1;
+vec4 u_xlat10_1;
+bool u_xlatb4;
+bool u_xlatb6;
+void main()
+{
+    u_xlat0.xy = vs_TEXCOORD0.yx * vec2(XRate, YRate) + _Time.yy;
+    u_xlat0.xy = sin(u_xlat0.xy);
+    u_xlat0.xy = u_xlat0.xy * vec2(XWidth, YWidth);
+    u_xlat0.xy = u_xlat0.xy * vec2(0.200000003, 0.200000003) + vs_TEXCOORD0.xy;
+    u_xlat0.xy = u_xlat0.xy * _MainTex_TexelSize.zw;
+    u_xlat0.xy = floor(u_xlat0.xy);
+    u_xlat0.xy = u_xlat0.xy + vec2(0.5, 0.5);
+    u_xlat0.xy = u_xlat0.xy / _MainTex_TexelSize.zw;
+    u_xlatb4 = u_xlat0.x<0.0;
+    u_xlatb6 = 1.0<u_xlat0.x;
+    u_xlat10_1 = nativeSample(texture0, u_xlat0.xy);
+    u_xlat1 = u_xlat10_1 + _TextureSampleAdd;
+    u_xlat1 = u_xlat1 * vs_COLOR0;
+    u_xlatb0 = u_xlatb6 || u_xlatb4;
+    SV_Target0.w = (u_xlatb0) ? 0.0 : u_xlat1.w;
+    SV_Target0.xyz = u_xlat1.xyz;
+    return;
+}
+

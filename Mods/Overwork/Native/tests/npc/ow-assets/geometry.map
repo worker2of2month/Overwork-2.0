@@ -1,0 +1,6 @@
+map "none" "Geometry" 0 1
+actor "Arm" "none" 320 200 1 1 0
+actorbox "Arm" 21 0 0 0 0 0.1 -30 0
+actortransform "Arm" 0.01 3 90 0 0 0 10 10
+image "Arm" "../../../assets/EncounterBubble.png" 320 200 0.2 60 0.5 0.5 0 "bubble" 0
+actor "Driver" "Geometry" 0 0 1 1 1 1 2

@@ -1,0 +1,13 @@
+map "none" "Interaction" 0 1
+actor "Behind" "NPC" 320 160 1 1 2 1 0 2 2
+actorbox "Behind" 21 0 0 0 5 0 0 4
+actor "Far" "NPC" 320 245 1 1 1 1 0
+animator "Far" 0 "StopDown" ""
+actorbox "Far" 21 0 0 0 5 0 0 8
+actor "Near" "NPC" 320 231 1 1 1 1 0
+actorbox "Near" 21 0 0 0 5 0 0 4
+actor "Touch" "NPC" 380 184 1 1 1 1 1
+actorbox "Touch" 0 1 0 0 0.5 0 0 40
+actor "Driver" "Driver" 0 0 1 0 2 0 0 1 3
+actorbox "Driver" 0 0 0 0 0 0 0 0
+wall 430 0 430 480

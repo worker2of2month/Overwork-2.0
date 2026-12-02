@@ -1,0 +1,2 @@
+map "none" "Item Test" 0 1
+actor "Driver" "ItemDeath" 0 0 1 0 2 0 0 1 2

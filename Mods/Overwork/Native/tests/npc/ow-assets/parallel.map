@@ -1,0 +1,8 @@
+map "none" "Parallel" 0 1
+actor "A" "Parallel.lua" 10 10 1 0 2 1 3 3 3
+actor "Z" "Parallel" 20 10 1 0 1 1 3
+actor "M" "Parallel" 30 10 1 0 1 1 3
+actor "Late" "Parallel" 40 10 2 0 2 1 3 2 0
+actor "Hold" "Parallel" 50 10 4 0 3 1 3 2 2 4 0
+actor "Victim" "Parallel" 60 10 4 0 1 4 0
+actor "Self" "Parallel" 70 10 4 0 2 1 3 4 0

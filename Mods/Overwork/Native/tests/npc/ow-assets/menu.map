@@ -1,0 +1,3 @@
+map "none" "Menu" 0 1
+actor "Driver" "MenuDriver" 0 0 1 0 2 0 0 1 3
+actor "Neighbor" "NPC" 320 190 1 1 1 1 0

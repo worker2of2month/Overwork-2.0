@@ -1,0 +1,196 @@
+map "mus_snowy" "Examples 2" 0 0
+animator "Player" 0 "StopDown" ""
+clip "Player" "MovingDown" 0.25 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.25 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.25 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.25 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+clip "Player" "StopDown" 1 2 "FriskUT/1" "FriskUT/3"
+clip "Player" "StopLeft" 1 2 "FriskUT/5" "FriskUT/7"
+clip "Player" "StopRight" 1 2 "FriskUT/9" "FriskUT/11"
+clip "Player" "StopUp" 1 2 "FriskUT/13" "FriskUT/15"
+clip "Player" "CharaMovingDown" 0.25 4 "CharaOW/0" "CharaOW/1" "CharaOW/2" "CharaOW/3"
+clip "Player" "CharaMovingLeft" 0.25 4 "CharaOW/4" "CharaOW/5" "CharaOW/6" "CharaOW/7"
+clip "Player" "CharaMovingRight" 0.25 4 "CharaOW/8" "CharaOW/9" "CharaOW/10" "CharaOW/11"
+clip "Player" "CharaMovingUp" 0.25 4 "CharaOW/12" "CharaOW/13" "CharaOW/14" "CharaOW/15"
+clip "Player" "CharaStopDown" 1 2 "CharaOW/1" "CharaOW/3"
+clip "Player" "CharaStopLeft" 1 2 "CharaOW/5" "CharaOW/7"
+clip "Player" "CharaStopRight" 1 2 "CharaOW/9" "CharaOW/11"
+clip "Player" "CharaStopUp" 1 2 "CharaOW/13" "CharaOW/15"
+clip "Player" "MKMovingDown" 0.25 4 "MonsterKidOW/0" "MonsterKidOW/1" "MonsterKidOW/2" "MonsterKidOW/3"
+clip "Player" "MKMovingLeft" 0.25 4 "MonsterKidOW/4" "MonsterKidOW/5" "MonsterKidOW/6" "MonsterKidOW/7"
+clip "Player" "MKMovingRight" 0.25 4 "MonsterKidOW/8" "MonsterKidOW/9" "MonsterKidOW/10" "MonsterKidOW/11"
+clip "Player" "MKMovingUp" 0.25 4 "MonsterKidOW/12" "MonsterKidOW/13" "MonsterKidOW/14" "MonsterKidOW/15"
+clip "Player" "MKStopDown" 1 2 "MonsterKidOW/1" "MonsterKidOW/3"
+clip "Player" "MKStopLeft" 1 2 "MonsterKidOW/5" "MonsterKidOW/7"
+clip "Player" "MKStopRight" 1 2 "MonsterKidOW/9" "MonsterKidOW/11"
+clip "Player" "MKStopUp" 1 2 "MonsterKidOW/13" "MonsterKidOW/15"
+clip "Player" "CharaTadMovingDown" 0.25 4 "CharaTadOW/0" "CharaTadOW/1" "CharaTadOW/2" "CharaTadOW/3"
+clip "Player" "CharaTadMovingLeft" 0.25 4 "CharaTadOW/4" "CharaTadOW/5" "CharaTadOW/6" "CharaTadOW/7"
+clip "Player" "CharaTadMovingRight" 0.25 4 "CharaTadOW/8" "CharaTadOW/9" "CharaTadOW/10" "CharaTadOW/11"
+clip "Player" "CharaTadMovingUp" 0.25 4 "CharaTadOW/12" "CharaTadOW/13" "CharaTadOW/14" "CharaTadOW/15"
+clip "Player" "CharaTadStopDown" 1 2 "CharaTadOW/1" "CharaTadOW/3"
+clip "Player" "CharaTadStopLeft" 1 2 "CharaTadOW/5" "CharaTadOW/7"
+clip "Player" "CharaTadStopRight" 1 2 "CharaTadOW/9" "CharaTadOW/11"
+clip "Player" "CharaTadStopUp" 1 2 "CharaTadOW/13" "CharaTadOW/15"
+clip "Player" "AsrielMovingDown" 0.25 4 "AsrielOW/0" "AsrielOW/1" "AsrielOW/2" "AsrielOW/3"
+clip "Player" "AsrielMovingLeft" 0.25 4 "AsrielOW/4" "AsrielOW/5" "AsrielOW/6" "AsrielOW/7"
+clip "Player" "AsrielMovingRight" 0.25 4 "AsrielOW/8" "AsrielOW/9" "AsrielOW/10" "AsrielOW/11"
+clip "Player" "AsrielMovingUp" 0.25 4 "AsrielOW/12" "AsrielOW/13" "AsrielOW/14" "AsrielOW/15"
+clip "Player" "AsrielStopDown" 1 2 "AsrielOW/1" "AsrielOW/3"
+clip "Player" "AsrielStopLeft" 1 2 "AsrielOW/5" "AsrielOW/7"
+clip "Player" "AsrielStopRight" 1 2 "AsrielOW/9" "AsrielOW/11"
+clip "Player" "AsrielStopUp" 1 2 "AsrielOW/13" "AsrielOW/15"
+wall 1311.000001 836.999999 1296.000001 822.000000
+wall 1296.000001 822.000000 1311.000001 807.000000
+wall 1311.000001 807.000000 1380.999999 807.000000
+wall 1380.999999 807.000000 1395.999999 822.000000
+wall 1395.999999 822.000000 1380.999999 836.999999
+wall 1380.999999 836.999999 1311.000001 836.999999
+wall 187.000001 352.999999 172.000001 338.000000
+wall 172.000001 338.000000 187.000001 323.000000
+wall 187.000001 323.000000 256.999999 323.000000
+wall 256.999999 323.000000 271.999999 338.000000
+wall 271.999999 338.000000 256.999999 352.999999
+wall 256.999999 352.999999 187.000001 352.999999
+wall 230.000001 761.999999 215.000001 747.000000
+wall 215.000001 747.000000 230.000001 732.000000
+wall 230.000001 732.000000 299.999999 732.000000
+wall 299.999999 732.000000 314.999999 747.000000
+wall 314.999999 747.000000 299.999999 761.999999
+wall 299.999999 761.999999 230.000001 761.999999
+portal 1505.000033 160.999995 1505.000006 360.999995 "test5" 40.000000 160.000000 6 0 0
+wall 40.132523 919.767815 -0.033331 919.968182
+wall -0.033331 919.968182 -0.502014 1162.273413
+wall -0.502014 1162.273413 1524.744606 1161.829954
+wall 1524.744606 1161.829954 1525.031710 1000.139099
+wall 1525.031710 1000.139099 1319.825411 999.860912
+wall 1319.825411 999.860912 1280.075788 1040.147835
+wall 1280.075788 1040.147835 1120.101547 1040.039640
+wall 1120.101547 1040.039640 1080.079961 1080.105072
+wall 1080.079961 1080.105072 511.543822 1079.165035
+wall 511.543822 1079.165035 480.083537 1062.460428
+wall 480.083537 1062.460428 480.241561 999.833876
+wall 480.241561 999.833876 439.779162 999.972540
+wall 439.779162 999.972540 439.950562 1040.028912
+wall 439.950562 1040.028912 360.032701 1039.863258
+wall 360.032701 1039.863258 319.885588 1080.147701
+wall 319.885588 1080.147701 239.965963 1079.966169
+wall 239.965963 1079.966169 199.916029 1039.799553
+wall 199.916029 1039.799553 160.020781 1039.903456
+wall 160.020781 1039.903456 40.132523 919.767815
+wall 1525.000013 160.999995 1524.999987 360.999995
+wall 960.028255 439.935606 1000.048280 400.008827
+wall 1000.048280 400.008827 1040.173221 399.822575
+wall 1040.173221 399.822575 1080.183458 439.882844
+wall 1080.183458 439.882844 1040.028071 479.956549
+wall 1040.028071 479.956549 999.835134 480.105406
+wall 999.835134 480.105406 960.028255 439.935606
+wall 0.000013 765.999990 -0.000013 965.999990
+wall 0.000000 801.000005 80.000019 801.000005
+wall 80.000019 801.000005 119.999981 760.999995
+wall 119.999981 760.999995 370.000005 760.999995
+wall 370.000005 760.999995 450.000000 840.999990
+wall 450.000000 840.999990 450.000000 958.500010
+wall 450.000000 958.500010 479.999995 958.500010
+wall 479.999995 958.500010 479.999995 801.000005
+wall 479.999995 801.000005 639.999998 641.000002
+wall 639.999998 641.000002 639.999998 601.000000
+wall 639.999998 601.000000 520.000005 601.000000
+wall 520.000005 601.000000 479.999995 561.000000
+wall 479.999995 561.000000 409.999990 561.000000
+wall 409.999990 561.000000 367.499995 518.500000
+wall 367.499995 518.500000 280.000019 518.500000
+wall 280.000019 518.500000 161.000013 399.499994
+wall 161.000013 399.499994 161.000013 281.000000
+wall 161.000013 281.000000 321.999979 119.999987
+wall 321.999979 119.999987 1079.999995 119.999987
+wall 1079.999995 119.999987 1121.000004 161.000019
+wall 1121.000004 161.000019 1319.999981 161.000019
+wall 1319.999981 161.000019 1359.999990 201.000005
+wall 1359.999990 201.000005 1525.000000 201.000005
+wall 1525.000000 201.000005 1525.000000 0.000006
+wall 1525.000000 0.000006 0.000000 0.000006
+wall 0.000000 0.000006 0.000000 801.000005
+wall 1359.946537 879.880911 1400.141239 839.947325
+wall 1400.141239 839.947325 1440.056753 880.129391
+wall 1440.056753 880.129391 1524.931765 880.110150
+wall 1524.931765 880.110150 1524.871922 319.995481
+wall 1524.871922 319.995481 1360.181141 319.899851
+wall 1360.181141 319.899851 1320.057869 360.066253
+wall 1320.057869 360.066253 1239.980316 360.018736
+wall 1239.980316 360.018736 1200.129890 400.072580
+wall 1200.129890 400.072580 1159.851313 400.153476
+wall 1159.851313 400.153476 1119.966054 440.155309
+wall 1119.966054 440.155309 1119.931507 599.921936
+wall 1119.931507 599.921936 1160.004759 639.945554
+wall 1160.004759 639.945554 1159.950542 719.904846
+wall 1159.950542 719.904846 1240.056276 799.868041
+wall 1240.056276 799.868041 1279.794788 799.991828
+wall 1279.794788 799.991828 1279.814816 839.893132
+wall 1279.814816 839.893132 1320.007420 879.965263
+wall 1320.007420 879.965263 1359.946537 879.880911
+wall 1525.000013 846.000010 1524.999987 1046.000010
+portal 1505.000033 846.000010 1505.000006 1046.000010 "test4" 1200.000000 240.000000 4 0 0
+portal 19.999994 765.999990 19.999967 965.999990 "test2" 320.000000 400.000000 2 0 0
+wall 987.000001 434.999999 972.000001 420.000000
+wall 972.000001 420.000000 987.000001 405.000000
+wall 987.000001 405.000000 1056.999999 405.000000
+wall 1056.999999 405.000000 1071.999999 420.000000
+wall 1071.999999 420.000000 1056.999999 434.999999
+wall 1056.999999 434.999999 987.000001 434.999999
+actor "bee6bcfc" "Secret/bee6bcfc" 1060.000000 680.000000 1 2.000000 3 0 0 1 0 2 0 0.000000
+actorbox "bee6bcfc" 21 0 0.000000 15.000001 19.000000 0.000000 0.000000 15.000001
+animator "bee6bcfc" 0 "StopDown" ""
+clip "bee6bcfc" "NoAnim" 60 2 "empty" "empty"
+clip "bee6bcfc" "StopDown" 60 2 "Overworld/Punder/1" "Overworld/Punder/1"
+clip "bee6bcfc" "StopLeft" 60 2 "Overworld/Punder/5" "Overworld/Punder/5"
+clip "bee6bcfc" "StopRight" 60 2 "Overworld/Punder/9" "Overworld/Punder/9"
+clip "bee6bcfc" "StopUp" 60 2 "Overworld/Punder/13" "Overworld/Punder/13"
+clip "bee6bcfc" "MovingDown" 0.25 4 "Overworld/Punder/0" "Overworld/Punder/1" "Overworld/Punder/2" "Overworld/Punder/3"
+clip "bee6bcfc" "MovingLeft" 0.25 4 "Overworld/Punder/4" "Overworld/Punder/5" "Overworld/Punder/6" "Overworld/Punder/7"
+clip "bee6bcfc" "MovingRight" 0.349999994 4 "Overworld/Punder/8" "Overworld/Punder/9" "Overworld/Punder/10" "Overworld/Punder/11"
+clip "bee6bcfc" "MovingUp" 0.25 4 "Overworld/Punder/12" "Overworld/Punder/13" "Overworld/Punder/14" "Overworld/Punder/15"
+clip "bee6bcfc" "Knockout" 60 2 "Overworld/Punder/Secret/Knockout" "Overworld/Punder/Secret/Knockout"
+image "bee6bcfc" "test-25.png" 1060.000000 680.000000 56.000000 76.000000 0.5 0.0 0 "1" 0.000000
+actor "68302eae (1)" "none" 0.000000 0.000000 1 1.000000 0  0.000000
+actorbox "68302eae (1)" 21 0 0.000000 0.000000 0.005000 0.000000 0.000000 0.005000
+image "68302eae (1)" "test-24.png" 0.000000 0.000000 8.000000 8.000000 0.5 0.5 0 "empty" 0.000000 0 0 1 1 1 0
+actor "Ladder" "Ladder" 350.000000 720.000000 1 1.000000 1 1 0 0.000000
+actorbox "Ladder" 21 0 0.000000 19.000000 20.000000 0.000000 0.000000 19.000000
+image "Ladder" "test-23.png" 350.000000 720.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "dac97760" "Secret/dac97760" 1160.000000 280.000000 1 1.000000 2 0 0 1 1 0.000000
+actorbox "dac97760" 0 1 0.000000 0.000000 0.500000 0.000000 0.000000 120.000005
+image "dac97760" "test-22.png" 1160.000000 280.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "Save" "SaveTest" 200.000000 1000.000000 1 1.000000 2 0 0 1 0 0.000000
+actorbox "Save" 21 0 0.000000 19.000000 20.000000 0.000000 0.000000 19.000000
+image "Save" "test-21.png" 200.000000 1000.000000 40.000000 38.000000 0.5 0.0 0 "savepoint1" 0.000000
+actor "68302eae" "Secret/68302eae" 400.000000 200.000000 1 1.000000 2 0 0 1 0 0.000000
+actorbox "68302eae" 21 0 0.000000 15.000001 20.000000 0.000000 0.000000 20.000000
+animator "68302eae" 0 "StopLeft" ""
+clip "68302eae" "StopLeft" 60 2 "FriskUT/5" "FriskUT/5"
+clip "68302eae" "StopRight" 60 2 "FriskUT/9" "FriskUT/9"
+clip "68302eae" "Huggu1" 0.25 14 "AsrielOW/Huggu/h0" "AsrielOW/Huggu/h1" "AsrielOW/Huggu/h2" "AsrielOW/Huggu/h2" "AsrielOW/Huggu/h2" "AsrielOW/Huggu/h2" "AsrielOW/Huggu/h3" "AsrielOW/Huggu/h4" "AsrielOW/Huggu/h5" "AsrielOW/Huggu/h6" "AsrielOW/Huggu/h6" "AsrielOW/Huggu/h6" "AsrielOW/Huggu/h6" "AsrielOW/Huggu/h7"
+clip "68302eae" "Huggu2" 1 2 "AsrielOW/Huggu/h7" "AsrielOW/Huggu/h8"
+clip "68302eae" "Huggu3" 0.200000003 5 "AsrielOW/Huggu/h9" "AsrielOW/Huggu/h7" "AsrielOW/Huggu/h9" "AsrielOW/Huggu/h7" "AsrielOW/Huggu/h9"
+clip "68302eae" "StopDown" 60 2 "empty" "empty"
+image "68302eae" "test-20.png" 400.000000 200.000000 38.000000 58.000000 0.5 0.0 0 "4" 0.000000
+actor "dac97760 (1)" "none" 0.000000 0.000000 1 1.000000 0  0.000000
+actorbox "dac97760 (1)" 21 0 0.000000 0.000000 0.005000 0.000000 0.000000 0.005000
+animator "dac97760 (1)" 0 "StopDown" ""
+clip "dac97760 (1)" "Fall" 0.25 3 "FriskUT/Fall/f0" "FriskUT/Fall/f1" "FriskUT/Fall/f2"
+clip "dac97760 (1)" "Reveal" 0.166666672 2 "FriskUT/Fall/f3" "FriskUT/Fall/f4"
+clip "dac97760 (1)" "StopDown" 60 2 "empty" "empty"
+image "dac97760 (1)" "test-27.png" 0.000000 0.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "bee6bcfc (1)" "none" 0.000000 0.000000 1 1.000000 0  0.000000
+actorbox "bee6bcfc (1)" 21 0 0.000000 0.000000 0.005000 0.000000 0.000000 0.005000
+animator "bee6bcfc (1)" 0 "StopDown" ""
+clip "bee6bcfc (1)" "StopDown" 60 2 "empty" "empty"
+clip "bee6bcfc (1)" "Glitch" 0.200000003 3 "FriskUT/Glitch/g2" "FriskUT/Glitch/g1" "FriskUT/Glitch/g0"
+image "bee6bcfc (1)" "test-26.png" 0.000000 0.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+image "Tree" "test-3.png" 265.000000 727.000000 110.000000 120.000000 0.5 0.0 0 "Snow tree" 0.000000
+image "Tree" "test-5.png" 1346.000000 802.000000 110.000000 120.000000 0.5 0.0 0 "Snow tree" 0.000000
+bounds 1525.000000 1161.999989
+image "Background" "test-6.png" 762.500000 581.000000 1525.000000 1162.000000 0.5 0.5 0 "Snow" 140.000000
+image "Tree" "test-17.png" 1022.000000 400.000000 110.000000 120.000000 0.5 0.0 0 "Snow tree" 0.000000
+image "Tree" "test-18.png" 222.000000 318.000000 110.000000 120.000000 0.5 0.0 0 "Snow tree" 0.000000
+entry 60.000000 880.000000 6

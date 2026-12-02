@@ -1,0 +1,2 @@
+map "none" "" 0 1
+actor "parallel" "gate" 0 0 1 0 2 0 0 1 3

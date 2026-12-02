@@ -1,0 +1,187 @@
+local dealDamage = require "AsgoreDamage"
+local effects = require "TridentEffects"
+
+local warningScale = 0.75
+local tridentScale = 88 * warningScale / 41
+local patterns = {
+    { windup = 67, throwSpeed = 12, cycle = 144, wallGap = 92, sway = 18, wallPeriod = 270, wallSpeed = 1,
+      rows = 12, rowInterval = 14, rainSpeed = 2.0, rainGap = 65, sweep = 16, turns = 0.5 },
+    { windup = 51, throwSpeed = 15, cycle = 115, wallGap = 76, sway = 30, wallPeriod = 220, wallSpeed = 1.25,
+      rows = 20, rowInterval = 11, rainSpeed = 2.4, rainGap = 55, sweep = 31, turns = 1 },
+    { windup = 40, throwSpeed = 18, cycle = 94, wallGap = 66, sway = 36, wallPeriod = 175, wallSpeed = 1.5,
+      rows = 29, rowInterval = 9, rainSpeed = 2.85, rainGap = 47, sweep = 39, turns = 1.5 },
+    { windup = 50, throwSpeed = 16, cycle = 108, wallGap = 64, wallSpeed = 1.45,
+      rows = 22, rowInterval = 6, rainSpeed = 2.45 }
+}
+local tier = Encounter.attackTier or 4
+local original = tier == 4
+local pattern = patterns[tier]
+Encounter.wavetimer = math.huge
+Arena.Resize(150, 150)
+Arena.MoveTo(Arena.x, Arena.y - 12, true, false)
+
+attack_number, spawntimer = 0, 0
+fireballs, FireWall = {}, {}
+local frame, rainFrame, rows = 0, 0, 0
+local direction = 1
+local wallInterval = math.floor(15 / pattern.wallSpeed)
+local windup, throwSpeed, cycle = pattern.windup, pattern.throwSpeed, pattern.cycle
+local wallGap, retractFrame, retractSpeed = pattern.wallGap, 0, 0
+local emitterHeights = {}
+if original then
+    for lane = 1, 3 do emitterHeights[lane] = 333 + lane * 20 + math.random(0, 55) end
+end
+local function advance(bullets, speed, wall)
+    for i = #bullets, 1, -1 do
+        local shot = bullets[i]
+        local dx = 0
+        if original and not wall then
+            local age = rainFrame - shot.GetVar("born")
+            dx = shot.GetVar("sway") * math.cos(age / 10)
+            if age <= 3 then dx = dx / 150 end
+        end
+        shot.Move(dx, -speed)
+        if wall then
+            local phase = math.floor(Time.wave * 10 + shot.y / 16)
+            shot.sprite.xscale = phase % 2 == 0 and 1 or -1
+        end
+        if shot.y + shot.sprite.height * shot.sprite.yscale / 2 <= -Arena.currentheight / 2 then
+            shot.Remove()
+            table.remove(bullets, i)
+        end
+    end
+end
+
+local function wallRow()
+    local center
+    if original then center = -1.5 + 30 * math.cos(frame / 40)
+    else center = pattern.sway * math.sin(frame * 2 * math.pi / pattern.wallPeriod) end
+    for side = -1, 1, 2 do
+        local wall = CreateProjectile("fire_wall", center, 86, "ArenaClipped")
+        wall.Move(side * (wallGap + wall.sprite.width) / 2, 0)
+        wall.SetVar("type", "stream")
+        FireWall[#FireWall + 1] = wall
+    end
+end
+
+local function rainShot(x, y)
+    local shot = CreateProjectile("hitbox_fire", x, y, "ArenaRain")
+    shot.SetVar("type", "fire")
+    shot.sprite.Scale(0.95, 0.95)
+    shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.1)
+    fireballs[#fireballs + 1] = shot
+    return shot
+end
+
+local function rainRow()
+    rows = rows + 1
+    if original then
+        for lane, y in ipairs(emitterHeights) do
+            for side = -1, 1, 2 do
+                local shot = rainShot((lane - 2) * 55, y)
+                shot.SetVar("sway", side * 2.25)
+                shot.SetVar("born", rainFrame)
+            end
+        end
+        return
+    end
+    -- Bullets in a row share a height. The opening seen above the arena
+    -- reaches the soul intact, even when the next row changes direction.
+    local progress = (rows - 1) / (pattern.rows - 1)
+    local center = pattern.sweep * math.sin(progress * pattern.turns * 2 * math.pi)
+    for side = -1, 1, 2 do
+        for column = 0, 3 do
+            local x = center + side * (pattern.rainGap / 2 + 8 + column * 16)
+            rainShot(x, 320)
+        end
+    end
+end
+
+local function prepareThrow()
+    direction = not original and tier > 1 and attack_number % 2 == 0 and -1 or 1
+    local aim = math.max(-44, math.min(44, Player.y))
+    if original then
+        local step = attack_number - 1
+        windup = pattern.windup - 4 * step
+        throwSpeed = pattern.throwSpeed + step
+        cycle = pattern.cycle - 8 * step
+        wallGap = pattern.wallGap - 4 * step
+        retractFrame = 4 + windup + math.ceil(180 / throwSpeed) + 8
+        retractSpeed = 7 + step
+        aim = Player.y
+        if aim < -43 then aim = aim + 30 elseif aim > 50 then aim = aim - 30 end
+    end
+    local aimY = Player.absy - Player.y + aim
+    Audio.PlaySound("bwoar")
+    Audio.PlaySound("Warning")
+    warning_sign = effects.create("warning/warning_exclamation", "ArenaClipped", -1)
+    warning_sign.MoveToAbs(Arena.x, aimY)
+    warning = effects.create("warning/WarningTrident", "ArenaClipped", -1)
+    warning.color = {0.9, 0.9, 0.9}
+    warning.Scale(direction * warningScale, warningScale)
+    warning.MoveToAbs(Arena.x, aimY)
+end
+
+local function releaseThrow()
+    local startX = Arena.currentx - direction * (Arena.currentwidth / 2 + 20)
+    bullet = CreateProjectileAbs("asgore_phase1/attack/trident_attack", startX, warning.absy, "ArenaClipped")
+    bullet.sprite.Scale(tridentScale, tridentScale)
+    bullet.sprite.SetPivot(1, 47.5 / bullet.sprite.height)
+    bullet.sprite.rotation = direction == 1 and 0 or 180
+    bullet.ppcollision = true
+    bullet.SetVar("type", "1hit")
+end
+
+function Update()
+    frame = frame + 1
+    spawntimer = spawntimer + 1
+    if attack_number < 6 then
+        if spawntimer == 4 then
+            attack_number = attack_number + 1
+            if attack_number < 6 then prepareThrow() end
+        end
+        if attack_number < 6 then
+            if warning_sign and warning_sign.isactive then
+                local bright = math.floor((spawntimer - 4) / 6) % 2 == 0
+                warning_sign.color = bright and {1, 1, 0.5} or {1, 0.25, 0.25}
+            end
+            local wallFrame = original and frame - 1 or frame
+            if wallFrame % wallInterval == 0 then wallRow() end
+            if spawntimer == 4 + windup then
+                releaseThrow()
+                warning.Remove()
+                warning_sign.Remove()
+                Audio.PlaySound("spearswing")
+                Misc.ShakeScreen(5, 10, false)
+            end
+            if spawntimer >= 4 + windup and bullet then
+                if original then
+                    if spawntimer >= retractFrame then bullet.Move(-retractSpeed, 0)
+                    else bullet.MoveTo(math.min(85, bullet.x + throwSpeed), bullet.y) end
+                else
+                    bullet.Move(direction * throwSpeed, 0)
+                end
+                if (original and bullet.x <= -100) or
+                   (not original and direction * bullet.x > Arena.width / 2 + bullet.sprite.width * tridentScale) then
+                    bullet.Remove()
+                    bullet = nil
+                end
+            end
+            if spawntimer == cycle then spawntimer = 0 end
+        end
+    end
+    if attack_number == 6 then
+        if rows < pattern.rows and (not original or rainFrame > 15) and rainFrame % pattern.rowInterval == 0 then rainRow() end
+        rainFrame = rainFrame + 1
+    end
+    advance(FireWall, pattern.wallSpeed, true)
+    advance(fireballs, pattern.rainSpeed, false)
+    if rows == pattern.rows and #fireballs == 0 and #FireWall == 0 then EndWave() end
+end
+
+EndingWave = effects.clear
+
+function OnHit(bullet)
+    local kind = bullet.GetVar("type")
+    dealDamage(kind == "1hit" and "trident" or kind)
+end

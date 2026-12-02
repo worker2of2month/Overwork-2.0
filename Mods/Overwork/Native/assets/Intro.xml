@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<intro>
+  <page image="spr_introimage_0" ru="Давным-давно[w:15] Землёй\nправили две расы:[w:15]\nЛЮДИ и МОНСТРЫ.">Long ago,[w:15] two races\nruled over Earth:[w:15]\nHUMANS and MONSTERS.</page>
+  <page image="spr_introimage_1" ru="Однажды[w:15] между ними\nвспыхнула война.">One day,[w:15] war broke\nout between the two\nraces.</page>
+  <page image="spr_introimage_2" ru="После долгой битвы[w:15]\nлюди одержали победу.">After a long battle,[w:15]\nthe humans were victorious.</page>
+  <page image="spr_introimage_3" ru="Силой магии они заточили\nмонстров под землёй.">They sealed the monsters\nunderground with a magic\nspell.</page>
+  <page image="spr_introimage_4" ru="Много лет спустя.[w:15].[w:15].">Many years later.[w:15].[w:15].</page>
+  <page image="spr_introimage_5" ru="[novoice]      [voice:uifont]ГОРА ЭБОТТ\n[novoice]        [voice:uifont]201X">[novoice]      [voice:uifont]MT. EBOTT\n[novoice]        [voice:uifont]201X</page>
+  <page image="spr_introimage_6" ru="Легенды гласят: тот,\nкто взойдёт на гору,\nуже не вернётся.">Legends say that those\nwho climb the mountain\nnever return.</page>
+  <page image="spr_introimage_7">[w:115][novoice] </page>
+  <page image="spr_introimage_8">[w:115][novoice] </page>
+  <page image="spr_introimage_9">[w:115][novoice] </page>
+  <page image="spr_introlast_0" effect="SCROLLUP">[w:550][novoice] </page>
+</intro>

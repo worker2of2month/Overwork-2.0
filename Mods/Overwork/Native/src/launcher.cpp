@@ -1,0 +1,439 @@
+#include "launcher.hpp"
+#include "png_image.hpp"
+#include "intro.hpp"
+#include "platform.hpp"
+#include "settings.hpp"
+#include "profile.hpp"
+#include "travel.hpp"
+#include "presence.hpp"
+#include "text_render.hpp"
+#include <lua.hpp>
+#include <raylib.h>
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <locale>
+#include <limits>
+#include <string>
+#include <vector>
+
+namespace fs=std::filesystem;
+namespace {
+enum class Screen { home, mods, encounters, attacks, settings, pause, error };
+enum class Action { direct, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
+                    language, volume, fullscreen, scale, wasd, safeMode, discord, spelling, resumeGame, title, attacks, selectAttack,
+                    resetReal, resetAlMighty, eraseSave };
+bool resetsData(Action action) {
+    return action==Action::resetReal || action==Action::resetAlMighty || action==Action::eraseSave;
+}
+struct Row {
+    Action action;
+    std::string name,value;
+    bool enabled=true;
+    fs::path path{};
+};
+
+constexpr Color ink{248,246,235,255}, gold{255,209,57,255}, dim{156,151,148,255};
+bool confirm() { return IsKeyPressed(KEY_ENTER)||IsKeyPressed(KEY_Z)||IsKeyPressed(KEY_KP_ENTER); }
+bool back() { return IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_X); }
+bool key(int first,int alternative) {
+    return IsKeyPressed(first)||(activeSettings().wasd && IsKeyPressed(alternative));
+}
+std::vector<fs::path> entries(const fs::path& dir,bool mods) {
+    std::vector<fs::path> result;
+    std::error_code ec;
+    for(fs::directory_iterator it(dir,ec),end; it!=end && !ec; it.increment(ec)) {
+        auto p=it->path();
+        if(mods) {
+            if(!it->is_directory(ec) || !fs::is_directory(p/"Lua"/"Encounters",ec)) {ec.clear();continue;}
+            if(entries(p/"Lua"/"Encounters",false).empty()) continue;
+        } else if(!it->is_regular_file(ec) || p.extension()!=".lua") continue;
+        result.push_back(p);
+    }
+    std::sort(result.begin(),result.end());
+    return result;
+}
+std::string spellingTitle(const std::string& name) {
+    static const std::locale locale("");
+    const auto& casing=std::use_facet<std::ctype<wchar_t>>(locale);
+    std::vector<std::u32string> words;
+    std::u32string word;
+    auto finish=[&] {if(!word.empty()) {words.push_back(std::move(word));word.clear();}};
+    bool punctuation=false;
+    for(const char* p=name.c_str();*p;) {
+        int bytes;
+        int c=GetCodepointNext(p,&bytes);p+=bytes;
+        if(c==' ') {finish();punctuation=false;continue;}
+        if(!punctuation && (c=='!' || c=='?')) {finish();punctuation=true;}
+        if(c<=std::numeric_limits<wchar_t>::max()) c=casing.toupper(static_cast<wchar_t>(c));
+        word+=static_cast<char32_t>(c);
+    }
+    finish();
+    auto latin=[](char32_t c){return c>=U'A' && c<=U'Z';};
+    std::string result;
+    for(auto& part:words) {
+        bool exclamation=part.front()==U'!' || part.front()==U'?';
+        if(!result.empty() && !exclamation) result+=' ';
+        if(part.size()>=4 || exclamation) {
+            size_t changes=0;
+            std::vector<bool> used(part.size());
+            do {
+                bool editable=false;
+                for(size_t i=0;i<part.size();++i) {
+                    if(used[i]) continue;
+                    if(part[i]==U'!' || part[i]==U'?') {
+                        size_t extra=GetRandomValue(2,4);
+                        part.insert(i,extra,part[i]);
+                        used.insert(used.begin()+i,extra,true);
+                        used[i+extra]=true;
+                        changes+=extra+1;editable=true;i+=extra+1;
+                    } else if(i>0 && i+2<part.size() && latin(part[i]) && latin(part[i+1]) && part[i]!=part[i+1]) {
+                        editable=true;
+                        if(GetRandomValue(1,3)==1) {
+                            std::swap(part[i],part[i+1]);used[i+1]=true;++changes;
+                        }
+                    }
+                }
+                if(!editable || GetRandomValue(1,7)==1) break;
+            } while(changes*20<part.size());
+        }
+        for(auto c:part) {
+            int bytes;
+            const char* encoded=CodepointToUTF8(static_cast<int>(c),&bytes);
+            result.append(encoded,bytes);
+        }
+    }
+    return result;
+}
+class Menu {
+    fs::path mod,defaults,selectedMod;
+    std::unique_ptr<lua_State,decltype(&lua_close)> state{luaL_newstate(),lua_close};
+    Texture2D illustration{},heart{};
+    Music music{};
+    bool ownDevice=false,paused;
+    Screen page,returnPage;
+    std::vector<Row> rows;
+    int selected=0,first=0;
+    std::string error;
+    Settings prefs;
+    std::optional<bool> spelling;
+    std::optional<Action> resetNotice;
+    double noticeUntil=0;
+    bool resetDone=false;
+    bool alternateLabels=false;
+    static constexpr int itemHeight=32, top=188, visible=7;
+
+    void label(const std::string& s,int x,int y,int size,Color c=ink) const {
+        drawCaptionFont(state.get(),s.c_str(),x,y,size,"uidialog",c);
+    }
+    void fill() {
+        rows.clear(); first=selected=0;
+        resetNotice.reset();
+        spelling=readSpellingOption();
+        alternateLabels=spelling.value_or(false);
+        switch(page) {
+        case Screen::home: {
+            auto encounters=entries(mod/"Lua/Encounters",false);
+            fs::path initial=mod/"Lua/Encounters/Encounter Asgore.lua";
+            if(!fs::is_regular_file(initial) && !encounters.empty()) initial=encounters.front();
+            const bool saved=hasOverworldSave();
+            rows={{Action::direct,uiText("Start battle","Начать бой"),"",!encounters.empty(),initial},
+                  {Action::attacks,uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
+                  {Action::resumeSave,uiText("Continue","Продолжить"),"",saved},
+                  {Action::newGame,saved?uiText("Save menu","Меню сохранения"):uiText("New game","Новая игра"),"Overworld"},
+                  {Action::browse,alternateLabels?"MDO LITS":uiText("Select encounter","Выбор боя"),""},
+                  {Action::settings,alternateLabels?"OPSHUNZ":uiText("Settings","Настройки"),""},
+                  {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""}};
+            break;
+        }
+        case Screen::mods:
+            for(const auto& p:entries(mod.parent_path(),true)) {
+                auto name=p.filename().u8string();
+                rows.push_back({Action::selectMod,alternateLabels?spellingTitle(name):name,"",true,p});
+            }
+            rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
+        case Screen::attacks: {
+            const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
+            bool finaleAvailable=fs::is_regular_file(encounter);
+            for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_tridentswing_2","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow"}) {
+                auto path=mod/"Lua/Waves"/(wave+".lua");
+                const bool available=fs::is_regular_file(path);
+                rows.push_back({Action::selectAttack,wave,"",available,encounter});
+                finaleAvailable=finaleAvailable && available;
+            }
+            rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",finaleAvailable,encounter});
+            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein"}) {
+                const auto wave="ASGORE_phase1_"+pattern;
+                rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});
+            }
+            rows.push_back({Action::back,uiText("Back","Назад"),""});break;
+        }
+        case Screen::encounters:
+            for(const auto& p:entries(selectedMod/"Lua/Encounters",false)) {
+                auto name=p.stem().u8string();
+                rows.push_back({Action::selectBattle,alternateLabels?spellingTitle(name):name,"",true,p});
+            }
+            rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
+        case Screen::settings:
+            rows={{Action::language,uiText("Language","Язык"),""},{Action::volume,uiText("Volume","Громкость"),""},{Action::fullscreen,uiText("Fullscreen","Полный экран"),""},
+                  {Action::scale,alternateLabels?"WEENDO STRECH":uiText("Window scale","Масштаб окна"),""},{Action::wasd,uiText("WASD movement","Движение WASD"),""},
+                  {Action::safeMode,alternateLabels?"SFAE MDOE":uiText("Content filter","Фильтр контента"),""},
+                  {Action::discord,alternateLabels?"DEESCORD DESPLAY":uiText("Discord status","Статус Discord"),""}};
+            if(spelling.has_value()) rows.push_back({Action::spelling,"BAD SPELING",*spelling?uiText("On","Вкл"):uiText("Off","Выкл")});
+            rows.push_back({Action::resetReal,uiText("Clear Real Globals","Очистить Real Globals"),""});
+            rows.push_back({Action::resetAlMighty,uiText("Clear AlMighty Globals","Очистить AlMighty Globals"),""});
+            rows.push_back({Action::eraseSave,uiText("Erase save","Стереть сохранение"),""});
+            rows.push_back({Action::back,uiText("Back","Назад"),""});
+            break;
+        case Screen::pause:
+            rows={{Action::resumeGame,uiText("Resume game","Продолжить игру"),""},{Action::settings,uiText("Settings","Настройки"),""},{Action::title,uiText("Main menu","Главное меню"),""}};
+            break;
+        case Screen::error: rows={{Action::back,uiText("Back","Назад"),""}};break;
+        }
+        auto enabled=std::find_if(rows.begin(),rows.end(),[](const Row& r){return r.enabled;});
+        if(enabled!=rows.end()) selected=int(enabled-rows.begin());
+    }
+    void switchTo(Screen screen) {
+        page=screen;fill();
+        if(!paused && screen==Screen::home) setPresenceScene("Title Screen","",false);
+        if(screen==Screen::mods) setPresenceScene("Selecting a Mod","",true);
+    }
+    void move(int direction) {
+        int count=static_cast<int>(rows.size());
+        for(int i=0;i<count;++i) {
+            selected=(selected+count+direction)%count;
+            if(rows[selected].enabled) break;
+        }
+        first=std::clamp(first,selected-visible+1,selected);
+    }
+    void adjust(Action a,int delta) {
+        auto updated=prefs;
+        switch(a) {
+        case Action::language: updated.language=prefs.language==Language::English?Language::Russian:Language::English;break;
+        case Action::volume: updated.volume=std::clamp(prefs.volume+delta*10,0,100);break;
+        case Action::scale: updated.scale=(prefs.scale-1+3+delta)%3+1;break;
+        case Action::fullscreen: updated.fullscreen=!prefs.fullscreen;break;
+        case Action::wasd: updated.wasd=!prefs.wasd;break;
+        case Action::safeMode: updated.safeMode=!prefs.safeMode;break;
+        case Action::discord: updated.discordVisibility=(prefs.discordVisibility+delta+3)%3;break;
+        case Action::spelling:
+            if(spelling) {
+                writeSpellingOption(!*spelling);
+                spelling=!*spelling;
+                rows[selected].value=*spelling?uiText("On","Вкл"):uiText("Off","Выкл");
+            }
+            return;
+        default:return;
+        }
+        saveSettings(updated); applySettings(updated); prefs=updated;
+        if(a==Action::language) fill();
+    }
+    void requestReset(Action action) {
+        if(resetNotice==action && !resetDone && GetTime()<noticeUntil) {
+            if(action==Action::resetReal) clearRealGlobals();
+            else if(action==Action::resetAlMighty) clearAlMightyGlobals(prefs);
+            else eraseOverworldSave();
+            resetDone=true;
+        } else resetDone=false;
+        resetNotice=action;
+        noticeUntil=GetTime()+2.;
+    }
+    void refresh() {
+        if(page!=Screen::settings)return;
+        const char* on=uiText("On","Вкл"), *off=uiText("Off","Выкл");
+        const char* modes[]={uiText("Detailed","Подробно"),uiText("Game only","Только игра"),uiText("Hidden","Скрыт")};
+        for(auto& row:rows) {
+            switch(row.action) {
+            case Action::language: row.value=uiText("English","Русский");break;
+            case Action::volume: row.value=std::to_string(prefs.volume)+"%";break;
+            case Action::fullscreen: row.value=prefs.fullscreen?on:off;break;
+            case Action::scale: row.value=std::to_string(prefs.scale)+"x";row.enabled=!prefs.fullscreen;break;
+            case Action::wasd: row.value=prefs.wasd?on:off;break;
+            case Action::safeMode: row.value=prefs.safeMode?on:off;break;
+            case Action::discord: row.value=modes[prefs.discordVisibility];break;
+            default: break;
+            }
+        }
+    }
+    std::string header() const {
+        switch(page) {
+        case Screen::home:return "UTPRmaster";
+        case Screen::mods:return alternateLabels?"MDO LITS":uiText("Select mod","Выбор мода");
+        case Screen::attacks:return uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)");
+        case Screen::encounters:return uiText("Select encounter","Выбор боя");
+        case Screen::settings:return alternateLabels?"OPSHUNS":uiText("Settings","Настройки");
+        case Screen::pause:return uiText("Paused","Пауза");
+        default:return uiText("Launch error","Ошибка запуска");
+        }
+    }
+    void shorten(std::string& s,int maxWidth,int size) const {
+        if(measureCaptionFont(state.get(),s.c_str(),size,"uidialog")<=maxWidth) return;
+        while(!s.empty()) {
+            size_t last=s.size()-1;
+            while(last && (static_cast<unsigned char>(s[last])&0xc0)==0x80) --last;
+            s.resize(last);
+            if(measureCaptionFont(state.get(),(s+"...").c_str(),size,"uidialog")<=maxWidth)break;
+        }
+        s+="...";
+    }
+    void draw(float zoom,Vector2 offset) {
+        BeginDrawing();ClearBackground(BLACK);
+        BeginMode2D(Camera2D{offset,{0,0},0,zoom});
+        DrawRectangle(0,0,640,480,Color{12,11,16,255});
+        label(page==Screen::encounters?selectedMod.filename().u8string():mod.filename().u8string(),43,33,19,gold);
+        label(header(),40,73,page==Screen::home?52:38);
+        if(illustration.id) DrawTexturePro(illustration,{120,56,400,220},{385,33,211,116},{0,0},0,WHITE);
+        DrawRectangle(42,163,555,2,Color{81,69,54,255});
+        if(page==Screen::error) {
+            std::string rest=error;
+            int y=243;
+            while(!rest.empty() && y<402) {
+                auto nl=rest.find('\n');
+                auto line=rest.substr(0,nl); shorten(line,550,16);label(line,45,y,16,dim);y+=23;
+                if(nl==std::string::npos)break;
+                rest.erase(0,nl+1);
+            }
+        }
+        for(int i=first;i<std::min(first+visible,int(rows.size()));++i) {
+            auto& row=rows[i]; int y=top+(i-first)*itemHeight;
+            Color c=!row.enabled?Color{97,93,98,255}:i==selected?gold:ink;
+            if(i==selected) {
+                DrawRectangle(42,y-3,555,itemHeight-2,Color{40,33,29,255});
+                if(heart.id) DrawTexture(heart,54,y+5,RED);
+                else label(">",54,y+2,22,gold);
+            }
+            const std::string value=resetNotice==row.action?(resetDone?uiText("Done","Готово"):uiText("Confirm?","Ещё раз?")):row.value;
+            auto name=row.name;shorten(name,value.empty()?485:360,22);label(name,83,y+1,22,c);
+            if(!value.empty()) {
+                int w=int(measureCaptionFont(state.get(),value.c_str(),20,"uidialog"));
+                label(value,577-w,y+3,20,c);
+            }
+        }
+        if(rows.size()>visible) label(std::to_string(selected+1)+" / "+std::to_string(rows.size()),510,150,14,dim);
+        DrawRectangle(42,422,555,1,Color{73,63,54,255});
+        const char* hint=uiText("Z / Enter  Select     X  Back","Z / Enter  Выбрать     X  Назад");
+        if(page==Screen::settings && !resetsData(rows[selected].action)) hint=uiText("< >  Change     X  Back","< >  Изменить     X  Назад");
+        else if(resetNotice && !resetDone) hint=uiText("Z / Enter  Confirm     X  Back","Z / Enter  Подтвердить     X  Назад");
+        label(hint,43,441,16,dim);
+        EndMode2D();EndDrawing();
+    }
+public:
+    Menu(fs::path m,fs::path d,bool pause,const std::string& message)
+        :mod(std::move(m)),defaults(std::move(d)),paused(pause),page(pause?Screen::pause:Screen::home),
+         returnPage(page),error(message),prefs(activeSettings()) {
+        if(!state)throw std::bad_alloc();
+        auto* L=state.get();
+        lua_pushstring(L,mod.u8string().c_str());lua_setglobal(L,"UTPRModRoot");
+        lua_pushstring(L,defaults.u8string().c_str());lua_setglobal(L,"UTPRDefaultRoot");
+        registerDialogue(L);
+        auto title=defaults.parent_path()/"Mods/@Title";
+        auto picture=title/"Sprites/Intro/spr_introimage_5.png";
+        if(fs::is_regular_file(picture))illustration=loadSpriteTexture(picture);
+        auto asset=defaults/"Sprites/ut-heart.png";
+        if(fs::is_regular_file(asset))heart=loadSpriteTexture(asset);
+        if(!message.empty())page=Screen::error;
+        fill();
+        auto theme=title/"Audio/mus_menu.ogg";
+        if(!paused) {
+            ownDevice=!IsAudioDeviceReady(); if(ownDevice)InitAudioDevice();
+            if(IsAudioDeviceReady()) {
+                SetMasterVolume(prefs.volume/100.f);
+                if(fs::is_regular_file(theme)) {
+                    music=LoadMusicStream(theme.u8string().c_str());
+                    if(IsMusicValid(music))PlayMusicStream(music);
+                }
+            }
+        }
+    }
+    ~Menu() {
+        if(IsMusicValid(music))UnloadMusicStream(music);
+        if(ownDevice && IsAudioDeviceReady())CloseAudioDevice();
+        if(illustration.id)UnloadTexture(illustration);
+        if(heart.id)UnloadTexture(heart);
+    }
+    LaunchChoice choose(bool& resumeGame) {
+        bool ignoreBack=paused;
+        if(!paused) setPresenceScene("Title Screen","",false);
+        while(!WindowShouldClose()) {
+            tickDiscord(prefs.discordVisibility);
+            if(IsMusicValid(music)) UpdateMusicStream(music);
+            refresh();
+            float zoom=std::min(GetScreenWidth()/640.f,GetScreenHeight()/480.f);
+            Vector2 offset{(GetScreenWidth()-640*zoom)/2,(GetScreenHeight()-480*zoom)/2};
+            auto mouse=GetMousePosition(); float x=(mouse.x-offset.x)/zoom,y=(mouse.y-offset.y)/zoom;
+            bool click=IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+            bool over=x>=42 && x<597 && y>=top-3 && y<top+std::min(int(rows.size())-first,visible)*itemHeight-3;
+            int hovered=first+int(std::floor((y-top+3)/itemHeight));
+            auto drift=GetMouseDelta();
+            if(over && hovered>=0 && hovered<int(rows.size()) && rows[hovered].enabled && (click||drift.x||drift.y))selected=hovered;
+            bool activate=confirm()||(click && over && hovered==selected);
+            if(key(KEY_UP,KEY_W)||GetMouseWheelMove()>0)move(-1);
+            else if(key(KEY_DOWN,KEY_S)||GetMouseWheelMove()<0)move(1);
+            bool cancel=back() && !ignoreBack;
+            ignoreBack=false;
+            auto selectedRow=rows[selected];
+            if(resetNotice!=selectedRow.action || GetTime()>=noticeUntil) resetNotice.reset();
+            int delta=key(KEY_LEFT,KEY_A)?-1:key(KEY_RIGHT,KEY_D)?1:0;
+            draw(zoom,offset);
+            if(cancel) {
+                if(page==Screen::home) return {};
+                if(page==Screen::pause) {resumeGame=true;return {};}
+                selectedRow.action=Action::back;activate=true;
+            }
+            try {
+                if(page==Screen::settings && selectedRow.action!=Action::back && selectedRow.enabled && (activate||delta)) {
+                    if(resetsData(selectedRow.action)) {
+                        if(activate) requestReset(selectedRow.action);
+                    } else adjust(selectedRow.action,delta?delta:(click && x<320?-1:1));
+                    continue;
+                }
+                if(!activate||!selectedRow.enabled)continue;
+                switch(selectedRow.action) {
+                case Action::direct: case Action::selectBattle:return {LaunchAction::battle,selectedRow.path};
+                case Action::selectAttack:return {LaunchAction::battle,selectedRow.path,selectedRow.name};
+                case Action::attacks:switchTo(Screen::attacks);break;
+                case Action::newGame: {
+                    if(IsMusicValid(music)) StopMusicStream(music);
+                    LaunchChoice result;
+                    try { result=showNewGame(defaults.parent_path()/"Mods/@Title",defaults,music,alternateLabels); }
+                    catch(...) {
+                        if(IsMusicValid(music)) PlayMusicStream(music);
+                        throw;
+                    }
+                    if(result.action!=LaunchAction::title) return result;
+                    if(IsMusicValid(music)) PlayMusicStream(music);
+                    switchTo(Screen::home);
+                    ignoreBack=true;
+                    break;
+                }
+                case Action::resumeSave:return {LaunchAction::resume,{}};
+                case Action::quit:return {};
+                case Action::resumeGame:resumeGame=true;return {};
+                case Action::title:return {LaunchAction::title,{}};
+                case Action::browse:switchTo(Screen::mods);break;
+                case Action::selectMod:selectedMod=selectedRow.path;switchTo(Screen::encounters);break;
+                case Action::settings:returnPage=page;switchTo(Screen::settings);break;
+                case Action::back:
+                    if(page==Screen::encounters)switchTo(Screen::mods);
+                    else if(page==Screen::settings || page==Screen::error)switchTo(returnPage);
+                    else switchTo(Screen::home);
+                    break;
+                default:break;
+                }
+            } catch(const std::exception& e) {
+                error=e.what(); returnPage=paused?Screen::pause:Screen::home; switchTo(Screen::error);
+            }
+        }
+        return {};
+    }
+};
+}
+LaunchChoice showLauncher(const fs::path& mod,const fs::path& defaults,const std::string& error) {
+    bool unused=false;return Menu(mod,defaults,false,error).choose(unused);
+}
+PauseChoice showPause(const fs::path& mod,const fs::path& defaults) {
+    bool resume=false;
+    auto result=Menu(mod,defaults,true,"").choose(resume);
+    if(resume)return PauseChoice::resume;
+    return result.action==LaunchAction::quit?PauseChoice::quit:PauseChoice::title;
+}

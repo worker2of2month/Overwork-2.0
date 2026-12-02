@@ -1,0 +1,131 @@
+-- Replay the actual strike meter, dialogue and wave transitions. Restore the
+-- test player's HP during defenses so all 30 strikes can be observed.
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local start, update, transition = EncounterStarting, Update, EnteringState
+local prevState, age, timedOut = nil, 0, false
+local seen, final, lastWave = {}, {}, nil
+local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
+               ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true}
+local speeches, heard = {}, {}
+local heardBattleVoice = false
+local bowed, knelt, lifted = false, false, false
+local sawOutro = false
+
+local eye, create = nil, CreateSprite
+function CreateSprite(name, ...)
+    local sprite = create(name, ...)
+    if name == "asgore_phase1/eye_0" then eye = sprite end
+    return sprite
+end
+
+function EncounterStarting()
+    math.randomseed(42)
+    start()
+    assert(asgoreHead.spritename == "asgore_phase1/ending/ready", "base head contains a lit pupil")
+end
+
+local beginSpeech = EnemyDialogueStarting
+function EnemyDialogueStarting()
+    beginSpeech()
+    local monster = enemies[1]
+    local hit = monster.landedHits
+    if hit > 0 and not speeches[hit] then
+        local page = assert(monster.currentdialogue[1], "missing speech after strike "..hit)
+        assert(page ~= "" and not heard[page], "repeated or blank speech after strike "..hit)
+        speeches[hit], heard[page] = page, true
+    end
+    local body = monster.monstersprite
+    local left = body.absx + body.width * body.xscale / 2 + 5 + monster.GetVar("__utprBubbleX")
+    assert(left >= 0 and left + 237 <= 640, "Asgore speech balloon leaves the screen")
+    for _, page in ipairs(monster.currentdialogue or {}) do
+        local text = CreateText("[font:monster][instant]" .. page, {0, 0}, 194)
+        assert(text.GetTextWidth() <= 194 and text.GetTextHeight() <= 82, "speech page overflows: " .. page)
+        text.Remove()
+    end
+end
+
+function Update()
+    update()
+    local state, monster = GetCurrentState(), enemies[1]
+    if state == "ENEMYDIALOGUE" and asgoreFeet.alpha > 0 then
+        if monster.landedHits < 5 or monster.exhausted then assert(eye.alpha == 0)
+        else assert(eye.alpha > 0) end
+    end
+    if state ~= prevState then age, prevState = 0, state end
+    age = age + 1
+    rawset(Input, "Confirm", 0)
+    if state == "ACTIONSELECT" or state == "ENEMYSELECT" then
+        assert(monster.landedHits < 30, "menu opened during the finale")
+        if age == 2 then rawset(Input, "Confirm", 1) end
+    elseif state == "ATTACKING" and timedOut and age == 36 then
+        rawset(Input, "Confirm", 1)
+    elseif state == "ENEMYDIALOGUE" then
+        if not heardBattleVoice then
+            local i = 1
+            while NewAudio.Exists("BubbleSound"..i) do
+                local channel = "BubbleSound"..i
+                if not NewAudio.isStopped(channel) and NewAudio.GetAudioName(channel, false) == "voices/v_fluffybuns" then
+                    heardBattleVoice = true
+                    break
+                end
+                i = i + 1
+            end
+        end
+        if not timedOut then
+            assert(monster.landedHits == 0, "timeout counted as a strike")
+            timedOut = true
+        end
+        rawset(Input, "Confirm", age % 6 == 0 and 1 or 0)
+        if monster.landedHits == 30 and asgoreHead.spritename:match("/tear") then
+            assert(knelt and asgoreLegs.yscale == 1, "last line preceded the kneel and rise")
+            lifted = true
+        end
+    elseif state == "DEFENDING" then
+        assert(heardBattleVoice, "Asgore's first battle line played without his voice")
+        Player.hp = Player.maxhp
+        local wave = Wave[1]
+        if lastWave ~= wave then
+            lastWave = wave
+            local name = wave.scriptname
+            local cap = (name == "ASGORE_phase1_tridentswing" or name == "ASGORE_phase1_trident") and 4 or 3
+            if name == "ASGORE_phase1_embertrail" or name == "ASGORE_phase1_tridentshadow" then cap = 5 end
+            if monster.landedHits == 30 then
+                assert(bowed and knelt and lifted and attackTier == cap)
+                assert(not final[name], "repeated finale pattern")
+                final[name] = true
+            else
+                assert((tired[name] == true) == (monster.landedHits >= 20), "wrong deck on hit " .. monster.landedHits)
+                if monster.landedHits == 20 then assert(name == "ASGORE_phase1_drag") end
+                if tired[name] then
+                    cap = 2
+                    if monster.landedHits <= 25 then assert(not seen[name], "repeated an opening phase 1.5 attack") end
+                end
+                seen[name] = (seen[name] or 0) + 1
+                assert(attackTier == math.min(cap, seen[name]))
+            end
+        end
+    elseif state == "ASGOREBOW" and asgoreLegs.yscale < 0.4 and asgoreHead.spritename:match("/bowed$") then
+        knelt = true
+    elseif state == "ASGOREOUTRO" then
+        for _, name in ipairs(possible_attacks) do assert(final[name]) end
+        assert(#Wave == 0)
+        sawOutro = true
+        rawset(Input, "Confirm", age % 6 == 0 and 1 or 0)
+    end
+    assert(monster.exhausted == (monster.landedHits >= 20))
+    if monster.landedHits >= 20 and monster.landedHits < 30 then
+        if asgoreHead.spritename:match("/bowed$") then bowed = true end
+        assert(not asgoreHead.spritename:match("/tear"))
+    end
+end
+
+function EnteringState(new, old)
+    transition(new, old)
+    if new == "DONE" then
+        for _, name in ipairs(possible_attacks) do assert(final[name] and seen[name]) end
+        for name in pairs(tired) do assert(seen[name] and not final[name]) end
+        assert(enemies[1].landedHits == 30 and sawOutro)
+        for hit = 1, 30 do assert(speeches[hit], "skipped speech after strike "..hit) end
+        print("30 strikes, tears and six consecutive finale patterns verified")
+    end
+end

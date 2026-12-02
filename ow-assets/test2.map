@@ -1,0 +1,126 @@
+map "mus_anothermedium" "Examples" 0 0
+animator "Player" 0 "StopDown" ""
+clip "Player" "MovingDown" 0.25 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.25 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.25 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.25 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+clip "Player" "StopDown" 1 2 "FriskUT/1" "FriskUT/3"
+clip "Player" "StopLeft" 1 2 "FriskUT/5" "FriskUT/7"
+clip "Player" "StopRight" 1 2 "FriskUT/9" "FriskUT/11"
+clip "Player" "StopUp" 1 2 "FriskUT/13" "FriskUT/15"
+clip "Player" "CharaMovingDown" 0.25 4 "CharaOW/0" "CharaOW/1" "CharaOW/2" "CharaOW/3"
+clip "Player" "CharaMovingLeft" 0.25 4 "CharaOW/4" "CharaOW/5" "CharaOW/6" "CharaOW/7"
+clip "Player" "CharaMovingRight" 0.25 4 "CharaOW/8" "CharaOW/9" "CharaOW/10" "CharaOW/11"
+clip "Player" "CharaMovingUp" 0.25 4 "CharaOW/12" "CharaOW/13" "CharaOW/14" "CharaOW/15"
+clip "Player" "CharaStopDown" 1 2 "CharaOW/1" "CharaOW/3"
+clip "Player" "CharaStopLeft" 1 2 "CharaOW/5" "CharaOW/7"
+clip "Player" "CharaStopRight" 1 2 "CharaOW/9" "CharaOW/11"
+clip "Player" "CharaStopUp" 1 2 "CharaOW/13" "CharaOW/15"
+clip "Player" "MKMovingDown" 0.25 4 "MonsterKidOW/0" "MonsterKidOW/1" "MonsterKidOW/2" "MonsterKidOW/3"
+clip "Player" "MKMovingLeft" 0.25 4 "MonsterKidOW/4" "MonsterKidOW/5" "MonsterKidOW/6" "MonsterKidOW/7"
+clip "Player" "MKMovingRight" 0.25 4 "MonsterKidOW/8" "MonsterKidOW/9" "MonsterKidOW/10" "MonsterKidOW/11"
+clip "Player" "MKMovingUp" 0.25 4 "MonsterKidOW/12" "MonsterKidOW/13" "MonsterKidOW/14" "MonsterKidOW/15"
+clip "Player" "MKStopDown" 1 2 "MonsterKidOW/1" "MonsterKidOW/3"
+clip "Player" "MKStopLeft" 1 2 "MonsterKidOW/5" "MonsterKidOW/7"
+clip "Player" "MKStopRight" 1 2 "MonsterKidOW/9" "MonsterKidOW/11"
+clip "Player" "MKStopUp" 1 2 "MonsterKidOW/13" "MonsterKidOW/15"
+clip "Player" "CharaTadMovingDown" 0.25 4 "CharaTadOW/0" "CharaTadOW/1" "CharaTadOW/2" "CharaTadOW/3"
+clip "Player" "CharaTadMovingLeft" 0.25 4 "CharaTadOW/4" "CharaTadOW/5" "CharaTadOW/6" "CharaTadOW/7"
+clip "Player" "CharaTadMovingRight" 0.25 4 "CharaTadOW/8" "CharaTadOW/9" "CharaTadOW/10" "CharaTadOW/11"
+clip "Player" "CharaTadMovingUp" 0.25 4 "CharaTadOW/12" "CharaTadOW/13" "CharaTadOW/14" "CharaTadOW/15"
+clip "Player" "CharaTadStopDown" 1 2 "CharaTadOW/1" "CharaTadOW/3"
+clip "Player" "CharaTadStopLeft" 1 2 "CharaTadOW/5" "CharaTadOW/7"
+clip "Player" "CharaTadStopRight" 1 2 "CharaTadOW/9" "CharaTadOW/11"
+clip "Player" "CharaTadStopUp" 1 2 "CharaTadOW/13" "CharaTadOW/15"
+clip "Player" "AsrielMovingDown" 0.25 4 "AsrielOW/0" "AsrielOW/1" "AsrielOW/2" "AsrielOW/3"
+clip "Player" "AsrielMovingLeft" 0.25 4 "AsrielOW/4" "AsrielOW/5" "AsrielOW/6" "AsrielOW/7"
+clip "Player" "AsrielMovingRight" 0.25 4 "AsrielOW/8" "AsrielOW/9" "AsrielOW/10" "AsrielOW/11"
+clip "Player" "AsrielMovingUp" 0.25 4 "AsrielOW/12" "AsrielOW/13" "AsrielOW/14" "AsrielOW/15"
+clip "Player" "AsrielStopDown" 1 2 "AsrielOW/1" "AsrielOW/3"
+clip "Player" "AsrielStopLeft" 1 2 "AsrielOW/5" "AsrielOW/7"
+clip "Player" "AsrielStopRight" 1 2 "AsrielOW/9" "AsrielOW/11"
+clip "Player" "AsrielStopUp" 1 2 "AsrielOW/13" "AsrielOW/15"
+portal 620.000005 159.999999 619.999995 240.000000 "newhome1" 240.000000 200.000000 6 0 0
+wall 375.093843 -0.037489 375.167907 89.962747
+wall 375.167907 89.962747 414.992584 89.903047
+wall 414.992584 89.903047 415.015806 129.957023
+wall 415.015806 129.957023 455.007167 130.025604
+wall 455.007167 130.025604 455.082400 169.783416
+wall 455.082400 169.783416 618.962522 169.947174
+wall 618.962522 169.947174 618.976803 136.033871
+wall 618.976803 136.033871 640.033813 136.073544
+wall 640.033813 136.073544 639.919372 0.194564
+wall 639.919372 0.194564 375.093843 -0.037489
+portal 220.000000 440.000000 420.000000 440.000000 "test" 60.000000 880.000000 6 0 0
+wall 415.008850 359.987726 375.014527 359.992983
+wall 375.014527 359.992983 374.902524 480.174484
+wall 374.902524 480.174484 640.046329 479.741540
+wall 640.046329 479.741540 639.863892 280.022612
+wall 639.863892 280.022612 619.142194 280.037322
+wall 619.142194 280.037322 618.967457 240.040970
+wall 618.967457 240.040970 454.715152 240.085480
+wall 454.715152 240.085480 454.997916 320.002105
+wall 454.997916 320.002105 414.999540 320.000550
+wall 414.999540 320.000550 415.008850 359.987726
+wall -0.012403 210.008135 59.040017 209.921938
+wall 59.040017 209.921938 59.010143 169.913181
+wall 59.010143 169.913181 179.005284 169.921478
+wall 179.005284 169.921478 179.008229 90.061500
+wall 179.008229 90.061500 258.989443 90.001669
+wall 258.989443 90.001669 259.364201 0.027695
+wall 259.364201 0.027695 0.028272 -0.011430
+wall 0.028272 -0.011430 -0.012403 210.008135
+wall 0.000006 160.000046 -0.000016 319.999954
+wall 220.000000 -0.000010 420.000000 -0.000010
+portal 220.000000 20.000019 420.000000 20.000019 "test4" 40.000000 240.000000 6 0 0
+portal 20.000005 199.999999 19.999995 280.000001 "test5" 2040.000000 200.000000 4 0 0
+wall 640.000016 119.999998 639.999994 280.000001
+wall -0.019364 479.886379 258.992035 479.992690
+wall 258.992035 479.992690 258.999116 319.999238
+wall 258.999116 319.999238 138.997383 320.002379
+wall 138.997383 320.002379 138.988609 280.003508
+wall 138.988609 280.003508 -0.006442 279.905334
+wall -0.006442 279.905334 -0.019364 479.886379
+wall 220.000000 480.000010 420.000000 480.000010
+actor "Event1" "EventTest" 490.000000 170.000000 1 1.000000 8 1 0 10 2 14 2 2 2 368395 2 69 2 4 2 5 2 0.000000
+actorbox "Event1" 21 0 0.000000 34.999999 30.000001 0.000000 0.000000 34.999999
+image "Event1" "test2-18.png" 490.000000 170.000000 60.000000 57.000000 0.5 0.0 0 "Dog" 0.000000
+actor "Punder" "PunderTest" 400.000000 260.000000 1 1.000000 3 0 0 1 0 2 3 0.000000
+actorbox "Punder" 21 0 0.000000 15.000001 19.000000 0.000000 0.000000 15.000001
+animator "Punder" 0 "StopDown" ""
+clip "Punder" "NoAnim" 60 2 "empty" "empty"
+clip "Punder" "StopDown" 60 2 "Overworld/Punder/1" "Overworld/Punder/1"
+clip "Punder" "StopLeft" 60 2 "Overworld/Punder/5" "Overworld/Punder/5"
+clip "Punder" "StopRight" 60 2 "Overworld/Punder/9" "Overworld/Punder/9"
+clip "Punder" "StopUp" 60 2 "Overworld/Punder/13" "Overworld/Punder/13"
+clip "Punder" "MovingDown" 0.25 4 "Overworld/Punder/0" "Overworld/Punder/1" "Overworld/Punder/2" "Overworld/Punder/3"
+clip "Punder" "MovingLeft" 0.25 4 "Overworld/Punder/4" "Overworld/Punder/5" "Overworld/Punder/6" "Overworld/Punder/7"
+clip "Punder" "MovingRight" 0.349999994 4 "Overworld/Punder/8" "Overworld/Punder/9" "Overworld/Punder/10" "Overworld/Punder/11"
+clip "Punder" "MovingUp" 0.25 4 "Overworld/Punder/12" "Overworld/Punder/13" "Overworld/Punder/14" "Overworld/Punder/15"
+clip "Punder" "Knockout" 60 2 "Overworld/Punder/Secret/Knockout" "Overworld/Punder/Secret/Knockout"
+clip "Punder" "SunStopDown" 60 2 "Overworld/Punder/sun/1" "Overworld/Punder/sun/1"
+clip "Punder" "SunStopLeft" 60 2 "Overworld/Punder/sun/5" "Overworld/Punder/sun/5"
+clip "Punder" "SunStopRight" 60 2 "Overworld/Punder/sun/9" "Overworld/Punder/sun/9"
+clip "Punder" "SunStopUp" 60 2 "Overworld/Punder/13" "Overworld/Punder/13"
+clip "Punder" "SunMovingDown" 0.25 4 "Overworld/Punder/sun/0" "Overworld/Punder/sun/1" "Overworld/Punder/sun/2" "Overworld/Punder/sun/3"
+clip "Punder" "SunMovingLeft" 0.25 4 "Overworld/Punder/sun/4" "Overworld/Punder/sun/5" "Overworld/Punder/sun/6" "Overworld/Punder/sun/7"
+clip "Punder" "SunMovingRight" 0.25 4 "Overworld/Punder/sun/8" "Overworld/Punder/sun/9" "Overworld/Punder/sun/10" "Overworld/Punder/sun/11"
+clip "Punder" "SunMovingUp" 0.25 4 "Overworld/Punder/12" "Overworld/Punder/13" "Overworld/Punder/14" "Overworld/Punder/15"
+image "Punder" "test2-17.png" 400.000000 260.000000 56.000000 76.000000 0.5 0.0 0 "1" 0.000000
+actor "Bpie" "Bpie" 90.000000 170.000000 1 1.000000 1 1 0 0.000000
+actorbox "Bpie" 21 0 0.000000 14.000000 20.000000 0.000000 0.000000 14.000000
+image "Bpie" "test2-16.png" 90.000000 170.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "Boxybox" "BoxTest" 214.000000 96.000000 1 0.000000 1 1 0 0.000000
+actorbox "Boxybox" 21 0 0.000000 20.000000 20.000000 0.000000 0.000000 20.000000
+image "Boxybox" "test2-15.png" 214.000000 96.000000 40.000000 40.000000 0.5 0.0 0 "spr_chestbox_0" 0.000000
+actor "Stare" "StareTest" 0.000000 0.000000 1 1.000000 4 1 0 2 2 3 3 4 2 0.000000
+actorbox "Stare" 21 0 0.000000 34.999999 30.000001 0.000000 0.000000 34.999999
+image "Stare" "test2-14.png" 0.000000 0.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "CharacterSelector" "CharacterSelector" 167.000000 286.000000 1 1.000000 2 0 0 1 3 0.000000
+actorbox "CharacterSelector" 21 0 0.000000 0.000000 20.000000 0.000000 0.000000 20.000000
+image "CharacterSelector" "test2-20.png" 167.000000 286.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+actor "Save" "SaveTest" 160.000000 280.000000 1 1.000000 2 0 0 1 0 0.000000
+actorbox "Save" 21 0 0.000000 19.000000 20.000000 0.000000 0.000000 19.000000
+image "Save" "test2-19.png" 160.000000 280.000000 40.000000 38.000000 0.5 0.0 0 "savepoint1" 0.000000
+bounds 640.000010 480.000019
+image "Background" "test2-4.png" 320.000000 240.000000 640.000000 480.000000 0.5 0.5 0 "overworld example" 140.000000

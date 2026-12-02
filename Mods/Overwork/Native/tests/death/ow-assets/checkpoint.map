@@ -1,0 +1,8 @@
+map "none" "Checkpoint Test" 0 1
+actor "Checkpoint" "Checkpoint" 24 35 1 3 3 0 2 1 2 2 2
+actor "Gate" "none" 95 125 1 1 0
+actorbox "Gate" 21 0 0 0 3 0 0 8
+actor "Walker" "none" 60 125 1 2 0
+animator "Walker" 2 "StopDown" ""
+clip "Walker" "StopDown" 0.2 1 "px"
+clip "Walker" "Fallen" 0.2 1 "empty"

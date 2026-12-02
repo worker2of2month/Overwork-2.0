@@ -1,0 +1,68 @@
+map "bastards" "Mionn 2.1" 0 0
+animator "Player" 0 "StopDown" ""
+clip "Player" "MovingDown" 0.25 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.25 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.25 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.25 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+clip "Player" "StopDown" 1 2 "FriskUT/1" "FriskUT/3"
+clip "Player" "StopLeft" 1 2 "FriskUT/5" "FriskUT/7"
+clip "Player" "StopRight" 1 2 "FriskUT/9" "FriskUT/11"
+clip "Player" "StopUp" 1 2 "FriskUT/13" "FriskUT/15"
+clip "Player" "CharaMovingDown" 0.25 4 "CharaOW/0" "CharaOW/1" "CharaOW/2" "CharaOW/3"
+clip "Player" "CharaMovingLeft" 0.25 4 "CharaOW/4" "CharaOW/5" "CharaOW/6" "CharaOW/7"
+clip "Player" "CharaMovingRight" 0.25 4 "CharaOW/8" "CharaOW/9" "CharaOW/10" "CharaOW/11"
+clip "Player" "CharaMovingUp" 0.25 4 "CharaOW/12" "CharaOW/13" "CharaOW/14" "CharaOW/15"
+clip "Player" "CharaStopDown" 1 2 "CharaOW/1" "CharaOW/3"
+clip "Player" "CharaStopLeft" 1 2 "CharaOW/5" "CharaOW/7"
+clip "Player" "CharaStopRight" 1 2 "CharaOW/9" "CharaOW/11"
+clip "Player" "CharaStopUp" 1 2 "CharaOW/13" "CharaOW/15"
+clip "Player" "MKMovingDown" 0.25 4 "MonsterKidOW/0" "MonsterKidOW/1" "MonsterKidOW/2" "MonsterKidOW/3"
+clip "Player" "MKMovingLeft" 0.25 4 "MonsterKidOW/4" "MonsterKidOW/5" "MonsterKidOW/6" "MonsterKidOW/7"
+clip "Player" "MKMovingRight" 0.25 4 "MonsterKidOW/8" "MonsterKidOW/9" "MonsterKidOW/10" "MonsterKidOW/11"
+clip "Player" "MKMovingUp" 0.25 4 "MonsterKidOW/12" "MonsterKidOW/13" "MonsterKidOW/14" "MonsterKidOW/15"
+clip "Player" "MKStopDown" 1 2 "MonsterKidOW/1" "MonsterKidOW/3"
+clip "Player" "MKStopLeft" 1 2 "MonsterKidOW/5" "MonsterKidOW/7"
+clip "Player" "MKStopRight" 1 2 "MonsterKidOW/9" "MonsterKidOW/11"
+clip "Player" "MKStopUp" 1 2 "MonsterKidOW/13" "MonsterKidOW/15"
+clip "Player" "CharaTadMovingDown" 0.25 4 "CharaTadOW/0" "CharaTadOW/1" "CharaTadOW/2" "CharaTadOW/3"
+clip "Player" "CharaTadMovingLeft" 0.25 4 "CharaTadOW/4" "CharaTadOW/5" "CharaTadOW/6" "CharaTadOW/7"
+clip "Player" "CharaTadMovingRight" 0.25 4 "CharaTadOW/8" "CharaTadOW/9" "CharaTadOW/10" "CharaTadOW/11"
+clip "Player" "CharaTadMovingUp" 0.25 4 "CharaTadOW/12" "CharaTadOW/13" "CharaTadOW/14" "CharaTadOW/15"
+clip "Player" "CharaTadStopDown" 1 2 "CharaTadOW/1" "CharaTadOW/3"
+clip "Player" "CharaTadStopLeft" 1 2 "CharaTadOW/5" "CharaTadOW/7"
+clip "Player" "CharaTadStopRight" 1 2 "CharaTadOW/9" "CharaTadOW/11"
+clip "Player" "CharaTadStopUp" 1 2 "CharaTadOW/13" "CharaTadOW/15"
+clip "Player" "AsrielMovingDown" 0.25 4 "AsrielOW/0" "AsrielOW/1" "AsrielOW/2" "AsrielOW/3"
+clip "Player" "AsrielMovingLeft" 0.25 4 "AsrielOW/4" "AsrielOW/5" "AsrielOW/6" "AsrielOW/7"
+clip "Player" "AsrielMovingRight" 0.25 4 "AsrielOW/8" "AsrielOW/9" "AsrielOW/10" "AsrielOW/11"
+clip "Player" "AsrielMovingUp" 0.25 4 "AsrielOW/12" "AsrielOW/13" "AsrielOW/14" "AsrielOW/15"
+clip "Player" "AsrielStopDown" 1 2 "AsrielOW/1" "AsrielOW/3"
+clip "Player" "AsrielStopLeft" 1 2 "AsrielOW/5" "AsrielOW/7"
+clip "Player" "AsrielStopRight" 1 2 "AsrielOW/9" "AsrielOW/11"
+clip "Player" "AsrielStopUp" 1 2 "AsrielOW/13" "AsrielOW/15"
+image "PC Computer - Undertale - Core Tileset(1)" "test-1-mesh-1.png" 190 200 320 160 0 0 0 "" 140.000000
+wall 510.249996 283.750009 628.249994 283.750009
+wall 628.249994 283.750009 628.249994 527.750003
+wall 628.249994 527.750003 510.249996 527.750003
+wall 510.249996 527.750003 510.249996 283.750009
+wall 510.249996 38.250012 700.249992 38.250012
+wall 700.249992 38.250012 700.249992 594.249999
+wall 700.249992 594.249999 510.249996 594.249999
+wall 510.249996 594.249999 510.249996 38.250012
+wall 127.250004 82.000008 557.249994 82.000008
+wall 557.249994 82.000008 557.249994 200.000006
+wall 557.249994 200.000006 127.250004 200.000006
+wall 127.250004 200.000006 127.250004 82.000008
+wall 86.000061 166.000011 188.000059 166.000011
+wall 188.000059 166.000011 188.000059 438.000005
+wall 188.000059 438.000005 86.000061 438.000005
+wall 86.000061 438.000005 86.000061 166.000011
+wall 201.999998 360.250003 509.999991 360.250003
+wall 509.999991 360.250003 509.999991 506.250000
+wall 509.999991 506.250000 201.999998 506.250000
+wall 201.999998 506.250000 201.999998 360.250003
+image "PC Computer - Undertale - Core Tileset(1)" "test-1-mesh-9.png" 270 240 160 80 0 0 0 "" -1.000000
+actor "Event1" "eventTest" 490.000000 170.000000 1 1.000000 5 1 0 2 0 3 0 4 0 666 0 0.000000
+actorbox "Event1" 21 0 0.000000 34.999999 30.000001 0.000000 0.000000 34.999999
+image "Event1" "test-1-10.png" 490.000000 170.000000 1.000000 1.000000 0.5 0.5 0 "empty" 0.000000
+bounds 1525.000000 1161.999989
