@@ -99,7 +99,7 @@ function Update()
             local name = wave.scriptname
             if monster.landedHits == 30 then
                 assert(bowed and knelt and lifted and attackTier == 5)
-                assert(not final[name], "repeated finale pattern")
+                assert(name == "ASGORE_phase1_final" and not final[name], "unexpected finale wave")
                 final[name] = true
             else
                 assert((tired[name] == true) == (monster.landedHits >= 20), "wrong deck on hit " .. monster.landedHits)
@@ -114,7 +114,7 @@ function Update()
     elseif state == "ASGOREBOW" and asgoreLegs.yscale < 0.4 and asgoreHead.spritename:match("/bowed$") then
         knelt = true
     elseif state == "ASGOREOUTRO" then
-        for _, name in ipairs(possible_attacks) do assert(final[name]) end
+        assert(final.ASGORE_phase1_final)
         assert(#Wave == 0)
         sawOutro = true
         rawset(Input, "Confirm", age % 6 == 0 and 1 or 0)
@@ -129,10 +129,10 @@ end
 function EnteringState(new, old)
     transition(new, old)
     if new == "DONE" then
-        for _, name in ipairs(possible_attacks) do assert(final[name] and seen[name]) end
+        for _, name in ipairs(possible_attacks) do assert(seen[name] and not final[name]) end
         for name in pairs(tired) do assert(seen[name] and not final[name]) end
         assert(enemies[1].landedHits == 30 and sawOutro)
         for hit = 1, 30 do assert(speeches[hit], "skipped speech after strike "..hit) end
-        print("30 strikes, tears and six consecutive finale patterns verified")
+        print("30 strikes, tears and three-furrow finale verified")
     end
 end

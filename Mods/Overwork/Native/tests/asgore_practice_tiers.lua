@@ -15,7 +15,8 @@ function Update()
         Input = {Confirm = Time.frameCount % 8 == 0 and 1 or 0}
         return
     end
-    Player.hp = Player.maxhp
+    -- This replay counts all casts, including after HATE has lowered the cap to 33.
+    Player.ForceHP(99)
     local wave = Wave[1]
     if wave ~= current then
         current = wave

@@ -166,14 +166,13 @@ class Menu {
             rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
         case Screen::attacks: {
             const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
-            bool finaleAvailable=fs::is_regular_file(encounter);
             for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_tridentswing_2","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow"}) {
                 auto path=mod/"Lua/Waves"/(wave+".lua");
                 const bool available=fs::is_regular_file(path);
                 rows.push_back({Action::selectAttack,wave,"",available,encounter});
-                finaleAvailable=finaleAvailable && available;
             }
-            rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",finaleAvailable,encounter});
+            rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",
+                            fs::is_regular_file(encounter) && fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_final.lua"),encounter});
             for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein"}) {
                 const auto wave="ASGORE_phase1_"+pattern;
                 rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});

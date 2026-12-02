@@ -58,11 +58,12 @@ local function drawMenu(reason)
     visuals[1] = label(reason or title, left, top, 392, 0.8, {255, 170, 172})
     visuals[2] = label(ru and "X - Назад" or "X - Back", left + 418, top, 104, 0.75, {206, 203, 208})
 
-    local first = selection - (selection - 1) % 6
-    for i = first, math.min(first + 5, #options) do
+    local pageSize = 8 -- Two columns of four choices inside the battle box.
+    local first = selection - (selection - 1) % pageSize
+    for i = first, math.min(first + pageSize - 1, #options) do
         local option = options[i]
         local x = left + (i - first) % 2 * 268
-        local y = top - 31 - math.floor((i - first) / 2) * 29
+        local y = top - 26 - math.floor((i - first) / 2) * 24
         local available = option.available ~= false and (not option.cost or charge >= option.cost)
         local color = available and {255, 255, 255} or {165, 155, 163}
         if i == selection then

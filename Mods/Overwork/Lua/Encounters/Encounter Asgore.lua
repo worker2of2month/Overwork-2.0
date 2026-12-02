@@ -53,13 +53,12 @@ local bowStarted = false
 local magicMenu = require "Libraries/AsgoreMagicMenu"
 local magicText = require "Libraries/AsgoreMagicText"
 local magic, updateChargeBar
-local counterPreparedMessage, counterSpeech = false, false
+local counterPreparedMessage, counterResolved = false, false
 
 local deck, appearances = {}, {}
-local finalPatterns = {"ASGORE_phase1_trident", "ASGORE_phase1_tridentswing_2", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail", "ASGORE_phase1_tridentshadow", "ASGORE_phase1_tridentswing"}
-local finalStep, finalScene, sceneTime
-local finalePractice = "ASGORE_phase1_final"
-practice_attacks = {finalePractice}
+local finale = "ASGORE_phase1_final"
+local finalActive, finalScene, sceneTime
+practice_attacks = {finale}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
                        "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein"}
 local tiredDeck = false
@@ -99,11 +98,20 @@ end
 local hudOffsetY, buttonOffsetY = 0, 0
 local feetRestY, capeRestY
 
-local hatePerHit = 1
+local hatePerHit = 2
 local minimumMaxHP = 1
 local initialMaxHP
+local burnTicksPerHit = 2
+local burnTicksLeft = 0
 local nextBurnTick, burnMask, burnFill, hateMask, hateFill
 local coldProtection = false
+local coldHealAmount = Inventory.GetItemRecovery("Cold")
+
+local function extinguishPlayer()
+    burnTicksLeft = 0
+    nextBurnTick = nil
+    burnFill.alpha = 0
+end
 
 local function canTaunt()
     return #possible_attacks > 1 and not finalScene and enemies[1].landedHits < 30
@@ -116,8 +124,8 @@ end
 
 function AsgoreMagicOptions()
     local options, words = {}, magicText[language()]
-    for _, id in ipairs({"cleanse", "counter", "armor", "endure", "taunt"}) do
-        local available, reason = magic.canCast(id, canTaunt())
+    for _, id in ipairs({"cleanse", "counter", "armor", "endure", "taunt", "extinguish"}) do
+        local available, reason = magic.canCast(id, canTaunt(), nextBurnTick ~= nil)
         options[#options + 1] = {
             id = id, label = words.names[id], cost = magic.costs[id],
             available = available, reason = words.reasons[reason]
@@ -127,14 +135,15 @@ function AsgoreMagicOptions()
 end
 
 function AsgoreTutorialPages()
-    return magicText[language()].tutorial(magic)
+    return magicText[language()].tutorial(magic, coldHealAmount, burnTicksPerHit, hatePerHit)
 end
 
 function UseAsgoreMagic(id)
     local before = Player.maxhp
     local words = magicText[language()]
-    local ok, reason = magic.cast(id, canTaunt())
+    local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil)
     if not ok then return false, words.reasons[reason] end
+    if id == "extinguish" then extinguishPlayer() end
     counterPreparedMessage = id == "counter"
     local line = words.cast[id]
     if id == "cleanse" then line = line:format(Player.maxhp - before) end
@@ -147,8 +156,7 @@ function ResolveAsgoreMagicHit(kind, damage, trident)
 end
 
 function FinishAsgoreCounter()
-    counterSpeech = true
-    State("ENEMYDIALOGUE")
+    counterResolved = true
 end
 
 function AddAsgoreHate(recovery)
@@ -159,9 +167,9 @@ function AddAsgoreHate(recovery)
 end
 
 function IgnitePlayer()
-    if not coldProtection and not nextBurnTick then
-        nextBurnTick = Time.time + 1
-    end
+    if coldProtection then return end
+    burnTicksLeft = burnTicksLeft + burnTicksPerHit
+    if not nextBurnTick then nextBurnTick = Time.time + 1 end
 end
 
 local function updateBurn()
@@ -173,9 +181,11 @@ local function updateBurn()
     -- Allow for rounding when sixty game frames add up to one second.
     local elapsed = Time.time - nextBurnTick + 1e-9
     if elapsed >= 0 then
-        local ticks = 1 + math.floor(elapsed)
+        local ticks = math.min(burnTicksLeft, 1 + math.floor(elapsed))
+        burnTicksLeft = burnTicksLeft - ticks
         nextBurnTick = nextBurnTick + ticks
         if Player.hp > 1 then Player.hp = math.max(1, Player.hp - ticks) end
+        if burnTicksLeft == 0 then extinguishPlayer() end
     end
 end
 
@@ -221,9 +231,15 @@ end
 local function updateStatusBar()
     local bar = UI.hpbar.background
     local width = bar.width * bar.xscale
-    local safeEnd = hpBoundary(1)
-    local healthEnd = hpBoundary(math.min(Player.hp, Player.maxhp))
-    showSegment(burnMask, burnFill, safeEnd, nextBurnTick and healthEnd - safeEnd or 0)
+    local health = math.min(Player.hp, Player.maxhp)
+    local healthEnd = hpBoundary(health)
+    local safeHealth = math.max(1, Player.hp - burnTicksLeft)
+    local safeEnd = healthEnd
+    if safeHealth < health then
+        -- Even a single remaining tick needs one visible column on the 46px bar.
+        safeEnd = math.min(hpBoundary(safeHealth), healthEnd - bar.xscale)
+    end
+    showSegment(burnMask, burnFill, safeEnd, healthEnd - safeEnd)
     local availableEnd = hpBoundary(Player.maxhp)
     showSegment(hateMask, hateFill, availableEnd, width - availableEnd)
 end
@@ -294,10 +310,10 @@ local function startBattleMusic()
     NewAudio.PlayMusic("src", "ASGORE_phase1", false, NewAudio.GetVolume("src"))
 end
 
-local function startFinalAttack(skipped)
+local function startFinalAttack()
     if finalScene == "memories" then FinishAsgoreMemories() end
-    finalScene, finalStep = skipped and "bowed" or "final", 1
-    prepareWave(finalPatterns[1])
+    finalScene, finalActive = "bowed", true
+    prepareWave(finale)
     State("DEFENDING")
 end
 
@@ -324,6 +340,10 @@ function Update()
     end
     magicMenu.update()
     if missSplit and not missSplit.update() then finishMissSplit() end
+    if counterResolved and GetCurrentState() == "ASGORECOUNTER" and not missSplit and not IsAsgoreGuarding() then
+        counterResolved = false
+        State("ENEMYDIALOGUE")
+    end
     local exhausted = enemies[1].exhausted
     if exhausted and not missSplit then bowStarted = true end
     if not updateOutro and not Audio.isPlaying and Audio.playtime == 0 then
@@ -332,9 +352,9 @@ function Update()
     if missSplit then return end
     if exhausted and closedPose then revealBattlePose() end
     local hits = enemies[1].landedHits
-    if hits == 30 and not finalStep and Input.Cancel == 1 then
+    if hits == 30 and not finalActive and Input.Cancel == 1 then
         local state = GetCurrentState()
-        if state == "ENEMYDIALOGUE" or state == "ASGOREBOW" then startFinalAttack(true) end
+        if state == "ENEMYDIALOGUE" or state == "ASGOREBOW" then startFinalAttack() end
     end
     if not closedPose and UpdateAsgore(exhausted, finalScene, sceneTime, hits) then
         finalScene, sceneTime = "tears", Time.time
@@ -365,7 +385,7 @@ function EncounterStarting()
     enemies[1].unkillable = true
     -- The 318px hitbox is wider than the visible face. Leave room for the 237px balloon.
     enemies[1].Call("SetBubbleOffset", {-96, 0})
-    if #possible_attacks == 1 and possible_attacks[1] == finalePractice then
+    if #possible_attacks == 1 and possible_attacks[1] == finale then
         enemies[1].landedHits = 30
         enemies[1].exhausted = true
         enemies[1].Call("BeginFinalDialogue")
@@ -385,12 +405,10 @@ function EncounterStarting()
     Player.hp = Player.maxhp
     initialMaxHP = Player.maxhp
     magic = require("Libraries/AsgoreMagic")(initialMaxHP)
-    local coldItem = language() == "ru" and "Холодный" or "Cold"
-    Inventory.AddCustomItems({"Холодный", "Cold"}, {0, 0})
-    Inventory.SetInventory({
-        "Butterscotch Pie", "Instant Noodles", "Steak in the Shape of Mettaton's Face",
-        coldItem, "Snowman Piece", "Snowman Piece", "Legendary Hero", "Legendary Hero"
-    })
+    -- Older throne-room saves can predate the corridor's starting supplies.
+    if not fromCastleAudience or (Inventory.ItemCount == 0 and not GetRealGlobal("Overwork.Castle.PackedBag")) then
+        Inventory.SetInventory(require "Libraries/AsgoreStartingItems")
+    end
     UI.SetStatusSkin("UI/spr_hpname_0", "UI/LastStand/hp_empty", "UI/LastStand/hp_full", "outline", 2)
     local bar = UI.hpbar
     bar.background.Mask("sprite")
@@ -428,10 +446,16 @@ function EncounterStarting()
     closedPose.MoveTo(asgoreFeet.x, asgoreFeet.y)
     local retryOpening = false
     if resumeAsgoreCheckpoint then
-        local _, wasBurning, elapsed, charge
-        attemptNumber, _, wasBurning, elapsed, retryOpening, charge = LoadAsgoreCheckpoint()
+        local _, legacyBurning, burnSeconds, charge
+        attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge = LoadAsgoreCheckpoint()
         if not retryOpening then magic.charge = math.min(magic.capacity, charge or 0) end
-        if wasBurning > 0 then nextBurnTick = Time.time + 1 - math.min(1, elapsed) end
+        -- Flagged checkpoints stored time elapsed in a fixed two-second burn.
+        -- New checkpoints store time remaining until the last tick.
+        if legacyBurning > 0 then burnSeconds = math.max(0, 2 - burnSeconds) end
+        burnTicksLeft = math.ceil(burnSeconds - 1e-9)
+        if burnTicksLeft > 0 then
+            nextBurnTick = Time.time + (burnSeconds - burnTicksLeft + 1)
+        end
     end
     if resumeAsgoreCheckpoint and not retryOpening then
         local rematches = require("Libraries/AsgoreRematches")
@@ -483,15 +507,6 @@ end
 
 function EnemyDialogueEnding()
     finishMissSplit()
-    if counterSpeech then
-        counterSpeech = false
-        if enemies[1].landedHits < 30 then
-            advanceStatus()
-            State("ACTIONSELECT")
-            return
-        end
-    end
-
     if enemies[1].landedHits == 30 then
         if not finalScene then
             finalScene, sceneTime = "memories", Time.time
@@ -550,8 +565,7 @@ function EnteringState(newState, oldState)
         return
     end
     if oldState == "DEFENDING" and newState == "ACTIONSELECT" and #Wave == 0 then
-        nextBurnTick = nil -- Revival discards the interrupted wave.
-        burnFill.alpha = 0
+        extinguishPlayer() -- Revival discards the interrupted wave.
     end
     local screen = Misc.ScreenShader
     if newState ~= "DEFENDING" and screen.isactive and screen.HasProperty("asgoreSplitPhase") then
@@ -571,29 +585,28 @@ function DefenseEnding() --This built-in function fires after the defense round 
 
     ShowAsgore()
     local counterEarned = magic.endPhase(#Wave > 0)
-    if finalStep and GetCurrentState() == "ACTIONSELECT" then
-        -- Revival clears Wave. Finish the last swing before starting the epilogue.
-        if finalStep < #finalPatterns or #Wave > 0 then finalStep = finalStep + 1 end
-        if finalPatterns[finalStep] then
-            prepareWave(finalPatterns[finalStep])
+    if finalActive and GetCurrentState() == "ACTIONSELECT" then
+        if #Wave == 0 then
+            -- Revival clears the interrupted wave; the epilogue requires a full defense.
+            prepareWave(finale)
             State("DEFENDING")
-            return -- The next wave continues the same final attack.
-        else
-            if attemptNumber and not debugBattle and SaveAsgoreCheckpoint then
-                local elapsed = nextBurnTick and math.max(0, 1 + Time.time - nextBurnTick) or 0
-                SaveAsgoreCheckpoint(attemptNumber, UI.hatebtn ~= nil, nextBurnTick and 1 or 0, elapsed, false, magic.charge)
-            end
-            finalScene = "bowed"
-            backpink.alpha = 0
-            updateOutro = require("Animations/asgore_outro")()
-            State("ASGOREOUTRO")
+            return
         end
+        if attemptNumber and not debugBattle and SaveAsgoreCheckpoint then
+            local burnSeconds = nextBurnTick and math.max(0, (nextBurnTick - Time.time) + burnTicksLeft - 1) or 0
+            SaveAsgoreCheckpoint(attemptNumber, UI.hatebtn ~= nil, 0, burnSeconds, false, magic.charge)
+        end
+        finalScene = "bowed"
+        backpink.alpha = 0
+        SetAsgorePlantedTrident(1, 0)
+        updateOutro = require("Animations/asgore_outro")()
+        State("ASGOREOUTRO")
     end
     coldProtection = false
     if counterEarned and enemies[1].landedHits < 30 then
         State("ASGORECOUNTER")
         enemies[1].Call("LandAsgoreCounter")
-    elseif not finalStep and GetCurrentState() == "ACTIONSELECT" then
+    elseif not finalActive and GetCurrentState() == "ACTIONSELECT" then
         advanceStatus()
     end
 end
@@ -603,12 +616,18 @@ function HandleSpare()
 end
 
 function HandleItem(item, slot)
-    if item == "ХОЛОДНЫЙ" or item == "COLD" then
-        nextBurnTick = nil
-        burnFill.alpha = 0
+    if item == "COLD" then
+        extinguishPlayer()
         coldProtection = true
-        BattleDialog({language() == "ru" and "До конца следующей атаки огонь тебя не подожжёт." or
-            "Flames can't set you alight until the next attack ends."})
+        -- The normal consumable handler heals and removes this slot after HandleItem.
+        local healed = math.min(coldHealAmount, Player.maxhp - Player.hp)
+        local ru = language() == "ru"
+        local message = ru and "ОЗ уже полны." or "Your HP is already full."
+        if healed > 0 then
+            message = (ru and "Восстановлено %g ОЗ." or "You recovered %g HP."):format(healed)
+        end
+        BattleDialog({message .. "\n" .. (ru and "До конца следующей атаки ты не загоришься." or
+            "You can't catch fire until the next attack ends.")})
     elseif item == "INSTANT NOODLES" then
         -- Serious-mode noodles are eaten dry. Consume this slot before the stock cooking sequence.
         Inventory.RemoveItem(slot)

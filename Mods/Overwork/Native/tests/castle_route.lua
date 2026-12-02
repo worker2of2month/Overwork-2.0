@@ -1,5 +1,56 @@
 local runtime = getmetatable(_ENV).__index
 
+local function driveChest()
+    local restored = GetRealGlobal("ChestTest.Prepared")
+    local ready = false
+    local choice, open = General.SetChoice, Inventory.SpawnBoxMenu
+    General.SetChoice = function(options, ...)
+        assert(options[1] == (GetLanguage() == "ru" and "Открыть" or "Open"))
+        return choice(options, ...)
+    end
+    Inventory.SpawnBoxMenu = function()
+        assert(Inventory.GetItemCount() == 8, "castle bag should be full before exchanging items")
+        local keys
+        if restored then
+            assert(Player.GetWeapon() == "Burnt Pan" and Player.GetArmor() == "Cloudy Glasses")
+            -- Deposit a Cold and retrieve the pie previously stored in this box.
+            keys = {"Confirm", "Right", "Down", "Down", "Down", "Confirm", "Cancel"}
+        else
+            -- Deposit the first three foods, then withdraw a pan, glasses and another Cold.
+            keys = {"Confirm", "Confirm", "Confirm", "Right", "Down", "Confirm", "Confirm", "Down", "Confirm", "Cancel"}
+        end
+        local route, start = runtime.Input, Time.frameCount
+        runtime.Input = setmetatable({}, {__index = function(_, key)
+            return keys[Time.frameCount - start] == key and 1 or 0
+        end})
+        open()
+        runtime.Input = route
+        if restored then
+            assert(Inventory.GetItemID("Butterscotch Pie") == 8, "box contents changed on reload")
+            if GetAlMightyGlobal("ChestTest.EmptyNextVisit") then
+                while Inventory.GetItemCount() > 0 do Inventory.RemoveItem(1) end
+            end
+            ready = true
+        else
+            assert(Inventory.GetItemID("Burnt Pan") == 6 and Inventory.GetItemID("Cloudy Glasses") == 7)
+            Player.SetWeapon("Burnt Pan")
+            Player.SetArmor("Cloudy Glasses")
+            assert(Inventory.GetItemCount() == 8 and Inventory.GetItemID("Stick") == 7 and Inventory.GetItemID("Bandage") == 8)
+            SetRealGlobal("ChestTest.Prepared", true)
+            General.Save(true)
+            print("saved chest contents, prepared bag and equipment")
+            General.TitleScreen()
+        end
+    end
+    local chest = Event.GetPosition("CastleChest")
+    runtime.Input = setmetatable({}, {__index = function(_, key)
+        local x = Event.GetPosition("Player")[1]
+        if key == "Confirm" then return not ready and x >= chest[1] - 1 and Time.frameCount % 8 == 0 and 1 or 0 end
+        local target = ready and 2279 or chest[1] - 1
+        return key == (x < target and "Right" or "Up") and 2 or 0
+    end})
+end
+
 local function heardKing()
     local i = 1
     while NewAudio.Exists("BubbleSound" .. i) do
@@ -18,6 +69,7 @@ function EventPage0()
     assert(NewAudio.GetAudioName("StaticKeptAudio", false) == "smallshock", "wrong castle music")
     local player = Event.GetSprite("Player")
     assert(player.spritename:match("^FriskUT/"), "Frisk should enter both maps")
+    if not hall then driveChest(); return end
     local entrance, entryFrame, cameraStart = Event.GetPosition("Player"), Time.frameCount, Misc.cameraY
     local speeches, flashFrames, sampledFrame = 0, 0, -1
     local sawPan, heardVoice, glancedAway, finalRead, atWindow

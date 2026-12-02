@@ -23,5 +23,9 @@ wall 2320 201 2400 201
 wall 2240 201 2240 240
 wall 2320 201 2320 240
 portal 2240 226 2320 226 "throne_room" 320 60 8 0 0
-actor "Entrance" "CastleEntrance" 120 200 1 1 2 0 0 1 0
+actor "Entrance" "CastleEntrance" 120 200 1 1 3 0 0 1 0 2 0
 actorbox "Entrance" 21 0 0 0 36 0 0 3
+actor "CastleChest" "CastleChest" 2160 172 1 0 2 0 0 2 0
+actorbox "CastleChest" 21 0 0 20 20 0 0 20
+animator "CastleChest" 0 "Closed" "Closed"
+clip "CastleChest" "Closed" 1 1 "spr_chestbox_0"

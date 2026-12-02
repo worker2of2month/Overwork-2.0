@@ -185,7 +185,7 @@ if(BUILD_TESTING)
     foreach(lang IN ITEMS en ru)
         add_test(NAME asgore_magic_${lang} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_magic.lua"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
-        set_tests_properties(asgore_magic_${lang} PROPERTIES PASS_REGULAR_EXPRESSION "HATE menu, tutorial, meter and five spells verified[ \t]+${lang}")
+        set_tests_properties(asgore_magic_${lang} PROPERTIES PASS_REGULAR_EXPRESSION "HATE menu, tutorial, meter and six spells verified[ \t]+${lang}")
     endforeach()
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_magic_ru")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_magic_ru/settings.ini"
@@ -209,7 +209,7 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_rounds PROPERTIES PASS_REGULAR_EXPRESSION "survived all six phase 1 turns through FIGHT")
     add_test(NAME asgore_progression COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_progression.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 65000)
-    set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "30 strikes, tears and six consecutive finale patterns verified")
+    set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "30 strikes, tears and three-furrow finale verified")
     add_test(NAME asgore_rematches COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
     add_test(NAME asgore_checkpoint COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
@@ -222,13 +222,13 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_music PROPERTIES PASS_REGULAR_EXPRESSION "Asgore music transition verified")
     add_test(NAME asgore_final_practice COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_final_practice.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
-    set_tests_properties(asgore_final_practice PROPERTIES PASS_REGULAR_EXPRESSION "standalone finale completed all six patterns")
+    set_tests_properties(asgore_final_practice PROPERTIES PASS_REGULAR_EXPRESSION "standalone three-furrow finale completed")
     foreach(skip_at IN ITEMS speech memory rise tears)
         set(skip_test "${CMAKE_CURRENT_BINARY_DIR}/final-skip/${skip_at}.lua")
         configure_file(tests/asgore_final_skip.lua.in "${skip_test}" @ONLY)
         add_test(NAME asgore_final_skip_${skip_at} COMMAND UTPRmaster encounter "${skip_test}"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
-        set_tests_properties(asgore_final_skip_${skip_at} PROPERTIES PASS_REGULAR_EXPRESSION "completed six waves after skipping ${skip_at}")
+        set_tests_properties(asgore_final_skip_${skip_at} PROPERTIES PASS_REGULAR_EXPRESSION "completed finale after skipping ${skip_at}")
     endforeach()
     add_test(NAME asgore_buttons COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_buttons.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 240)

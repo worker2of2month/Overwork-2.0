@@ -1,9 +1,9 @@
 local maximumCharge = 100
-local chargePerPhase = 10
-local chargePerHit = 5
+local chargePerPhase = 5
+local chargePerHit = 2
 local cleanseHP = 5
 local armorDuration = 2
-local costs = {cleanse = 20, counter = 25, armor = 30, endure = 15, taunt = 15}
+local costs = {cleanse = 20, counter = 25, armor = 30, endure = 15, taunt = 15, extinguish = 10}
 
 return function(initialMaxHP)
     local magic = {
@@ -13,8 +13,9 @@ return function(initialMaxHP)
     }
     local inPhase, tauntedFirstHit = false, false
 
-    function magic.canCast(id, canTaunt)
+    function magic.canCast(id, canTaunt, burning)
         if not costs[id] then return false, "unknown" end
+        if id == "extinguish" and not burning then return false, "notBurning" end
         if id == "taunt" and not canTaunt then return false, "wave" end
         if id == "cleanse" and Player.maxhp >= initialMaxHP then return false, "maxhp" end
         if (id == "counter" and magic.counter) or (id == "armor" and magic.armorPhases > 0) or
@@ -25,8 +26,8 @@ return function(initialMaxHP)
         return true
     end
 
-    function magic.cast(id, canTaunt)
-        local allowed, reason = magic.canCast(id, canTaunt)
+    function magic.cast(id, canTaunt, burning)
+        local allowed, reason = magic.canCast(id, canTaunt, burning)
         if not allowed then return false, reason end
         magic.charge = magic.charge - costs[id]
         if id == "cleanse" then
@@ -35,7 +36,7 @@ return function(initialMaxHP)
             magic.armorPhases = armorDuration
         elseif id == "taunt" then
             magic.tauntPending = true
-        else
+        elseif id == "counter" or id == "endure" then
             magic[id] = true -- Counter or Endure lasts until used or the defense ends.
         end
         return true

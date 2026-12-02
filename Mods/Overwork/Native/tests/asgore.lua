@@ -128,7 +128,7 @@ function Update()
             onHit(bullet)
             contacts = contacts + 1
             local weapon = wave.scriptname == "ASGORE_phase1_tridentswing" or kind == "1hit" or kind == "red"
-            local lostMax = weapon and Player.hp < before and 1 or 0
+            local lostMax = weapon and Player.hp < before and 2 or 0
             assert(Player.maxhp == math.max(1, maximum - lostMax), "wrong HATE on " .. wave.scriptname)
             if Player.hp < before then
                 local loss = before - Player.hp

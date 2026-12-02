@@ -26,7 +26,7 @@ return function()
         elapsed = elapsed + Time.dt
         if before < 1.4 then
             local t = math.max(0, math.min(1, (elapsed - 0.2) / 1.2))
-            SetAsgorePlantedTrident(t * t * (3 - 2 * t), t * 0.25)
+            SetAsgorePlantedTrident(1, t * 0.25)
             NewAudio.SetVolume("src", volume * (1 - t))
             if elapsed >= 1.4 then
                 NewAudio.Stop("src")

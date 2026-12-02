@@ -1,6 +1,6 @@
 local finish = DefenseEnding
 function DefenseEnding()
-    if enemies[1].landedHits == 30 and Wave[1] and Wave[1].scriptname == "ASGORE_phase1_tridentswing" then
+    if enemies[1].landedHits == 30 and Wave[1] and Wave[1].scriptname == "ASGORE_phase1_final" then
         Inventory.SetInventory({"Toy Knife", "Faded Ribbon"})
         Inventory.UseItem(1)
         Inventory.UseItem(1)

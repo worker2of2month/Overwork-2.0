@@ -71,6 +71,12 @@ int setItem(lua_State* L) {
 }
 int get(lua_State* L){auto& b=bag(L);lua_pushstring(L,b.slots[index(L,b)].name.c_str());return 1;}
 int getType(lua_State* L){auto& b=bag(L);lua_pushinteger(L,b.slots[index(L,b)].category);return 1;}
+int getItemRecovery(lua_State* L) {
+    const auto* entry = utpr::item(luaL_checkstring(L,1));
+    luaL_argcheck(L,entry!=nullptr,1,"unknown item");
+    lua_pushinteger(L,entry->recovery);
+    return 1;
+}
 int setInventory(lua_State* L) {
     auto& b=bag(L);luaL_checktype(L,1,LUA_TTABLE);auto size=lua_rawlen(L,1);
     for(size_t i=1;i<=size;i++){lua_rawgeti(L,1,i);nameArg(L,b,-1);lua_pop(L,1);}
@@ -183,7 +189,8 @@ void registerBattleInventory(lua_State* L) {
     lua_pushcfunction(L,[](lua_State* l){static_cast<Bag*>(lua_touserdata(l,1))->~Bag();return 0;});lua_setfield(L,-2,"__gc");
     lua_setmetatable(L,-2);lua_rawsetp(L,LUA_REGISTRYINDEX,&bagKey);
     const luaL_Reg methods[]={{"AddItem",add},{"RemoveItem",remove},{"GetItem",get},{"GetType",getType},{"SetItem",setItem},
-        {"SetInventory",setInventory},{"UseItem",use},{"AddCustomItems",custom},{"SetAmount",setAmount},{nullptr,nullptr}};
+        {"SetInventory",setInventory},{"UseItem",use},{"AddCustomItems",custom},{"SetAmount",setAmount},
+        {"GetItemRecovery",getItemRecovery},{nullptr,nullptr}};
     luaL_newlib(L,methods);lua_newtable(L);lua_pushcfunction(L,getProperty);lua_setfield(L,-2,"__index");
     lua_pushcfunction(L,setProperty);lua_setfield(L,-2,"__newindex");lua_setmetatable(L,-2);lua_setglobal(L,"Inventory");
 }

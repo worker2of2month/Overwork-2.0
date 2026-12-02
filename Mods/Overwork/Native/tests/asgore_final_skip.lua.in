@@ -3,7 +3,6 @@ local update, create = Update, CreateSprite
 local skipAt = "@skip_at@"
 local memory, kneeling, pressed, lastWave
 local frame, wave = 0, 0
-local patterns = {"trident", "tridentswing_2", "fireballs", "embertrail", "tridentshadow", "tridentswing"}
 
 function CreateSprite(name, ...)
     local sprite = create(name, ...)
@@ -32,7 +31,7 @@ function Update()
         Player.ForceHP(99)
         if Wave[1] ~= lastWave then
             lastWave, wave = Wave[1], wave + 1
-            assert(pressed and lastWave.scriptname == "ASGORE_phase1_" .. patterns[wave])
+            assert(pressed and lastWave.scriptname == "ASGORE_phase1_final")
             if wave == 1 then
                 assert(not (memory and memory.isactive) and not (kneeling and kneeling.isactive))
                 assert(asgoreFeet.alpha == 1 and asgoreLegs.yscale == 1 and asgoreCape.yscale == 1)
@@ -40,8 +39,8 @@ function Update()
             end
         end
     elseif state == "ASGOREOUTRO" then
-        assert(wave == #patterns)
-        print("completed six waves after skipping " .. skipAt)
+        assert(wave == 1)
+        print("completed finale after skipping " .. skipAt)
         State("DONE")
     end
 end

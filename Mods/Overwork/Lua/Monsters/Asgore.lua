@@ -111,7 +111,7 @@ local guarding = false
 local counterStrike = false
 local previousMissText
 function BeforeDamageCalculation()
-    guarding = exhausted and GetCurrentState() == "ATTACKING" and Encounter.StartAsgoreGuard ~= nil
+    guarding = exhausted and (counterStrike or GetCurrentState() == "ATTACKING") and Encounter.StartAsgoreGuard ~= nil
     if guarding then
         SetDamage(0)
         Encounter.Call("StartAsgoreGuard")
@@ -145,7 +145,7 @@ end
 function LandAsgoreCounter()
     if counterStrike or landedHits >= 30 then return end
     counterStrike = true
-    Player.ForceAttack(1, 1)
+    Player.ForceAttack(1)
 end
 
 function HandleAttack(attackstatus)

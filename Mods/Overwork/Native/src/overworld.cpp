@@ -397,10 +397,12 @@ int equip(lua_State *L) {
     w.bagSlotRemoved(row);
     return 0;
 }
+template<bool ToBox>
 int addItem(lua_State *L) {
     const char *name = luaL_checkstring(L, 1);
-    auto &bag = world(L).player.bag;
-    if (bag.size() >= 8) return result(L, false);
+    auto &w = world(L);
+    auto &bag = ToBox ? w.box : w.player.bag;
+    if (bag.size() >= (ToBox ? 10 : 8)) return result(L, false);
     auto *spec = item(name);
     if (!spec) return luaL_error(L, "unknown inventory item '%s'", name);
     bag.push_back(spec);
@@ -845,7 +847,7 @@ const luaL_Reg playerFunctions[] = {
 int spawnBox(lua_State *L);
 const luaL_Reg inventoryFunctions[] = {
     {"SpawnBoxMenu", spawnBox},
-    {"AddItem", addItem}, {"RemoveItem", removeItem}, {"GetItemID", getItemID},
+    {"AddItem", addItem<false>}, {"AddItemToBox", addItem<true>}, {"RemoveItem", removeItem}, {"GetItemID", getItemID},
     {"GetItemCount", itemCount}, {"ItemExists", itemExists}, {"IsItemInTheInventory", hasItem},
     {"SetWeapon", equip<true>}, {"SetArmor", equip<false>}, {}
 };

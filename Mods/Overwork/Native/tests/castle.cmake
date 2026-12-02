@@ -20,11 +20,19 @@ foreach(language 0 1)
     file(MAKE_DIRECTORY "${profile}")
     file(WRITE "${profile}/settings.ini"
         "UTPRmaster settings 1\nvolume=100\nfullscreen=0\nwasd=1\nscale=1\nsafeMode=0\nlanguage=${language}\n")
-    check_scene("verified castle audience and battle.*Encounter Asgore.lua"
+    check_scene("saved chest contents, prepared bag and equipment"
         overworld last_corridor --frames 6000)
-endforeach()
-foreach(expected "dying before the later checkpoint" "continued directly into the fight after death")
-    check_scene("${expected}" encounter "${CMAKE_CURRENT_LIST_DIR}/castle_retry.lua"
-        --mod "${CMAKE_CURRENT_LIST_DIR}/../.." --frames 150)
+    check_scene("verified castle audience and battle.*Encounter Asgore.lua"
+        overworld --continue --frames 6000)
+    foreach(expected "dying before the later checkpoint" "continued directly into the fight after death")
+        check_scene("${expected}" encounter "${CMAKE_CURRENT_LIST_DIR}/castle_retry.lua"
+            --mod "${CMAKE_CURRENT_LIST_DIR}/../.." --frames 150)
+    endforeach()
+    check_scene("verified castle audience and battle.*Encounter Asgore.lua"
+        overworld --continue --frames 6000)
+    file(READ "${profile}/asgore-phase-1-5.sav" empty_bag)
+    if(NOT empty_bag MATCHES "\"Chara\" \"Burnt Pan\" \"Cloudy Glasses\"\n0\n$")
+        message(FATAL_ERROR "The castle battle should preserve equipped gear and an intentionally empty bag.")
+    endif()
 endforeach()
 file(REMOVE_RECURSE "${work}")

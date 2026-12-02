@@ -33,6 +33,7 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
     for(int i=0;i<count;++i) {
         std::string item;
         if(!(in>>std::quoted(item)) || item.empty()) return {};
+        if(item=="Холодный") item="Cold"; // Earlier Russian saves stored the display name.
         p.items.push_back(item);
     }
     in>>std::ws;

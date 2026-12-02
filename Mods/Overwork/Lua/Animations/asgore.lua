@@ -481,10 +481,15 @@ function AsgoreGuardImpact()
     end
 end
 
+function IsAsgoreGuarding()
+    return guardStarted ~= nil
+end
+
 local function updateGuard()
     if not guardStarted then return end
     local recoil = guardImpact and Time.time - guardImpact
-    local attacking = GetCurrentState() == "ATTACKING"
+    local state = GetCurrentState()
+    local attacking = state == "ATTACKING" or state == "ASGORECOUNTER"
     if guardGlint then
         local glow = attacking and math.max(0, 1 - recoil / 0.1) or 0
         for _, ray in ipairs(guardGlint) do
@@ -578,7 +583,7 @@ function UpdateAsgore(exhausted, finalScene, sceneTime, landedHits)
             updateMemory(t - firstMemoryAt)
             poseTime = 0.36 + 0.80 * easedRise
             stoodUp = rise == 1
-        elseif finalScene == "tears" or finalScene == "final" then
+        elseif finalScene == "tears" then
             poseTime = ending[#ending][1] + (Time.time - sceneTime)
         elseif finalScene == "bowed" then
             poseTime = 0.36
