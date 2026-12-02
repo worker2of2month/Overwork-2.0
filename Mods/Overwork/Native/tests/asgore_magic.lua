@@ -193,7 +193,7 @@ local function surviveForCharge()
     waitFor("ACTIONSELECT")
     assert(AsgoreMagicCharge() == math.min(100, before + 2 * contacts + 5), "wrong wave or direct-hit reward")
 end
-local function fight(miss)
+local function fight(miss, expectedWave)
     waitFor("ACTIONSELECT")
     assert(UI.GetCurrentButton() == "FIGHT")
     press("Confirm")
@@ -204,7 +204,7 @@ local function fight(miss)
         for _ = 1, 30 do frame() end
         press("Confirm")
     end
-    return defense()
+    return defense(expectedWave)
 end
 
 local function expectSpeech(step, phrase)
@@ -387,6 +387,16 @@ local replay = coroutine.create(function()
     assert(burnFill.alpha > 0 and hateFill.alpha > 0 and hateFill.x == hateEdge)
     endWave(wave)
     charge(22)
+
+    -- Casting and then landing strike 20 must preserve the scripted phase opener.
+    enemies[1].landedHits = 19
+    cast("taunt", 15)
+    wave = fight(false, "ASGORE_phase1_drag")
+    assert(enemies[1].exhausted and not asgoreTauntedWave)
+    endWave(wave)
+    wave = passTurn("ASGORE_phase1_ricochet")
+    assert(asgoreTauntedWave, "Taunt should apply to the next eligible attack")
+    endWave(wave)
     print("HATE menu, tutorial, meter and six spells verified", GetLanguage())
     State("DONE")
 end)
