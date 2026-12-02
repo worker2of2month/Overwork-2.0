@@ -179,6 +179,11 @@ if(BUILD_TESTING)
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --attack-tier 1 --frames 13500)
         set_tests_properties(asgore_practice_tiers_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "completed all five practice tiers")
     endforeach()
+    foreach(tier RANGE 1 5)
+        add_test(NAME asgore_trident_dodge_${tier} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_trident_dodge.lua"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_trident --attack-tier ${tier} --frames 2000)
+        set_tests_properties(asgore_trident_dodge_${tier} PROPERTIES PASS_REGULAR_EXPRESSION "trident and rain cleared without damage")
+    endforeach()
     add_test(NAME asgore_hate COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_hate.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_trident --frames 2000)
     set_tests_properties(asgore_hate PROPERTIES PASS_REGULAR_EXPRESSION "trident hits, HATE cap, healing and Cold verified")

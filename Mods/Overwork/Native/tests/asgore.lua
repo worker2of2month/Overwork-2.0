@@ -12,7 +12,7 @@ local fixedStep = true
 -- The hard wave starts five alternating throws, then switches to rain.
 local volleyPhaseFrames = {4, 98, 192, 286, 380, 474}
 local fourthTier, originalRows, crossed = false, 0, false
-local firstPair
+local firstPair, rainCenterX
 local lastTrident, reachedFarEdge, retractions = nil, false, 0
 local releaseTicks = {54, 50, 46, 42, 38}
 local volleyPhase = 0
@@ -66,9 +66,11 @@ function Update()
             if #wave.fireballs > originalRows * 6 then
                 local start = originalRows * 6
                 originalRows = originalRows + 1
+                rainCenterX = rainCenterX or (wave.fireballs[start+3].absx + wave.fireballs[start+4].absx) / 2
                 for lane = 1, 3 do
                     local a, b = wave.fireballs[start + lane * 2 - 1], wave.fireballs[start + lane * 2]
-                    assert(a.y == b.y and math.abs((a.x + b.x)/2 - (lane - 2)*55) < 0.01)
+                    assert(a.y == b.y and math.abs((a.absx + b.absx)/2 - rainCenterX - (lane - 2)*60) < 0.01,
+                           "the falling lanes moved with the hand")
                 end
                 firstPair = firstPair or {wave.fireballs[1], wave.fireballs[2]}
             end

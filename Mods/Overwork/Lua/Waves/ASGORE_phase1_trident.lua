@@ -12,9 +12,9 @@ local patterns = {
     { windup = 40, throwSpeed = 18, cycle = 94, wallGap = 66, sway = 36, wallPeriod = 175, wallSpeed = 1.5,
       rows = 29, rowInterval = 9, rainSpeed = 2.85, rainGap = 47, sweep = 39, turns = 1.5 },
     { windup = 50, throwSpeed = 16, cycle = 108, wallGap = 64, wallSpeed = 1.45,
-      rows = 22, rowInterval = 6, rainSpeed = 2.45 },
+      rows = 22, rowInterval = 6, rainSpeed = 2.45, rainSway = 8 },
     { windup = 45, throwSpeed = 18, cycle = 106, wallGap = 60, wallSpeed = 1.65,
-      rows = 30, rowInterval = 5, rainSpeed = 2.95 }
+      rows = 30, rowInterval = 5, rainSpeed = 2.95, rainSway = 10 }
 }
 local tier = Encounter.attackTier or 5
 local original = tier >= 4
@@ -28,6 +28,10 @@ fireballs, FireWall = {}, {}
 local frame, rainFrame, rows = 0, 0, 0
 local push, returning
 local shoveDistance = 24 + 6 * tier
+-- Leave enough time to walk against even the fastest part of the palm's shove.
+local shoveTransit = math.max(0.92, shoveDistance / 36)
+local rainOriginX
+local emitterSpacing = 60
 local direction = 1
 local wallInterval = math.floor(15 / pattern.wallSpeed)
 local extraWarning = Encounter.asgoreTauntedWave and 18 or 0
@@ -43,8 +47,7 @@ local function advance(bullets, speed, wall)
         local dx = 0
         if original and not wall then
             local age = rainFrame - shot.GetVar("born")
-            dx = shot.GetVar("sway") * math.cos(age / 10)
-            if age <= 3 then dx = dx / 150 end
+            dx = shot.GetVar("sway") * (math.sin(age / 10) - math.sin((age - 1) / 10))
         end
         shot.Move(dx, -speed)
         if wall then
@@ -71,10 +74,11 @@ local function wallRow()
 end
 
 local function rainShot(x, y)
-    local shot = CreateProjectile("hitbox_fire", x, y, "ArenaRain")
+    local shot = CreateProjectile("hitbox_fire", rainOriginX - Arena.currentx + x, y, "ArenaRain")
     shot.SetVar("type", "fire")
     shot.sprite.Scale(0.95, 0.95)
     shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.1)
+    shot.ppcollision = true
     fireballs[#fireballs + 1] = shot
     return shot
 end
@@ -84,8 +88,8 @@ local function rainRow()
     if original then
         for lane, y in ipairs(emitterHeights) do
             for side = -1, 1, 2 do
-                local shot = rainShot((lane - 2) * 55, y)
-                shot.SetVar("sway", side * 2.25)
+                local shot = rainShot((lane - 2) * emitterSpacing, y)
+                shot.SetVar("sway", side * pattern.rainSway)
                 shot.SetVar("born", rainFrame)
             end
         end
@@ -178,10 +182,12 @@ function Update()
     end
     if attack_number == 6 then
         if rainFrame == 0 then
-            push = summonPalm(-shoveDistance, 0, 0.82, 0.92, 0.32)
+            -- The same falling lanes must fit both the resting and the displaced arena.
+            rainOriginX = Arena.currentx - shoveDistance / 2
+            push = summonPalm(-shoveDistance, 0, 0.82, shoveTransit, 0.32)
         elseif rainFrame >= 128 and not push and not returning then
             returning = true
-            push = summonPalm(shoveDistance, 0, 0.82, 0.92, 0.32)
+            push = summonPalm(shoveDistance, 0, 0.82, shoveTransit, 0.32)
         end
         if push and push(Time.dt) then push = nil end
         if rows < pattern.rows and (not original or rainFrame > 15) and rainFrame % pattern.rowInterval == 0 then rainRow() end
