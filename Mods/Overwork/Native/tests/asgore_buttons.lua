@@ -7,7 +7,13 @@ function EncounterStarting()
     assert(Player.lv == 20 and Player.hp == 99 and Player.maxhp == 99)
     assert(Player.atk == 48 and Player.def == 14)
     assert(UI.hatebtn == nil and not pcall(SetAction, "HATE"))
-    assert(UI.fightbtn.absx == 32 and UI.actbtn.alpha == 0 and UI.itembtn.absx == 265)
+    local right = 0
+    for _, name in ipairs({"fight", "act", "item", "mercy"}) do
+        local b = UI[name .. "btn"]
+        assert(b.alpha == 1 and b.spritename == "UI/LastStand/" .. name .. "_0", name)
+        assert(b.absx >= right, "opening buttons overlap")
+        right = b.absx + b.width * b.xscale
+    end
     mercyX = UI.mercybtn.absx
     assert(mercyX == 499)
     Inventory.SetInventory({"Monster Candy"})
@@ -26,40 +32,39 @@ local steps = {
     {"FIGHT", "Confirm"}, {"ENEMYSELECT", "Cancel"},
     {"FIGHT", "Right"}, {"ITEM", "Left"}, {"FIGHT", "Right"},
     {"ITEM", "Confirm"}, {"ITEMMENU", "Cancel"},
-    {"ITEM", "Right"}, {"MERCY", "Confirm"}, {"MERCYMENU", "Cancel"},
-    {"MERCY", "Right"}, {"FIGHT", "Left"}, {"MERCY", "replace"},
+    {"ITEM", "Right"},
     {"HATE", "Right"}, {"FIGHT", "Left"}, {"HATE", "Left"}, {"ITEM", "Right"}, {"HATE", "Confirm"}
 }
-local step, readMessage = 0, false
+local step, openedMagic = 0, false
 function Update()
     local wasIntro = GetCurrentState() == "ASGOREINTRO"
+    if GetCurrentState() == "ASGOREMAGIC" then
+        openedMagic = true
+        rawset(Input, "Confirm", 0)
+        key("Cancel")
+        updateBattle()
+        return
+    end
     updateBattle()
     if wasIntro then
         if Time.frameCount == 10 then key("Cancel") else rawset(Input, "Cancel", 0) end
         return
     end
-    if Time.frameCount < 40 then return end
+    if step == 0 then
+        assert(Time.frameCount < 160, "Cancel did not skip the opening")
+        assert(UI.actbtn.alpha == 0 and UI.mercybtn == nil and UI.hatebtn.absx == mercyX)
+        assert(UI.itembtn.absx == 265 and UI.hatebtn.alpha == 1)
+        assert(not pcall(SetAction, "MERCY"))
+    end
     for _, name in ipairs({"Left", "Right", "Confirm", "Cancel"}) do rawset(Input, name, 0) end
     step = step + 1
     if steps[step] then
         local expected, input = table.unpack(steps[step])
         if GetCurrentState() == "ACTIONSELECT" then expectAction(expected)
         else assert(GetCurrentState() == expected, GetCurrentState()) end
-        if input == "replace" then
-            local slot, x, y = UI.mercybtn, Player.absx, Player.absy
-            ShowHateButton()
-            ShowHateButton()
-            assert(UI.hatebtn == slot and UI.mercybtn == nil and not pcall(SetAction, "MERCY"))
-            assert(Player.absx == x and Player.absy == y)
-            expectAction("HATE")
-        else
-            key(input)
-        end
-    elseif GetCurrentState() == "DIALOGRESULT" then
-        readMessage = true
-        if step % 5 == 0 then key("Confirm") end
+        key(input)
     else
-        assert(readMessage and Inventory.ItemCount == 1)
+        assert(openedMagic and Inventory.ItemCount == 1)
         expectAction("HATE")
         UI.DisableButton("HATE")
         SetAction("HATE")

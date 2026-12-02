@@ -1224,7 +1224,7 @@ static void advanceEncounter(lua_State* L,Runner& s,double dt) {
         } else if(std::none_of(s.strikes.begin(),s.strikes.end(),[](const Strike& h){return h.bound;})) {
             if(s.pending.empty()) s.pending=activeMonsters(L,s).empty()?"DONE":"ENEMYDIALOGUE";
         }
-    } else if(!dialogueActive(L)) menu(L,s);
+    } else if((s.current=="ACTIONSELECT" || selectionMenu(s)) && !dialogueActive(L)) menu(L,s);
     transitions(L,s); syncSelection(L,s);syncEncounterText(L,s);
     if(s.fadingMeter && s.targetSprite!=LUA_NOREF) {
         double alpha=1.-arenaResizeProgress(L);

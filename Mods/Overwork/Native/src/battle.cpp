@@ -1,4 +1,5 @@
 #include "battle.hpp"
+#include "asgore_checkpoint.hpp"
 #include "png_image.hpp"
 #include "script.hpp"
 #include "battle_stats.hpp"
@@ -1509,11 +1510,51 @@ static void registerScene(lua_State* L,bool overworld) {
     lua_pushcfunction(L,[](lua_State* l){playerDefenseEnabled=flag(l,1);return 0;});lua_setglobal(L,"AllowPlayerDef");
 }
 static const SceneLayer hudLayer{"",false,EnemyPlane::None,true};
+static int saveAsgoreCheckpoint(lua_State* L) {
+    const int attempt=static_cast<int>(luaL_checkinteger(L,1));
+    const bool hate=lua_toboolean(L,2)!=0;
+    const int burning=static_cast<int>(luaL_checkinteger(L,3));
+    const double drain=luaL_checknumber(L,4);
+    const lua_Integer charge=luaL_optinteger(L,6,0);
+    luaL_argcheck(L,charge>=0 && charge<=std::numeric_limits<int>::max(),6,"charge out of range");
+    try {
+        const auto& s=state(L);
+        AsgoreCheckpoint save;
+        save.opening=lua_toboolean(L,5)!=0;
+        save.charge=save.opening?0:static_cast<int>(charge);
+        auto& p=save.player;
+        p.level=s.lv; p.hp=s.hp; p.maxhp=s.maxhp; p.name=s.name;
+        p.exp=s.exp; p.gold=s.gold; p.defense=s.def;
+        p.weapon=battleEquipped(L,true); p.armor=battleEquipped(L,false); p.items=battleItemNames(L);
+        save.attack=s.atk; save.speed=s.speed; save.attempt=attempt;
+        save.hate=hate; save.burning=burning; save.burnElapsed=drain;
+        writeAsgoreCheckpoint(save);
+        return 0;
+    } catch(const std::exception& e) { lua_pushstring(L,e.what()); }
+    return lua_error(L);
+}
+static int loadAsgoreCheckpoint(lua_State* L) {
+    try {
+        auto save=readAsgoreCheckpoint();
+        if(!save) throw std::runtime_error("Asgore checkpoint unavailable");
+        enterWithPlayer(L,save->player);
+        auto& s=state(L);
+        s.atk=save->attack; s.speed=save->speed;
+        lua_pushinteger(L,save->attempt); lua_pushboolean(L,save->hate);
+        lua_pushinteger(L,save->burning); lua_pushnumber(L,save->burnElapsed);
+        lua_pushboolean(L,save->opening);
+        lua_pushinteger(L,save->charge);
+        return 6;
+    } catch(const std::exception& e) { lua_pushstring(L,e.what()); }
+    return lua_error(L);
+}
 void registerBattle(lua_State* L) {
     registerScene(L,false);
     auto& layers=state(L).layers;
     layers.insert(std::find(layers.begin(),layers.end(),SceneLayer{"BelowArena"}),hudLayer);
     registerBattleInventory(L);
+    lua_register(L,"SaveAsgoreCheckpoint",saveAsgoreCheckpoint);
+    lua_register(L,"LoadAsgoreCheckpoint",loadAsgoreCheckpoint);
 }
 int createHudGroup(lua_State* L) {
     static const char* const names[]={"Stats","HPRect","UIRect",nullptr};

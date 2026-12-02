@@ -1,12 +1,13 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, transition, beginSpeech = Update, EnteringState, EnemyDialogueStarting
 local patterns = {"trident", "tridentswing_2", "fireballs", "embertrail", "tridentshadow", "tridentswing"}
-local tiers = {4, 3, 3, 5, 5, 4}
 local speech, step, frames, lastWave = 0, 0, 0, nil
 local create, memory, kneeling = CreateSprite, nil, nil
 local memoryCels = {"Papaya", "Papaya2", "Papaya3", "Papaya4", "Und1", "Und2", "Und3", "Und4", "Und5",
                     "MTT1", "MTT2", "MTT3", "Tori1", "Tori2", "Tori3", "Tori4", "Tori5"}
 local cel, standingY, floorY, cryingFrames = 0, nil, nil, 0
+local sawLowering = false
+local kneelX, dodgeX = nil, nil
 local createText, playSound = CreateText, Audio.PlaySound
 local caption, fade, pages, bells, readFrames = nil, nil, 0, 0, 0
 
@@ -60,8 +61,17 @@ function Update()
     local state = GetCurrentState()
     frames = frames + 1
     rawset(Input, "Confirm", state == "ENEMYDIALOGUE" and frames % 6 == 0 and 1 or 0)
+    rawset(Input, "Cancel", state == "ASGOREBOW" and 2 or 0)
+    rawset(Input, "Right", 0)
+    if state == "ASGOREBOW" then
+        kneelX = kneelX or Player.absx
+        assert(Player.absx == kneelX, "the soul moved during the memories")
+        rawset(Input, "Right", 2)
+        rawset(Input, "Confirm", frames % 2)
+    end
     if state == "ASGOREOUTRO" then
         assert(step == #patterns and speech == 2 and #Wave == 0)
+        assert(asgoreHead.spritename == "asgore_phase1/ending/bowed", "Asgore raised his head again in the epilogue")
         if caption and caption.isactive then
             assert(caption.x >= 0 and caption.x + caption.GetTextWidth() <= 640 and caption.GetTextHeight() <= 110)
             if caption.lineComplete then readFrames = readFrames + 1 end
@@ -82,15 +92,31 @@ function Update()
     end
     if speech == 2 and state == "ENEMYDIALOGUE" then
         cryingFrames = cryingFrames + 1
-        if cryingFrames < 180 then rawset(Input, "Confirm", 0) end
+        if asgoreHead.spritename == "asgore_phase1/ending/lower_3" then sawLowering = true end
+        if cryingFrames >= 240 then
+            assert(sawLowering and asgoreHead.spritename == "asgore_phase1/ending/bowed",
+                   "Asgore did not lower his head after crying")
+        else
+            rawset(Input, "Confirm", cryingFrames <= 8 and cryingFrames % 2 or 0)
+        end
     end
     if state == "DEFENDING" then
+        assert(asgoreHead.spritename == "asgore_phase1/ending/bowed", "the tears restarted during the attack")
         Player.hp = Player.maxhp
+        if dodgeX then
+            assert(Player.absx > dodgeX, "movement did not resume in the first wave")
+            dodgeX = nil
+        end
         if Wave[1] ~= lastWave then
             lastWave = Wave[1]
             step = step + 1
-            assert(speech == 2 and cryingFrames >= 180 and lastWave.scriptname == "ASGORE_phase1_" .. patterns[step])
-            assert(attackTier == tiers[step])
+            assert(speech == 2 and cryingFrames >= 180, "last line ended early after " .. cryingFrames .. " frames")
+            assert(lastWave.scriptname == "ASGORE_phase1_" .. patterns[step], "unexpected final wave: " .. lastWave.scriptname)
+            assert(attackTier == 5)
+            if step == 1 then
+                dodgeX = Player.absx
+                rawset(Input, "Right", 1)
+            end
         end
     end
 end

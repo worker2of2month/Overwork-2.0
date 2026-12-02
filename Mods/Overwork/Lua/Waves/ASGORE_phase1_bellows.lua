@@ -1,12 +1,21 @@
 local P = require "TiredPatterns"
 P.arena(208, 148)
-local ash, coals, gap
+local ash, coals, gap, markers
 local breathIn, breathOut = 1.15, 1.30
-local opening = P.repeatAttack and 40 or 52
+local tier = P.tier
+local opening = ({52, 40, 38, 36, 34})[tier]
+local rows = tier >= 4 and 3 or 2
+local rowDelay = ({0.72, 0.72, 0.67, 0.65, 0.60})[tier]
+
+local function openingAt(row)
+    return row % 2 == 1 and gap or -gap * 0.65
+end
 
 local function begin(round)
     breathIn = P.repeatAttack and round % 2 == 0 and 0.75 or 1.15
+    breathIn = breathIn - math.max(0, tier - 2) * 0.045
     breathOut = P.repeatAttack and round % 2 == 0 and 1.65 or 1.30
+    breathOut = breathOut - math.max(0, tier - 2) * 0.08
     ash, coals = {}, {}
     gap = ({-45, 28, -10, 48})[round]
     for i = 1, 16 do
@@ -19,9 +28,10 @@ local function begin(round)
         end
     end
     -- Two bright embers on the rim show the opening before the curtain rises.
-    for side = -1, 1, 2 do P.bar(gap + side * opening / 2, -69, 4, 8, P.gold) end
-    for row = 1, 2 do
-        local lane = row == 1 and gap or -gap * 0.65
+    markers = {P.bar(gap - opening / 2, -69, 4, 8, P.gold),
+               P.bar(gap + opening / 2, -69, 4, 8, P.gold)}
+    for row = 1, rows do
+        local lane = openingAt(row)
         for x = -106, 106, 12 do
             if math.abs(x - lane) >= opening / 2 then
                 local p = P.flame(x, -82, 0.78, "fire")
@@ -40,7 +50,8 @@ local function tick(round, t, prev)
     P.pose(-6 * heave, -4 * heave, 7 * heave)
     if prev < breathIn and not inhale then Audio.PlaySound("toss") end
     if active then
-        local wind = inhale and 43 or -52
+        local strength = math.max(0, tier - 2) * 4
+        local wind = inhale and (43 + strength) or (-52 - strength)
         Player.Move(0, wind * Time.dt)
         for i, p in ipairs(ash) do
             p.MoveTo((i * 43) % 204 - 102 + 5 * math.sin(t * 3 + i), (p.y + 74 + wind * 2.4 * Time.dt) % 148 - 74)
@@ -49,12 +60,17 @@ local function tick(round, t, prev)
         end
     end
     if not inhale then
+        local upcoming = 2 + math.floor((t - breathIn) / rowDelay)
+        for i, marker in ipairs(markers) do
+            marker.sprite.alpha = upcoming <= rows and 1 or 0
+            marker.x = openingAt(upcoming) + (i == 1 and -0.5 or 0.5) * opening
+        end
         for _, coal in ipairs(coals) do
-            local wait = (coal.row - 1) * 0.72
+            local wait = (coal.row - 1) * rowDelay
             coal.p.y = -82 + math.max(0, t - breathIn - wait) * 171 / breathOut
         end
     end
 end
 
-Update = P.play(4, 3.55, begin, tick)
+Update = P.play(4, 3.55 + (rows - 2) * rowDelay, begin, tick)
 EndingWave, OnHit = P.clear, P.hit

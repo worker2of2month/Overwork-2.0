@@ -5,6 +5,7 @@ local marks, tracked, lit, touched, overlap = {}, nil, 0, 0, false
 local bolts, boltHits, movingTargets = {}, 0, 0
 local sawLead, lastIgnitionRank = false, {}
 local trailStart, startCount, lastSide, verticalShots
+local gates = {}
 local corner = 1
 local route = {{81, 0}, {81, 53}, {-81, 53}, {-81, -53}, {81, -53}}
 
@@ -50,6 +51,7 @@ function Update()
         Input = {Confirm = Time.frameCount % 8 == 0 and 1 or 0}
         return
     end
+    Player.hp = Player.maxhp
     local wave = Wave[1]
     if tracked ~= wave then
         tracked = wave
@@ -72,6 +74,13 @@ function Update()
                     verticalShots = (verticalShots or 0) + 1
                 end
                 bolts[#bolts + 1] = {shot = shot, x = x, y = y, tx = Player.x, ty = Player.y, at = Time.wave}
+            elseif name == "asgore_phase1/attack/forge/fire0" then
+                local gate = gates[#gates]
+                if not gate or gate.born ~= Time.wave then
+                    gate = {born = Time.wave, units = {}}
+                    gates[#gates + 1] = gate
+                end
+                gate.units[#gate.units + 1] = {shot = shot, x = x, y = y}
             else
                 assert(stage == "record" and x == Player.x and y == Player.y)
                 marks[#marks + 1] = {shot = shot, x = x, y = y}
@@ -82,12 +91,31 @@ function Update()
             local before = Player.hp
             hit(shot)
             local kind = shot.GetVar("type")
-            if kind == "fire" or kind == "aimed_fire" then
+            if kind == "gate_fire" then
+                assert(Player.hp == before - 1 and not Player.isHurting)
+            elseif kind == "fire" or kind == "aimed_fire" then
                 assert(Player.hp == before - 1 and not Player.isHurting)
                 if kind == "fire" then touched = touched + 1 else boltHits = boltHits + 1 end
             else
                 assert(Player.hp == before, "a warning or cooling coal dealt damage")
             end
+        end
+    end
+    for _, gate in ipairs(gates) do
+        local first = gate.units[1]
+        if first.shot.isactive and not gate.hot then
+            local horizontal = first.x ~= gate.units[2].x
+            local opening = 0
+            for i, unit in ipairs(gate.units) do
+                local prev = gate.units[math.max(1, i - 1)]
+                opening = math.max(opening, horizontal and unit.x - prev.x or unit.y - prev.y)
+                if unit.shot.GetVar("type") == "gate_warning" then
+                    assert(unit.shot.x == unit.x and unit.shot.y == unit.y)
+                end
+            end
+            assert(opening >= ({72, 64, 58, 52, 48})[tier], "no traversable opening")
+            gate.hot = first.shot.GetVar("type") == "gate_fire"
+            if gate.hot then assert(Time.wave - gate.born >= ({1.02, 0.94, 0.87, 0.80, 0.74})[tier] - 0.001) end
         end
     end
     for _, bolt in ipairs(bolts) do
@@ -155,12 +183,14 @@ function DefenseEnding()
     assert(sawLead == (tier >= 2), "unexpected lead aim on tier " .. tier)
     for _, bolt in ipairs(bolts) do assert(bolt.flew and not bolt.shot.isactive) end
     if tier >= 3 then assert(verticalShots == trail) end
+    assert(#gates == ({1, 2, 3, 4, 8})[tier])
+    for _, gate in ipairs(gates) do assert(gate.hot and not gate.units[1].shot.isactive) end
     if tier == 5 then
         print("five ember trail tiers verified")
         State("DONE")
     else
         tier, trail, lit, touched, overlap, marks = tier + 1, 0, 0, 0, false, {}
-        bolts, boltHits, movingTargets = {}, 0, 0
+        gates, bolts, boltHits, movingTargets = {}, {}, 0, 0
         sawLead, lastIgnitionRank = false, {}
         lastSide, verticalShots, corner = nil, 0, 1
         Player.hp = Player.maxhp

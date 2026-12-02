@@ -54,6 +54,8 @@ struct Options {
     int frames = -1;
     fs::path script, mod, defaults;
     std::string selectedWave;
+    bool resumeBattle=false, debugBattle=false, castleBattle=false;
+    std::optional<int> practiceTier;
     std::optional<std::string> playerName;
 };
 
@@ -98,6 +100,11 @@ Options parse(int argc, char** argv) {
     for (int i = 3; i < argc; i++) {
         std::string_view arg(argv[i]);
         if (arg == "--window") opts.window = true;
+        else if (arg == "--attack-tier" && opts.encounter && i+1<argc) {
+            std::string_view tier(argv[++i]);
+            if(tier.size()!=1 || tier[0]<'1' || tier[0]>'5') throw std::runtime_error("--attack-tier must be 1 through 5");
+            opts.practiceTier=tier[0]-'0';
+        }
         else if (arg == "--attack" && opts.encounter && i+1<argc) opts.selectedWave=argv[++i];
         else if (arg == "--frames" && i+1 < argc) {
             std::string_view count(argv[++i]);
@@ -116,6 +123,7 @@ Options parse(int argc, char** argv) {
         if(fs::is_directory(dir/"Lua")) opts.mod=dir;
         else opts.mod=packaged?packagedGame/"Mods/Overwork":opts.script.parent_path();
     }
+    if(opts.practiceTier && opts.selectedWave.empty()) throw std::runtime_error("--attack-tier requires --attack");
     if (opts.defaults.empty()) {
         const auto root=opts.mod.parent_path().parent_path();
         if(fs::is_directory(root/"Resources/Default")) opts.defaults=root/"Resources/Default";
@@ -124,7 +132,7 @@ Options parse(int argc, char** argv) {
     }
     if(inferMod && opts.map && !opts.resume) {
         const auto mod=overworldMapMod(opts.script.filename().u8string().c_str());
-        if(!mod.empty()) opts.mod=opts.defaults.parent_path()/"Mods"/fs::u8path(mod);
+        if(!mod.empty()) opts.mod=overworldModRoot(opts.defaults,mod);
     }
     return opts;
 }
@@ -242,6 +250,9 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
     lua_State* L = state.get();
     openModLibraries(L,opt.mod,opt.defaults);
     setString(L,"UTPRModRoot", opt.mod.u8string());
+    lua_pushboolean(L,opt.resumeBattle); lua_setglobal(L,"resumeAsgoreCheckpoint");
+    lua_pushboolean(L,opt.castleBattle); lua_setglobal(L,"fromCastleAudience");
+    lua_pushboolean(L,opt.debugBattle); lua_setglobal(L,"debugBattle");
     setString(L,"UTPRDefaultRoot", opt.defaults.u8string());
     setString(L,"UTPREncounterName",opt.script.stem().u8string());
     registerPlatform(L, opt.battle && !opt.encounter);
@@ -286,6 +297,9 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
             if(!opt.selectedWave.empty()) {
                 if(!listsAttack(L,"possible_attacks",opt.selectedWave) && !listsAttack(L,"practice_attacks",opt.selectedWave))
                     throw std::runtime_error("Attack not listed by encounter: "+opt.selectedWave);
+                if(opt.practiceTier) {
+                    lua_pushinteger(L,*opt.practiceTier); lua_setglobal(L,"practiceTier");
+                }
                 lua_createtable(L,1,0); lua_pushstring(L,opt.selectedWave.c_str()); lua_seti(L,-2,1); lua_setglobal(L,"possible_attacks");
             }
             startEncounter(L);
@@ -334,10 +348,12 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
             if(opt.map) {
                 lua_getglobal(L,"Map"); lua_getfield(L,-1,"GetModToLoad"); lua_remove(L,-2);
                 if(lua_pcall(L,0,1,0)!=LUA_OK) throw std::runtime_error(lua_tostring(L,-1));
-                if(const char* mod=lua_tostring(L,-1); mod && *mod) next.mod=opt.defaults.parent_path()/"Mods"/fs::u8path(mod);
+                if(const char* mod=lua_tostring(L,-1); mod && *mod) next.mod=overworldModRoot(opt.defaults,mod);
                 lua_pop(L,1);
             }
             next.script=sceneFile(next.mod,trip);
+            next.castleBattle=opt.map && !trip.shop && next.mod.filename()=="Overwork" &&
+                             next.script.filename()=="Encounter Asgore.lua";
             if(!trip.shop) {
                 recordBattleOrigin(L,next.mod.filename().u8string());
                 if(trip.noFlee) setRealGlobal("ForceNoFlee",true);
@@ -355,6 +371,8 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
             lua_getglobal(L,"UTPRModRoot");
             registerFiles(L,fs::u8path(lua_tostring(L,-1)));
             lua_pop(L,1);
+            if(next.castleBattle && nav==Navigation::playing && (opt.frames<0 || frames<opt.frames))
+                nav=Navigation::title;
             if(nav==Navigation::restoreSave) {
                 nav=Navigation::playing;
                 loadOverworldSave(L);
@@ -381,7 +399,7 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
         if((opt.encounter || opt.shop) && deathScreenActive(L)) {
             if(opt.encounter) stepEncounter(L,0);
             if(stepDeathScreen(L,dt) && !finishBattleRevival(L))
-                nav=traveler && hasOverworldSave()?Navigation::restoreSave:Navigation::title;
+                nav=traveler && !opt.castleBattle && hasOverworldSave()?Navigation::restoreSave:Navigation::title;
             finishDisplayFrame();
             if(opt.window)showScene(L,opt.mod,opt.defaults,opt.battle,opt.encounter,opt.shop);
             ++frames;
@@ -449,10 +467,13 @@ int application(int argc, char** argv) {
                 if(choice.action==LaunchAction::quit)break;
                 scene=Options{};
                 scene.window=true; scene.mod=options.mod; scene.defaults=options.defaults;
-                scene.battle=scene.encounter=choice.action==LaunchAction::battle;
+                scene.resumeBattle=choice.action==LaunchAction::resumeBattle;
+                scene.debugBattle=choice.action==LaunchAction::debugBattle;
+                scene.battle=scene.encounter=choice.action==LaunchAction::battle || scene.resumeBattle || scene.debugBattle;
                 scene.map=!scene.battle; scene.resume=choice.action==LaunchAction::resume;
-                scene.script=scene.battle?choice.encounter:fs::path("test2");
+                scene.script=scene.battle?choice.encounter:fs::path(choice.action==LaunchAction::castle?"last_corridor":"test2");
                 scene.selectedWave=choice.wave;
+                if(!choice.wave.empty()) scene.practiceTier=choice.practiceTier;
                 if(choice.action==LaunchAction::world) scene.playerName=choice.playerName;
                 if(scene.battle)scene.mod=scene.script.parent_path().parent_path().parent_path();
                 error.clear();
@@ -460,7 +481,7 @@ int application(int argc, char** argv) {
             nav=Navigation::playing;
             try {
                 if(menu && scene.map && !scene.resume)
-                    scene.mod=scene.defaults.parent_path()/"Mods"/fs::u8path(overworldMapMod("test2"));
+                    scene.mod=overworldModRoot(scene.defaults,overworldMapMod(scene.script.u8string().c_str()));
                 run(scene,nav);
             } catch(const std::exception& ex) {
                 if(!menu)throw;

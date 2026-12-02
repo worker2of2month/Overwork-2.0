@@ -1,0 +1,60 @@
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local previous, defeat, practice = @previous@, @defeat@, @practice@
+local stage = math.min(previous, 3) + 1
+local ru = GetLanguage() == "ru"
+local intros = ru and {"Раньше", "оглянулся", "шаги", "петли"} or {"evenings", "looked back", "footsteps", "hinges"}
+local openings = ru and {"Человек", "речь", "открытой", "Имя"} or {"Human", "speech", "door open", "tip of my tongue"}
+local losses = ru and {"", "прикрыл", "левее", "Ты цел"} or {"", "covered", "to your left", "Are you hurt"}
+local create, update, beginSpeech = CreateText, Update, EnemyDialogueStarting
+local page, finishedPage = 0, 0
+local caption, acted, checkedOpening
+deathtext = {}
+
+function CreateText(content, ...)
+    local text = create(content, ...)
+    if GetCurrentState() == "ASGOREINTRO" and type(content) == "string" and content:find("[voice:", 1, true) then
+        assert(finishedPage == page, "the previous caption did not finish typing")
+        page = page + 1
+        caption = text
+        if page == 1 then assert(content:find(intros[stage], 1, true), content) end
+        assert(text.GetTextWidth() <= 620 and text.GetTextHeight() <= 100, content)
+    end
+    return text
+end
+
+function EnemyDialogueStarting()
+    beginSpeech()
+    if acted then
+        local expected = @expectLoss@ and losses[stage] or openings[stage]
+        local firstPage = enemies[1].currentdialogue[1]
+        assert(firstPage:find(expected, 1, true), firstPage)
+        checkedOpening = true
+        for _, line in ipairs(enemies[1].currentdialogue) do
+            local sample = create("[font:monster][instant]" .. line, {0, 0}, 194)
+            assert(sample.GetTextWidth() <= 194 and sample.GetTextHeight() <= 82, line)
+            sample.Remove()
+        end
+    end
+end
+
+function Update()
+    if caption and caption.isactive and caption.lineComplete then finishedPage = page end
+    update()
+    local enemy = enemies[1]
+    if not practice and GetCurrentState() == "ACTIONSELECT" and not acted then
+        assert(finishedPage == 4)
+        acted = true
+        enemy.Call("HandleAttack", 1)
+        State("ENEMYDIALOGUE")
+    elseif practice or GetCurrentState() == "ENEMYDIALOGUE" then
+        if practice then
+            assert(page == 0 and not enemy.rematchSpeech and not enemy.openingAfterDefeat)
+            assert(GetCurrentState() ~= "ASGOREINTRO" and not UI.mercybtn and UI.actbtn.alpha == 0)
+            assert(UI.hatebtn.alpha == 1 and UI.hatebtn.spritename == "UI/LastStand/hate_0")
+        else
+            assert(checkedOpening)
+        end
+        if practice or defeat then Player.Hurt(9999) else State("DONE") end
+        print("rematch dialogue verified")
+    end
+end

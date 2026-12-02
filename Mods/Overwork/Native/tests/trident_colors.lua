@@ -15,42 +15,44 @@ shot.MoveToAbs(Player.absx,Player.absy)
 Player.speed = 120
 Input = {Right=1, Cancel=1}
 shot.SetVar("color",2)
+Player.maxhp = 99
+Player.hp = 99
 local checks = {
     -- Position, movement flag and HP after this frame's real collision.
-    {1,true,19, function() Input.Right=2; Input.Cancel=2; shot.SetVar("color",1) end},
-    {2,true,20, function() Player.SetControlOverride(true); shot.SetVar("color",2) end},
-    {2,true,19, function() Player.SetControlOverride(false) end},
-    {4,true,19, function() Input.Right=0; Input.Cancel=-1 end},
-    {4,false,20, function() shot.SetVar("color",1) end},
-    {4,false,19, function()
+    {1,true,93, function() Input.Right=2; Input.Cancel=2; shot.SetVar("color",1) end},
+    {2,true,99, function() Player.SetControlOverride(true); shot.SetVar("color",2) end},
+    {2,true,93, function() Player.SetControlOverride(false) end},
+    {4,true,93, function() Input.Right=0; Input.Cancel=-1 end},
+    {4,false,99, function() shot.SetVar("color",1) end},
+    {4,false,93, function()
         Player.MoveTo(1000,0)
         shot.MoveToAbs(Player.absx,Player.absy)
         Input.Right=1; Input.Cancel=0
     end},
-    {67,false,19, function() shot.SetVar("color",3) end},
-    {67,false,18, function()
+    {67,false,93, function() shot.SetVar("color",3) end},
+    {67,false,66, function()
         Inventory.SetInventory({"Cowboy Hat"})
         Inventory.UseItem(1)
         AllowPlayerDef(true)
-        Player.hp=19.75
+        Player.hp=98.75
     end},
-    {67,false,19.75 - math.max(1, 4 - math.floor((Player.def + 12)/5)), function()
-        Player.hp=19
+    {67,false,98.75 - math.max(1, 35 - math.floor((Player.def + 12)/5)), function()
+        Player.hp=98
     end},
-    {67,false,19 - math.max(1, 4 - math.floor((Player.def + 12)/5))}
+    {67,false,98 - math.max(1, 35 - math.floor((Player.def + 12)/5))}
 }
 local tick=0
 local function checkRepeatContact(age)
     if age == 1 then
-        assert(Player.hp == 19 and Player.isHurting, "orange must grant recovery")
+        assert(Player.hp == 93 and Player.isHurting, "orange must grant recovery")
         local second = CreateProjectileAbs("px", Player.absx, Player.absy)
         second.SetVar("color",3)
         second.OnHit = OnHit
         shot.SetVar("color",3)
-    elseif Player.hp == 19 then
-        assert(age <= 25 and Player.isHurting, "trident recovery lasted too long")
+    elseif Player.hp == 93 then
+        assert(age <= 10 and Player.isHurting, "trident recovery lasted too long")
     else
-        assert(age >= 25 and Player.hp == 17 and Player.isHurting,
+        assert(age >= 10 and Player.hp == 60 and Player.isHurting,
                "overlapping swings must deal one hit after recovery")
         print("orange, cyan and red swing contacts verified")
         EndWave()
@@ -68,12 +70,12 @@ function Update()
     if not check[4] then
         AllowPlayerDef(false)
         Player.Hurt(0,0)
-        Player.hp = 20
+        Player.hp = 99
         shot.SetVar("color",1)
         return
     end
     Player.Hurt(0,0)
-    Player.hp=20
+    Player.hp=99
     check[4]()
 end
 function EndingWave() RemoveAsgoreSilhouette() end

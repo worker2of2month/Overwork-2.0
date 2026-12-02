@@ -1,23 +1,30 @@
-local recoverySeconds = 0.4
-local protectedHits = {
-    falling = {damage = 2, karma = 1},
-    stream  = {damage = 3, karma = 2},
-    blast   = {damage = 1, karma = 1},
-    trident = {damage = 2, karma = 1},
-    heavy   = {damage = 2, karma = 1},
-    colored = {damage = 1, karma = 1}
+local lightFire = {damage = 1, recovery = 0, ignoreDefense = true, ignites = true}
+local hits = {
+    spark   = lightFire,
+    fire    = lightFire,
+    falling = {damage = 5, recovery = 0.20, ignites = true},
+    stream  = {damage = 4, recovery = 0.24, ignites = true},
+    blast   = {damage = 4, recovery = 0.18, ignites = true},
+    trident = {damage = 5, recovery = 0.25, trident = true},
+    heavy   = {damage = 4, recovery = 0.28},
+    red     = {damage = 33, recovery = 0.28, trident = true},
+    colored = {damage = 6, recovery = 0.15, trident = true}
 }
 
 return function(kind)
-    if kind == "spark" or kind == "fire" then
-        Player.Hurt(1, 0, true)
-        return
-    end
-    local hit = protectedHits[kind]
-    if not hit then return end
+    local hit = hits[kind]
+    if not hit or Player.isHurting then return end
     local before = Player.hp
-    Player.Hurt(hit.damage, recoverySeconds)
-    if Encounter.AddAsgoreKarma and Player.hp < before then
-        Encounter.Call("AddAsgoreKarma", hit.karma)
+    local amount = hit.damage
+    if Encounter and Encounter.ResolveAsgoreMagicHit then
+        amount = Encounter.Call("ResolveAsgoreMagicHit", {kind, amount, hit.trident == true})
+    end
+    Player.Hurt(amount, hit.recovery, hit.ignoreDefense)
+    if hit.trident and Encounter and Encounter.AddAsgoreHate then
+        -- A lethal hit can restore HP for revival inside Hurt. The engine
+        -- clears recovery in that case, so preserve the post-hit state.
+        Encounter.Call("AddAsgoreHate", Player.isHurting and hit.recovery or 0)
+    elseif hit.ignites and Player.hp < before and Encounter and Encounter.IgnitePlayer then
+        Encounter.Call("IgnitePlayer")
     end
 end

@@ -19,12 +19,15 @@ local volleyPhase = 0
 function EnemyDialogueEnding()
     selectWave()
     if nextwaves[1] == "ASGORE_phase1_trident" then
-        assert(attackTier == 4, "practice should select the original trident pattern")
-        if not fourthTier then attackTier = 3 end
+        assert(attackTier == 5, "practice should select the fifth trident tier")
+        attackTier = fourthTier and 4 or 3
+    elseif nextwaves[1] == "ASGORE_phase1_tridentswing_2" then
+        assert(attackTier == 5)
+        attackTier = 3  -- This replay checks the original flash timing.
     end
     if nextwaves[1] ~= "ASGORE_phase1_tridentswing" then return end
     -- Exercise the same animation thresholds when a display tick advances less game time.
-    assert(attackTier == 4, "practice should default to maximum swing difficulty")
+    assert(attackTier == 5, "practice should default to maximum swing difficulty")
     attackTier = swingTier
     Time.timeScale = swingTier == 3 and 0.8 or 1
 end
@@ -120,20 +123,25 @@ function Update()
     if frames == 1 then
         local onHit = wave.OnHit
         wave.OnHit = function(bullet)
-            local before = Player.hp
+            local before, maximum = Player.hp, Player.maxhp
+            local kind = bullet.GetVar("type")
             onHit(bullet)
             contacts = contacts + 1
+            local weapon = wave.scriptname == "ASGORE_phase1_tridentswing" or kind == "1hit" or kind == "red"
+            local lostMax = weapon and Player.hp < before and 1 or 0
+            assert(Player.maxhp == math.max(1, maximum - lostMax), "wrong HATE on " .. wave.scriptname)
             if Player.hp < before then
                 local loss = before - Player.hp
                 if wave.scriptname == "ASGORE_phase1_trident" then
-                    assert(loss == (bullet.GetVar("type") == "1hit" and 2 or bullet.GetVar("type") == "stream" and 3 or 1))
+                    local expected = {["1hit"] = 5, stream = 4, fire = 1}
+                    assert(loss == expected[bullet.GetVar("type")])
                 elseif wave.scriptname == "ASGORE_phase1_tridentswing_2" then
-                    assert(loss == (bullet.GetVar("type") == 1 and 1 or 2))
+                    assert(loss == (bullet.GetVar("type") == 1 and 1 or 33))
                 else
                     local color = bullet.GetVar("color")
-                    assert((color == 1 and not Player.isMoving and loss == 1) or
-                           (color == 2 and Player.isMoving and loss == 1) or
-                           (color == 3 and loss == 2))
+                    assert((color == 1 and not Player.isMoving and loss == 6) or
+                           (color == 2 and Player.isMoving and loss == 6) or
+                           (color == 3 and loss == 33))
                 end
                 damage = damage + loss
             end
@@ -180,10 +188,10 @@ function DefenseEnding()
         if fixedStep then assert(frames == 676) end
     elseif possible_attacks[1] == "ASGORE_phase1_tridentswing" then
         assert(attackSounds.warning_2 and attackSounds.spearswing)
-        assert(singleFlashes == swingTier + 2 and doubleFlashes == ({0, 0, 1, 3})[swingTier])
+        assert(singleFlashes == ({3, 4, 5, 6, 8})[swingTier] and doubleFlashes == ({0, 0, 1, 3, 5})[swingTier])
         assert(singleSwings == singleFlashes and doubleSwings == doubleFlashes)
     end
-    if possible_attacks[1] == "ASGORE_phase1_tridentswing" and swingTier < 4 then
+    if possible_attacks[1] == "ASGORE_phase1_tridentswing" and swingTier < 5 then
         swingTier = swingTier + 1
         singleFlashes, doubleFlashes, singleSwings, doubleSwings = 0, 0, 0, 0
         attackSounds = {}

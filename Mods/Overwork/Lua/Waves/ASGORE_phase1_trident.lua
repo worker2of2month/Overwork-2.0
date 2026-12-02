@@ -11,10 +11,12 @@ local patterns = {
     { windup = 40, throwSpeed = 18, cycle = 94, wallGap = 66, sway = 36, wallPeriod = 175, wallSpeed = 1.5,
       rows = 29, rowInterval = 9, rainSpeed = 2.85, rainGap = 47, sweep = 39, turns = 1.5 },
     { windup = 50, throwSpeed = 16, cycle = 108, wallGap = 64, wallSpeed = 1.45,
-      rows = 22, rowInterval = 6, rainSpeed = 2.45 }
+      rows = 22, rowInterval = 6, rainSpeed = 2.45 },
+    { windup = 45, throwSpeed = 18, cycle = 106, wallGap = 60, wallSpeed = 1.65,
+      rows = 30, rowInterval = 5, rainSpeed = 2.95 }
 }
-local tier = Encounter.attackTier or 4
-local original = tier == 4
+local tier = Encounter.attackTier or 5
+local original = tier >= 4
 local pattern = patterns[tier]
 Encounter.wavetimer = math.huge
 Arena.Resize(150, 150)
@@ -25,7 +27,8 @@ fireballs, FireWall = {}, {}
 local frame, rainFrame, rows = 0, 0, 0
 local direction = 1
 local wallInterval = math.floor(15 / pattern.wallSpeed)
-local windup, throwSpeed, cycle = pattern.windup, pattern.throwSpeed, pattern.cycle
+local extraWarning = Encounter.asgoreTauntedWave and 18 or 0
+local windup, throwSpeed, cycle = pattern.windup + extraWarning, pattern.throwSpeed, pattern.cycle + extraWarning
 local wallGap, retractFrame, retractSpeed = pattern.wallGap, 0, 0
 local emitterHeights = {}
 if original then
@@ -98,14 +101,14 @@ local function rainRow()
 end
 
 local function prepareThrow()
-    direction = not original and tier > 1 and attack_number % 2 == 0 and -1 or 1
+    direction = tier ~= 4 and tier > 1 and attack_number % 2 == 0 and -1 or 1
     local aim = math.max(-44, math.min(44, Player.y))
     if original then
         local step = attack_number - 1
-        windup = pattern.windup - 4 * step
+        windup = pattern.windup - 4 * step + extraWarning
         throwSpeed = pattern.throwSpeed + step
-        cycle = pattern.cycle - 8 * step
-        wallGap = pattern.wallGap - 4 * step
+        cycle = pattern.cycle - 8 * step + extraWarning
+        wallGap = math.max(48, pattern.wallGap - 4 * step)
         retractFrame = 4 + windup + math.ceil(180 / throwSpeed) + 8
         retractSpeed = 7 + step
         aim = Player.y
@@ -156,12 +159,12 @@ function Update()
             end
             if spawntimer >= 4 + windup and bullet then
                 if original then
-                    if spawntimer >= retractFrame then bullet.Move(-retractSpeed, 0)
-                    else bullet.MoveTo(math.min(85, bullet.x + throwSpeed), bullet.y) end
+                    if spawntimer >= retractFrame then bullet.Move(-direction * retractSpeed, 0)
+                    else bullet.MoveTo(direction * math.min(85, direction * bullet.x + throwSpeed), bullet.y) end
                 else
                     bullet.Move(direction * throwSpeed, 0)
                 end
-                if (original and bullet.x <= -100) or
+                if (original and direction * bullet.x <= -100) or
                    (not original and direction * bullet.x > Arena.width / 2 + bullet.sprite.width * tridentScale) then
                     bullet.Remove()
                     bullet = nil

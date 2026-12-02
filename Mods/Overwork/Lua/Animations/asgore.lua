@@ -125,15 +125,14 @@ local ending = {
     {1.16, "tears",   1}
 }
 
--- The first drop breaks on the left cheek. The eyes stay on the player
--- while the second drop falls, then blink briefly before they well up again.
-local tearCycle = {
+-- After the second drop he blinks, then lowers his gaze and holds it.
+local tearsAndBow = {
     {0.00, "tear_left"},       {0.22, "tears"},
     {0.76, "tear_slip"},       {0.87, "tear_fall"}, {0.98, "tear_right"},
     {1.46, "tear_right_slip"}, {1.58, "tear_right_fall"},
-    {1.70, "welling"},         {2.08, "tear_blink"}, {2.18, "welling"}
+    {1.70, "welling"},         {2.08, "tear_blink"}, {2.18, "welling"},
+    {2.85, "lifting"},         {3.00, "lower_3"},    {3.18, "bowed"}
 }
-local tearPeriod = 2.85
 
 local function celAt(sequence, elapsed)
     local frame = 1
@@ -148,7 +147,7 @@ local function endingPose(elapsed)
     local name = pose[2]
     local cryingAt = ending[#ending][1]
     if elapsed >= cryingAt then
-        name = celAt(tearCycle, (elapsed - cryingAt) % tearPeriod)[2]
+        name = celAt(tearsAndBow, elapsed - cryingAt)[2]
     end
     if name ~= endingCel then
         asgoreHead.Set(folder .. "ending/" .. name)
@@ -168,14 +167,18 @@ local fallDuration, firstMemoryAt, memoryDuration = 0.42, 0.70, 1.65
 local riseAt = firstMemoryAt + #memories * memoryDuration + 0.24
 local riseDuration = 0.78
 
+local function removeMemory()
+    if memorySprite then
+        memorySprite.Remove()
+        memorySprite = nil
+    end
+end
+
 local function updateMemory(elapsed)
     local index = math.floor(elapsed / memoryDuration)
     local memory = memories[index + 1]
     if not memory then
-        if memorySprite then
-            memorySprite.Remove()
-            memorySprite = nil
-        end
+        removeMemory()
         return
     end
     local age = elapsed - index * memoryDuration
@@ -219,6 +222,11 @@ local function kneelingPose(depth)
     end
     -- The dress is parented to the shins and carries the whole upper body.
     return -math.floor(46 * depth + 0.5) - asgoreLegs.y
+end
+
+function FinishAsgoreMemories()
+    removeMemory()
+    kneelingPose(0)
 end
 
 local capeFrames = {"cape"}
@@ -572,9 +580,8 @@ function UpdateAsgore(exhausted, finalScene, sceneTime, landedHits)
             stoodUp = rise == 1
         elseif finalScene == "tears" or finalScene == "final" then
             poseTime = ending[#ending][1] + (Time.time - sceneTime)
-        elseif finalScene == "outro" then
-            -- Lower the gaze from the last tear to the bowed cel as the shaft settles.
-            poseTime = math.max(0.36, 1.16 - math.max(0, Time.time - sceneTime - 0.35))
+        elseif finalScene == "bowed" then
+            poseTime = 0.36
         end
         headDrop = endingPose(poseTime)
         -- Hold the armour at its entry position through the nod, then resume breathing from there.

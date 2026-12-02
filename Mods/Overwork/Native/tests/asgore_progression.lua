@@ -7,6 +7,7 @@ local seen, final, lastWave = {}, {}, nil
 local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
                ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true}
 local speeches, heard = {}, {}
+local seenStatuses = {}
 local heardBattleVoice = false
 local bowed, knelt, lifted = false, false, false
 local sawOutro = false
@@ -54,6 +55,13 @@ function Update()
     if state ~= prevState then age, prevState = 0, state end
     age = age + 1
     rawset(Input, "Confirm", 0)
+    if state == "ACTIONSELECT" and age == 1 then
+        assert(encountertext ~= "" and not seenStatuses[encountertext], "repeated action-menu status: "..encountertext)
+        seenStatuses[encountertext] = true
+        local status = CreateText("[instant]* " .. encountertext, {0, 0}, 536)
+        assert(status.GetTextHeight() <= 96, "status does not fit the action menu: "..encountertext)
+        status.Remove()
+    end
     if state == "ACTIONSELECT" or state == "ENEMYSELECT" then
         assert(monster.landedHits < 30, "menu opened during the finale")
         if age == 2 then rawset(Input, "Confirm", 1) end
@@ -82,26 +90,25 @@ function Update()
         end
     elseif state == "DEFENDING" then
         assert(heardBattleVoice, "Asgore's first battle line played without his voice")
-        Player.hp = Player.maxhp
+        -- This replay takes hits deliberately. Give it enough HP to survive
+        -- a red spear even after HATE has reduced the healing cap below 33.
+        Player.ForceHP(99)
         local wave = Wave[1]
         if lastWave ~= wave then
             lastWave = wave
             local name = wave.scriptname
-            local cap = (name == "ASGORE_phase1_tridentswing" or name == "ASGORE_phase1_trident") and 4 or 3
-            if name == "ASGORE_phase1_embertrail" or name == "ASGORE_phase1_tridentshadow" then cap = 5 end
             if monster.landedHits == 30 then
-                assert(bowed and knelt and lifted and attackTier == cap)
+                assert(bowed and knelt and lifted and attackTier == 5)
                 assert(not final[name], "repeated finale pattern")
                 final[name] = true
             else
                 assert((tired[name] == true) == (monster.landedHits >= 20), "wrong deck on hit " .. monster.landedHits)
                 if monster.landedHits == 20 then assert(name == "ASGORE_phase1_drag") end
                 if tired[name] then
-                    cap = 2
                     if monster.landedHits <= 25 then assert(not seen[name], "repeated an opening phase 1.5 attack") end
                 end
                 seen[name] = (seen[name] or 0) + 1
-                assert(attackTier == math.min(cap, seen[name]))
+                assert(attackTier == math.min(5, seen[name]))
             end
         end
     elseif state == "ASGOREBOW" and asgoreLegs.yscale < 0.4 and asgoreHead.spritename:match("/bowed$") then

@@ -1,0 +1,233 @@
+-- Play the HATE menu through the engine. A fixed deck makes Taunt's override
+-- observable and lets the driver place ordinary and red tridents on the soul.
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local swing = "ASGORE_phase1_tridentswing_2"
+possible_attacks = {swing, swing}
+local update, createBar, createText, createSprite, dialog = Update, CreateBar, CreateText, CreateSprite, BattleDialog
+local meter, meterLabel, tutorialButton, tutorialPages, face, speaker
+local ru = GetLanguage() == "ru"
+local tutorialTitle = ru and "Туториал" or "Tutorial"
+
+function CreateBar(...)
+    local bar = createBar(...)
+    if not meter then meter = bar end
+    return bar
+end
+function CreateText(content, ...)
+    local label = createText(content, ...)
+    if meter and not meterLabel and content == "" then meterLabel = label end
+    if type(content) == "string" and content:find(tutorialTitle, 1, true) then tutorialButton = label end
+    if type(content) == "string" and content:match(ru and "Чара$" or "Chara$") then speaker = label end
+    return label
+end
+function BattleDialog(pages, ...)
+    if GetCurrentState() == "ASGOREMAGIC" and type(pages) == "table" and #pages > 1 then
+        tutorialPages = pages
+    end
+    return dialog(pages, ...)
+end
+function CreateSprite(name, ...)
+    local sprite = createSprite(name, ...)
+    if name == "Mugshots/Chara/thinking" then face = sprite end
+    return sprite
+end
+
+local frame = coroutine.yield
+local function press(key)
+    Input[key] = 1
+    frame()
+    frame()
+end
+local function waitFor(state)
+    local deadline = Time.frameCount + 5500
+    while GetCurrentState() ~= state do
+        assert(Time.frameCount < deadline, "waiting for " .. state .. " from " .. GetCurrentState())
+        if GetCurrentState() == "ENEMYDIALOGUE" or GetCurrentState() == "DIALOGRESULT" then
+            Input.Confirm = Time.frameCount % 2
+        end
+        frame()
+    end
+end
+local function charge(expected)
+    assert(AsgoreMagicCharge() == expected, "expected charge " .. expected .. ", got " .. AsgoreMagicCharge())
+    frame() -- Allow the encounter to redraw the meter.
+    assert(math.abs(meter.currentFill - expected/100) < .001 and meter.background.alpha > 0)
+    assert(meter.background.absx > UI.hptext.absx + UI.hptext.GetTextWidth())
+    assert(meter.background.absx + meter.background.width * meter.background.xscale <= 640)
+    assert(meterLabel.absx + meterLabel.GetTextWidth() * meterLabel.xscale <= 640)
+    assert(meterLabel.alpha > 0 and meterLabel.absy + meterLabel.GetTextHeight() * meterLabel.yscale <= Arena.currenty - 5,
+           "charge label overlaps the arena border")
+end
+local function openMenu()
+    waitFor("ACTIONSELECT")
+    SetAction("HATE")
+    press("Confirm")
+    waitFor("ASGOREMAGIC")
+end
+local function selectSpell(id)
+    for i, option in ipairs(AsgoreMagicOptions()) do
+        if option.id == id then
+            for _ = 1, math.floor(i / 2) do press("Down") end
+            if i % 2 == 1 then press("Right") end
+            press("Confirm")
+            return
+        end
+    end
+    error("missing menu option " .. id)
+end
+local function cast(id, cost)
+    openMenu()
+    local before = AsgoreMagicCharge()
+    selectSpell(id)
+    assert(AsgoreMagicCharge() == before - cost, "incorrect cost for " .. id)
+end
+local function defense(expected)
+    waitFor("DEFENDING")
+    local wave = Wave[1]
+    assert(wave.scriptname == (expected or swing), wave.scriptname)
+    if expected == "ASGORE_phase1_trident" then
+        local ordinaryWindup = ({67, 51, 40, 50, 45})[attackTier]
+        while not wave.bullet do frame() end
+        assert(wave.spawntimer == 4 + ordinaryWindup + 18, "Taunt did not extend the telegraph")
+    end
+    wave.Update = function() end
+    return wave
+end
+local function endWave(wave)
+    wave.EndWave()
+    waitFor("ACTIONSELECT")
+end
+local function passTurn()
+    State("ENEMYDIALOGUE")
+    return defense()
+end
+local function hit(wave, kind, expectedDamage)
+    while Player.isHurting do frame() end
+    Player.Heal(999)
+    local hp, limit, before = Player.hp, Player.maxhp, AsgoreMagicCharge()
+    local shot = wave.CreateProjectile("px", Player.x, Player.y)
+    shot.sprite.Scale(40, 40)
+    shot.SetVar("type", kind)
+    frame()
+    assert(Player.hp == hp - expectedDamage and Player.maxhp == limit - 1, "wrong damage for " .. kind)
+    for _ = 1, 3 do frame() end -- Same contact during recovery.
+    assert(AsgoreMagicCharge() == math.min(100, before + 5), "contact reward")
+    shot.Remove()
+end
+local function fight()
+    waitFor("ACTIONSELECT")
+    assert(UI.GetCurrentButton() == "FIGHT")
+    press("Confirm")
+    waitFor("ENEMYSELECT")
+    press("Confirm")
+    waitFor("ATTACKING")
+    for _ = 1, 30 do frame() end
+    press("Confirm")
+    return defense()
+end
+
+local replay = coroutine.create(function()
+    waitFor("ASGOREINTRO")
+    press("Cancel")
+    openMenu()
+    assert(tutorialButton and tutorialButton.isactive and tutorialButton.alpha > 0)
+    assert(not face or not face.isactive)
+    local hp = Player.hp
+    IgnitePlayer()
+    press("Confirm")
+    waitFor("DIALOGRESULT")
+    assert(tutorialPages, "missing Chara tutorial")
+    assert(face and face.isactive and face.alpha > 0, "missing tutorial portrait")
+    assert(speaker and speaker.isactive and speaker.alpha > 0, "missing Chara caption")
+    local story = table.concat(tutorialPages, " ")
+    assert(story:find(ru and "Я " or "I'm Chara", 1, true), "tutorial voice")
+    local topics = ru and {"Очищени", "Брон", "Выдержк", "Насмешк", "Ответный удар", "Холодный"}
+                        or {"Cleanse", "Armor", "Endure", "Taunt", "Counter", "Cold"}
+    for _, topic in ipairs(topics) do assert(story:find(topic, 1, true), topic) end
+    for _, page in ipairs(tutorialPages) do
+        local sample = createText("[font:uidialog][instant]* " .. page, {0, 0}, 536)
+        assert(sample.GetTextWidth() <= 536 and sample.GetTextHeight() <= 100, page)
+        sample.Remove()
+    end
+    for _ = 1, 75 do frame() end
+    assert(Player.hp == hp, "reading tutorial drained HP")
+    waitFor("ASGOREMAGIC")
+    press("Confirm")
+    waitFor("DIALOGRESULT")
+    press("Cancel")
+    waitFor("ASGOREMAGIC")
+    selectSpell("armor")
+    assert(GetCurrentState() == "ASGOREMAGIC" and AsgoreMagicCharge() == 0)
+    press("Cancel")
+    waitFor("ACTIONSELECT")
+    assert(UI.GetCurrentButton() == "HATE" and not face.isactive)
+    charge(0)
+    Inventory.UseItem(4) -- Extinguish the tutorial setup's burn.
+    local wave = defense()
+    for _ = 1, 6 do hit(wave, "red", 33) end
+    Player.hp = 45
+    endWave(wave)
+    charge(40)
+    cast("cleanse", 20)
+    assert(Player.hp == 45 and Player.maxhp == 98, "cleanse should restore five max HP only")
+    endWave(defense())
+    charge(30)
+
+    cast("armor", 30)
+    wave = defense()
+    hit(wave, "red", 17)
+    endWave(wave)
+    wave = passTurn()
+    hit(wave, "red", 17)
+    endWave(wave)
+    wave = passTurn()
+    hit(wave, "red", 33)
+    endWave(wave)
+    charge(45)
+
+    cast("endure", 15)
+    wave = defense()
+    hit(wave, "red", 5)
+    hit(wave, "red", 33)
+    endWave(wave)
+    charge(50)
+
+    cast("taunt", 15)
+    wave = defense("ASGORE_phase1_trident")
+    hit(wave, "1hit", 3)
+    hit(wave, "1hit", 5)
+    endWave(wave)
+    charge(55)
+
+    for _, clean in ipairs({true, false}) do
+        local before = enemies[1].landedHits
+        cast("counter", 25)
+        wave = fight()
+        assert(enemies[1].landedHits == before + 1, "counter consumed the regular FIGHT")
+        if not clean then hit(wave, "red", 33) end
+        endWave(wave)
+        assert(enemies[1].landedHits == before + (clean and 2 or 1), "counter strike result")
+    end
+    charge(30)
+    wave = passTurn()
+    local flame = wave.CreateProjectile("px", Player.x, Player.y)
+    flame.sprite.Scale(40, 40)
+    flame.SetVar("type", 1) -- The tracking swing's ordinary fireball.
+    frame()
+    flame.Remove()
+    local afterContact = Player.hp
+    for _ = 1, 61 do frame() end
+    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 35, "burn added a second hit reward")
+    endWave(wave)
+    for _ = 1, 7 do endWave(passTurn()) end
+    charge(100)
+    print("HATE menu, tutorial, meter and five spells verified", GetLanguage())
+    State("DONE")
+end)
+
+function Update()
+    Input = {}
+    local ok, err = coroutine.resume(replay)
+    assert(ok, debug.traceback(replay, err))
+    update()
+end

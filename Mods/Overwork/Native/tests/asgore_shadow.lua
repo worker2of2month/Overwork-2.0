@@ -2,6 +2,11 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local start, choose, update, finish = EncounterStarting, EnemyDialogueEnding, Update, DefenseEnding
 local tier, signChanges, swept, side, hits = 1, 0, false, nil, 0
 local currentWave, previousPlant, previousTilt, dodgeY, sparkCount, lastAim, vertical
+local ignite, fireHits = IgnitePlayer, 0
+function IgnitePlayer()
+    fireHits = fireHits + 1
+    ignite()
+end
 function EncounterStarting()
     start()
     local hand = SetAsgoreShadowHand
@@ -51,14 +56,18 @@ function Update()
         if tier <= 5 then Player.MoveTo(-92, -57) end
         local hit = wave.OnHit
         wave.OnHit = function(shot)
-            local before = Player.hp
+            local before, previousHits = Player.hp, fireHits
             hit(shot)
             if Player.hp < before then
                 assert(tier == 6 and Time.wave > 2.5,
                        "dodge failed on shadow tier " .. tier .. " at " .. Time.wave)
                 assert(Player.isHurting == (shot.GetVar("type") ~= "spark"))
+                assert(fireHits == previousHits + 1, "fire must ignite once per damaging hit")
+                if shot.GetVar("type") ~= "spark" then assert(before - Player.hp == 4) end
                 assert(math.abs(Player.x) >= Arena.width / 2 - 9)
                 hits = hits + 1
+            else
+                assert(fireHits == previousHits, "harmless contact ignited the player")
             end
         end
     end

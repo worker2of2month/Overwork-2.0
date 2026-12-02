@@ -44,9 +44,10 @@ local difficulties = {
     { single = 3, double = 0, pause = 15, frameTime = 0.060 },
     { single = 4, double = 0, pause = 10, frameTime = 0.047 },
     { single = 5, double = 1, pause = 5,  frameTime = 0.038 },
-    { single = 6, double = 3, pause = 1,  frameTime = 0.03333 }
+    { single = 6, double = 3, pause = 1,  frameTime = 0.03333 },
+    { single = 8, double = 5, pause = 1, frameTime = 0.030 }
 }
-local difficulty = difficulties[Encounter.attackTier or 4]
+local difficulty = difficulties[Encounter.attackTier or 5]
 TimeBetweenBlinks, SpeedOfBlinks = difficulty.pause, difficulty.frameTime
 NumOfStandartBlinks, NumOfComplexBlinks = difficulty.single, difficulty.double
 
@@ -401,7 +402,7 @@ function OnHit(bullet)
     if blinkstage ~= 4 and blinkstage ~= 5 then return end
     local color = bullet.GetVar("color")
     if color == 3 then
-        dealDamage("heavy")
+        dealDamage("red")
     elseif (color == 1 and not Player.isMoving) or (color == 2 and Player.isMoving) then
         dealDamage("colored")
     end

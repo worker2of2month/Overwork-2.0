@@ -1,13 +1,14 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, choose, finish = Update, EnemyDialogueEnding, DefenseEnding
 local tier, frames = 1, 0
+local leaveCoverAt = {4.2, 4.2, 3.65, 3.52, 3.42}
 local minX, maxX, minY, maxY, baseY
 local observed = {}
 local volleys
 
 function EnemyDialogueEnding()
     choose()
-    assert(attackTier == 2 and enemies[1].exhausted and enemies[1].landedHits == 20)
+    assert(attackTier == 5 and enemies[1].exhausted and enemies[1].landedHits == 20)
     attackTier = tier
 end
 
@@ -43,7 +44,7 @@ function Update()
             if Player.hp < before then
                 local kind = p.GetVar("type")
                 assert(kind, "a warning dealt damage")
-                if kind == "front" then assert(Time.wave > 4.2, "fire passed through solid cover") end
+                if kind == "front" then assert(Time.wave >= leaveCoverAt[tier], "fire passed through solid cover") end
                 observed[kind] = true
             end
         end
@@ -73,7 +74,7 @@ function Update()
     if wave.scriptname == "ASGORE_phase1_bellows" and math.abs(Player.y - baseY) > 10 then observed.wind = true end
     if wave.scriptname == "ASGORE_phase1_cavein" then
         -- First sweep: stand downstream of the middle rock. Second sweep: stand in the open.
-        Player.MoveTo(70, Time.wave < 4.2 and 38 or 62)
+        Player.MoveTo(70, Time.wave < leaveCoverAt[tier] and 38 or 62)
     end
     Player.hp = Player.maxhp
 end
@@ -82,21 +83,24 @@ function DefenseEnding()
     finish()
     assert(frames > 300)
     if possible_attacks[1] == "ASGORE_phase1_drag" then
-        assert(maxX - minX >= 100 and (maxY - minY > 50) == (tier == 2))
+        assert(maxX - minX >= 100 and (maxY - minY > 50) == (tier >= 2))
     elseif possible_attacks[1] == "ASGORE_phase1_ricochet" then
         assert(#volleys.pending == 0)
-        assert(volleys.launch == (tier == 1 and 15 or 21) and volleys.impact == (tier == 1 and 30 or 81))
-        assert(volleys.echo == (tier == 1 and 0 or 36), "delayed fan missing or on the wrong tier")
+        local impacts = 3 * ({2, 3, 3, 4, 5})[tier]
+        local fan = ({5, 5, 7, 7, 9})[tier]
+        local echoes = tier == 1 and 0 or impacts * (fan - 1)
+        assert(volleys.launch == 3 * ({5, 7, 7, 9, 9})[tier] and volleys.impact == impacts * fan + echoes)
+        assert(volleys.echo == echoes, "delayed fan missing or on the wrong tier")
     elseif possible_attacks[1] == "ASGORE_phase1_bellows" then
         assert(observed.wind, "breathing did not move the soul")
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
         assert(observed.front, "the wave failed to hit an exposed soul")
     end
-    if tier == 2 then
-        print("completed both phase 1.5 variants of " .. possible_attacks[1])
+    if tier == 5 then
+        print("completed five phase 1.5 variants of " .. possible_attacks[1])
         State("DONE")
     else
-        tier, frames, observed = 2, 0, {}
+        tier, frames, observed = tier + 1, 0, {}
         State("ENEMYDIALOGUE")
     end
 end

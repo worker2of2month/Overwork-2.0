@@ -1,0 +1,60 @@
+#include "asgore_checkpoint.hpp"
+#include "profile.hpp"
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <limits>
+#include <sstream>
+
+namespace {
+auto checkpointPath() { return profileDirectory()/"asgore-phase-1-5.sav"; }
+constexpr char signature[]="UTPR-Asgore-1";
+constexpr char openingSignature[]="UTPR-Asgore-Opening-1";
+}
+
+std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
+    const auto path=checkpointPath();
+    std::error_code ec;
+    if(std::filesystem::file_size(path,ec)>65536 || ec) return {};
+    std::ifstream in(path,std::ios::binary);
+    AsgoreCheckpoint save;
+    auto& p=save.player;
+    int count;
+    std::string version;
+    if(!(in>>version) || (version!=signature && version!=openingSignature) ||
+       !(in>>p.level>>p.hp>>p.maxhp>>save.attack>>p.defense>>p.exp>>p.gold>>save.speed
+           >>save.attempt>>save.hate>>save.burning>>save.burnElapsed
+           >>std::quoted(p.name)>>std::quoted(p.weapon)>>std::quoted(p.armor)>>count)) return {};
+    if(p.level<1 || p.level>99 || !std::isfinite(p.hp) || p.hp<=0 || p.hp>999 ||
+       !std::isfinite(p.maxhp) || p.maxhp<1 || p.maxhp>999 || std::floor(p.maxhp)!=p.maxhp ||
+       !std::isfinite(save.speed) || save.attempt<1 || save.burning<0 || save.burning>1 ||
+       !std::isfinite(save.burnElapsed) || save.burnElapsed<0 || count<0 || count>8) return {};
+    save.opening=version==openingSignature;
+    for(int i=0;i<count;++i) {
+        std::string item;
+        if(!(in>>std::quoted(item)) || item.empty()) return {};
+        p.items.push_back(item);
+    }
+    in>>std::ws;
+    if(!in.eof()) {
+        std::string field;
+        if(!(in>>field>>save.charge) || field!="charge" || save.charge<0 || save.opening) return {};
+        in>>std::ws;
+        if(!in.eof()) return {};
+    }
+    return save;
+}
+
+void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
+    const auto& p=save.player;
+    std::ostringstream out;
+    out<<std::setprecision(std::numeric_limits<double>::max_digits10)
+       <<(save.opening?openingSignature:signature)<<'\n'<<p.level<<' '<<p.hp<<' '<<p.maxhp<<' '<<save.attack<<' '<<p.defense
+       <<' '<<p.exp<<' '<<p.gold<<' '<<save.speed<<'\n'
+       <<save.attempt<<' '<<save.hate<<' '<<save.burning<<' '<<save.burnElapsed<<'\n'
+       <<std::quoted(p.name)<<' '<<std::quoted(p.weapon)<<' '<<std::quoted(p.armor)<<'\n'
+       <<p.items.size()<<'\n';
+    for(const auto& item:p.items) out<<std::quoted(item)<<'\n';
+    if(save.charge>0 && !save.opening) out<<"charge "<<save.charge<<'\n';
+    writeProfileFile(checkpointPath(),out.str());
+}

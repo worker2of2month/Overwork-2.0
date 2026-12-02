@@ -6,10 +6,19 @@ local presets = {
     hard = {
         pointWarning = 0.68, fallTime = 0.20, dropInterval = 1.32, dropCount = 16, sparkSpeed = 290,
         laneInterval = 3.96, laneWarning = 0.92, streamSpeed = 620, followUpInterval = 1.32
+    },
+    expert = {
+        pointWarning = 0.63, fallTime = 0.19, dropInterval = 1.16, dropCount = 18, sparkSpeed = 315,
+        laneInterval = 3.65, laneWarning = 0.85, streamSpeed = 665, followUpInterval = 1.27, volleys = 5
+    },
+    master = {
+        pointWarning = 0.58, fallTime = 0.18, dropInterval = 1.02, dropCount = 21, sparkSpeed = 335,
+        laneInterval = 3.40, laneWarning = 0.79, streamSpeed = 710, followUpInterval = 1.24, volleys = 6
     }
 }
-local settings = presets[Encounter.fireballsDifficulty or "normal"]
-assert(settings, "Unknown fireballsDifficulty (expected easy, normal or hard)")
+local names = {"easy", "normal", "hard", "expert", "master"}
+local settings = assert(presets[names[Encounter.attackTier] or Encounter.fireballsDifficulty or "normal"], "Unknown fireballs difficulty")
+local volleys = settings.volleys or 4
 Encounter.wavetimer = math.huge
 Arena.Resize(216, 180)
 Arena.MoveTo(Arena.x, Arena.y - 12, true, false)
@@ -138,7 +147,7 @@ function Update()
             pointMarker, falling = nil, nil
         end
     end
-    local mainVolley = lanesStarted < 4 and elapsed >= nextLane
+    local mainVolley = lanesStarted < volleys and elapsed >= nextLane
     local followUp = followUpAt and elapsed >= followUpAt
     if not laneMarker and (mainVolley or followUp) then
         laneX = Player.x < -laneWidth / 2 and -laneWidth or (Player.x > laneWidth / 2 and laneWidth or 0)
@@ -161,7 +170,7 @@ function Update()
         laneMarker = nil
         blastWave(laneX)
     end
-    if round == #dropPoints and not pointMarker and lanesStarted == 4 and not followUpAt and not laneMarker and #flying == 0 then
+    if round == #dropPoints and not pointMarker and lanesStarted == volleys and not followUpAt and not laneMarker and #flying == 0 then
         EndWave()
     end
 end

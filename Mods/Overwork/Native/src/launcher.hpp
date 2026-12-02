@@ -2,12 +2,13 @@
 #include <filesystem>
 #include <string>
 
-enum class LaunchAction { battle, world, resume, title, quit };
+enum class LaunchAction { castle, battle, resumeBattle, debugBattle, world, resume, title, quit };
 struct LaunchChoice {
     LaunchAction action=LaunchAction::quit;
     std::filesystem::path encounter;
     std::string wave;
     std::string playerName;
+    int practiceTier = 5;
 };
 
 LaunchChoice showLauncher(const std::filesystem::path& mod,const std::filesystem::path& defaults,

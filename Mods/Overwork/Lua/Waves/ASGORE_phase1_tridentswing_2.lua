@@ -32,54 +32,18 @@ local tempPLYx = nil
 local eyeflashStatus = false
 -- от сложности
 
-local fireballsSpeedEasy = 1.25
-local amountOfAttacksEasy = 5
-local delayAfterHitEasy = 100
-local speedMultiplierEasy = 1.7
-local amountOfSpaceBetweenEasy = 8
-local blueSpeedEasy = 3.5
-
--- Уровень сложности: Бодренько
-local fireballsSpeedAlr = 2.15
-local amountOfAttacksAlr = 4
-local delayAfterHitAlr = 78
-local speedMultiplierAlr = 2.2
-local amountOfSpaceBetweenAlr = 7
-local blueSpeedAlr = 4
-
--- Уровень сложности: "СПАСИ МЕНЯ МАМА!"
-local fireballsSpeedIWantToGoHome = 2.5
-local amountOfAttacksIWantToGoHome = 4 -- math.random(3,5) для случайного выбора между 3 и 5
-local delayAfterHitIWantToGoHome = 50
-local speedMultiplierIWantToGoHome = 3
-local amountOfSpaceBetweenIWantToGoHome = 6
-local blueSpeedIWantToGoHome = 5
-
--- Временная хрень
-local currentDifficulty = ({"easy", "alr", "I wanna go home"})[Encounter.attackTier or 3]
-
-if currentDifficulty == "easy" then
-    fireballsSpeed = fireballsSpeedEasy
-    amountOfAttacks = amountOfAttacksEasy
-    delayAfterHit = delayAfterHitEasy
-    speedMultiplier = speedMultiplierEasy
-    amountOfSpaceBetween = amountOfSpaceBetweenEasy
-    blue.speed = blueSpeedEasy
-elseif currentDifficulty == "alr" then
-    fireballsSpeed = fireballsSpeedAlr
-    amountOfAttacks = amountOfAttacksAlr
-    delayAfterHit = delayAfterHitAlr
-    speedMultiplier = speedMultiplierAlr
-    amountOfSpaceBetween = amountOfSpaceBetweenAlr
-    blue.speed = blueSpeedAlr
-elseif currentDifficulty == "I wanna go home" then
-    fireballsSpeed = fireballsSpeedIWantToGoHome
-    amountOfAttacks = amountOfAttacksIWantToGoHome
-    delayAfterHit = delayAfterHitIWantToGoHome
-    speedMultiplier = speedMultiplierIWantToGoHome
-    amountOfSpaceBetween = amountOfSpaceBetweenIWantToGoHome
-    blue.speed = blueSpeedIWantToGoHome
-end
+local profiles = {
+    { fire = 1.25, slams = 3, recovery = 100, tracking = 1.7, spacing = 8, soulSpeed = 3.5 },
+    { fire = 2.15, slams = 4, recovery = 78,  tracking = 2.2, spacing = 7, soulSpeed = 4 },
+    { fire = 2.50, slams = 4, recovery = 50,  tracking = 3.0, spacing = 6, soulSpeed = 5 },
+    { fire = 2.78, slams = 5, recovery = 47,  tracking = 3.1, spacing = 5.7, soulSpeed = 5 },
+    { fire = 3.05, slams = 6, recovery = 43,  tracking = 3.2, spacing = 5.4, soulSpeed = 5 }
+}
+local profile = profiles[Encounter.attackTier or 5]
+fireballsSpeed, amountOfAttacks = profile.fire, profile.slams
+delayAfterHit, speedMultiplier = profile.recovery, profile.tracking
+amountOfSpaceBetween = profile.spacing
+blue.speed = profile.soulSpeed
 
 --константы
 local fireballsMaxAmount = 30 -- 480 (размер арены) \ 16 (16x16 - спрайт файерболла); по 15 с каждой стороны
@@ -113,7 +77,7 @@ Encounter["wavetimer"] = math.huge
 local Asgore = CreateAsgoreSilhouette()
 
 local Trident = CreateProjectileAbs("asgore_phase1/attack/asgore_spear", 320, 360, "Top")
-Trident.SetVar("type", "heavy")
+Trident.SetVar("type", "red")
 Trident.sprite.Scale(0.9, 0.9)
 Trident.sprite.alpha32 = 0
 Trident.ppcollision = true
@@ -157,7 +121,7 @@ function AttackStagePreparing()
 
 
     if Trident.y <= 240 then
-        Trident.y = math.min(Trident.y + 10 - speedMultiplier * 3, 241)
+        Trident.y = math.min(Trident.y + math.max(1, 10 - speedMultiplier * 3), 241)
     else
         Trident.x = Trident.x + adjustment
         Asgore.x = Asgore.x + adjustment
@@ -173,7 +137,7 @@ function AttackStagePreparing()
             eyeflash.SetAnchor(0.5, 0)
             eyeflash.Scale(1, 1)
             eyeflash.MoveToAbs(Asgore.absx + 13, Asgore.absy + 40)
-            eyeflash.SetAnimation({"asgore_phase1/attack/normal_eyeflash1", "asgore_phase1/attack/eyeflash1", "asgore_phase1/attack/eyeflash3", "asgore_phase1/attack/eyeflash3","asgore_phase1/attack/normal_eyeflash3", "asgore_phase1/attack/normal_eyeflash4", "asgore_phase1/attack/normal_eyeflash5", "asgore_phase1/attack/normal_eyeflash5", "empty"}, 0.15 - 0.04 * speedMultiplier)
+            eyeflash.SetAnimation({"asgore_phase1/attack/normal_eyeflash1", "asgore_phase1/attack/eyeflash1", "asgore_phase1/attack/eyeflash3", "asgore_phase1/attack/eyeflash3","asgore_phase1/attack/normal_eyeflash3", "asgore_phase1/attack/normal_eyeflash4", "asgore_phase1/attack/normal_eyeflash5", "asgore_phase1/attack/normal_eyeflash5", "empty"}, math.max(0.030, 0.15 - 0.04 * speedMultiplier))
             eyeflashStatus = true
         else
             if eyeflash.currentframe == 9 then

@@ -1,5 +1,6 @@
 local M = {}
-M.repeatAttack = (Encounter.attackTier or 1) >= 2
+M.tier = Encounter.attackTier or 1
+M.repeatAttack = M.tier >= 2
 M.gold = {1, 0.76, 0.26}
 M.white = {1, 1, 1}
 M.art = "asgore_phase1/attack/forge/"

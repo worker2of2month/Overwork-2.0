@@ -42,10 +42,16 @@ function Update()
         wave.EndingWave = function() waveEnds = waveEnds + 1; ending() end
         local hit = wave.OnHit
         wave.OnHit = function(bullet)
-            if not Player.isHurting then Player.hp = 1 end
+            -- Isolate the lethal spear from the fire walls in this wave.
+            if bullet.GetVar("type") ~= "1hit" then return end
+            local cap = Player.maxhp
+            local accepted = not Player.isHurting
+            if accepted then Player.hp = 1 end
             inHit = true
             hit(bullet)
             inHit = false
+            assert(Player.maxhp == cap - (accepted and 1 or 0),
+                   "a lethal trident hit must count once even when HP is restored")
             if deaths == 1 then
                 assert(Player.hp == 4 and Player.isHurting)
                 assert(bullet.isactive and #Wave == 1)
@@ -70,7 +76,7 @@ function EnteringState(next, old)
     if deaths == 2 and next == "ACTIONSELECT" then
         assert(old == "DEFENDING" and GetCurrentState() == old, "revival lost the interrupted state")
         assert(defenseEnds == 0)
-        assert(Player.hp == Player.maxhp and #Wave == 0)
+        assert(Player.hp == Player.maxhp and Player.maxhp == 97 and #Wave == 0)
         assert(Arena.currentwidth == 565 and Arena.currentheight == 130)
     end
 end

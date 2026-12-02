@@ -1,8 +1,9 @@
-local pages = {
-    {1.7, "Раньше по вечерам я считал\nудары колокола.", "In the evenings, I used to count\nthe strokes of the bell."},
-    {5.9, "Один удар - пора гасить огни.\nДва - кто-то возвращается домой.", "One stroke - lights out.\nTwo - someone was coming home."},
-    {11.1, "Столько лет прошло...\nА я всё жду второго.", "After all these years...\nI still wait for the second."},
-    {15.4, "Я всё ещё слушаю, дитя.", "I'm still listening, child."}
+local cueTimes = {1.7, 5.9, 11.1, 15.4}
+local firstIntro = {
+    {"Раньше по вечерам я считал\nудары колокола.", "In the evenings, I used to count\nthe strokes of the bell."},
+    {"Один удар - пора гасить огни.\nДва - кто-то возвращается домой.", "One stroke - lights out.\nTwo - someone was coming home."},
+    {"Столько лет прошло...\nА я всё жду второго.", "After all these years...\nI still wait for the second."},
+    {"Я всё ещё слушаю, дитя.", "I'm still listening, child."}
 }
 
 local function ease(t)
@@ -10,30 +11,73 @@ local function ease(t)
     return t * t * (3 - 2 * t)
 end
 
-return function(cloak, reveal)
+local function startButtonBreak(setBattleButtons)
+    local act, mercy, item = UI.actbtn, UI.mercybtn, UI.itembtn
+    local actX, mercyX, itemX = act.absx, mercy.absx, item.absx
+    local age, shattered, finalItemX = 0, false, nil
+    UI.Hide(true)
+    for _, button in ipairs({UI.fightbtn, act, item, mercy}) do button.alpha = 1 end
+
+    return function()
+        age = age + Time.dt
+        local skip = Input.Cancel == 1
+        if age < 0.75 and not skip then
+            local shake = math.floor(3 * ease((age - 0.35) / 0.4) * math.sin(age * 85))
+            act.absx, mercy.absx = actX + shake, mercyX - shake
+            return false
+        end
+        if not shattered then
+            act.absx, mercy.absx = actX, mercyX
+            if not skip then
+                Audio.PlaySound("heartbeatbreaker", 0.65)
+                act.Dust(false)
+                mercy.Dust(false)
+            end
+            shattered = true
+        end
+        if age < 2.55 and not skip then return false end
+        if not finalItemX then
+            setBattleButtons()
+            finalItemX = item.absx
+        end
+        local arrival = skip and 1 or ease((age - 2.55) / 0.4)
+        item.absx = itemX + (finalItemX - itemX) * arrival
+        UI.hatebtn.alpha = arrival
+        if age < 3.25 and not skip then return false end
+        UI.Hide(true)
+        return true
+    end
+end
+
+return function(cloak, reveal, pages, setBattleButtons)
+    pages = pages or firstIntro
     local elapsed, page = 0, 0
     local caption, lastLanguage, heart
     local x, y = cloak.x, cloak.y
     local backgroundAlpha = UI.background.alpha
-    UI.Hide(true)
+    local updateButtons = startButtonBreak(setBattleButtons)
     UI.background.alpha = 0
     Arena.Hide()
-    cloak.alpha = 0.12
+    cloak.alpha = 0
 
     return function(lang)
+        if updateButtons then
+            if not updateButtons() then return false end
+            updateButtons = nil
+        end
         local before = elapsed
         elapsed = elapsed + Time.dt
         if Input.Cancel == 1 and elapsed < 18.2 then elapsed = 18.2 end
         local function crossed(time) return before < time and elapsed >= time end
         if crossed(0.32) and elapsed < 18.2 then Audio.PlaySound("asgore_intro_bell", 0.7) end
         if elapsed < 18.2 then
-            while page < #pages and elapsed >= pages[page + 1][1] do
+            while page < #cueTimes and elapsed >= cueTimes[page + 1] do
                 page = page + 1
                 lastLanguage = nil
             end
             if page > 0 and lang ~= lastLanguage then
                 if caption then caption.Remove() end
-                local line = pages[page][lang == "ru" and 2 or 3]
+                local line = pages[page][lang == "ru" and 1 or 2]
                 caption = CreateText("[font:uidialog][voice:v_fluffybuns]" .. line, {0, 113}, 620, "Top")
                 caption.HideBubble()
                 caption.progressmode = "none"

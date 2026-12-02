@@ -65,7 +65,7 @@ end
 local finish = EndingWave
 function EndingWave()
     assert(right and left and flashes >= 2, "tracking did not reach both sides")
-    assert(impacts == 4 and not impactFrame, "all four impacts must finish their camera shake")
+    assert(impacts == 6 and not impactFrame, "all six impacts must finish their camera shake")
     assert(math.abs(body.absx-320)<.001,"body did not return to center")
     finish()
     assert(not body.isactive and not weapon.isactive, "attack sprites survived the wave")

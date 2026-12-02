@@ -2,8 +2,12 @@ local P = require "TiredPatterns"
 local Flames = require "RicochetFlames"
 P.arena(212, 144)
 local spear, carried, notches, legs, sparks
-local windup = P.repeatAttack and 0.85 or 1.15
-local speed = P.repeatAttack and 292 or 246
+local tier = P.tier
+local windup = ({1.15, 0.85, 0.80, 0.75, 0.69})[tier] + (Encounter.asgoreTauntedWave and 0.30 or 0)
+local speed = ({246, 292, 311, 333, 355})[tier]
+local rebounds = ({2, 3, 3, 4, 5})[tier]
+local launchCount = ({5, 7, 7, 9, 9})[tier]
+local fanSize = ({5, 5, 7, 7, 9})[tier]
 local exitTime, entryTime = 0.36, 0.32
 local awayTime = P.repeatAttack and 0.10 or 0.22
 local turnTime = exitTime + awayTime + entryTime
@@ -26,7 +30,7 @@ local function begin(round)
     local side = round % 2 == 1 and 1 or -1
     -- Reflect a straight ray against the top and bottom; the marked contact
     -- points have equal horizontal spacing for equal vertical distances.
-    local bounces = P.repeatAttack and 3 or 2
+    local bounces = rebounds
     local stride = 232 / bounces
     local path = {{x = -126 * side, y = 0}}
     notches, legs, sparks = {}, {}, {}
@@ -85,11 +89,11 @@ local function scatter(point)
     local aim = math.atan(Player.y - point.y, Player.x - point.x)
     local turn = (aim - inward + math.pi) % (2 * math.pi) - math.pi
     aim = inward + math.max(-0.49, math.min(0.49, turn))
-    local spacing = 0.43
-    fireFan(point.x, point.y, aim, 5, spacing, 0.44, 146)
+    local spacing = 1.72 / (fanSize - 1)
+    fireFan(point.x, point.y, aim, fanSize, spacing, 0.44, 146 + math.max(0, tier - 2) * 9)
     if P.repeatAttack then
-        -- Four later shots thread the four spaces in the first fan.
-        fireFan(point.x, point.y, aim, 4, spacing, 0.96, 166)
+        -- The delayed fan threads the openings between the first shots.
+        fireFan(point.x, point.y, aim, fanSize - 1, spacing, 0.96, 166 + math.max(0, tier - 2) * 9)
     end
     wake:burst(Arena.currentx + point.x, Arena.currenty + 5 + Arena.currentheight / 2 + point.y, 20)
 end
@@ -151,7 +155,7 @@ local function tick(t, prev)
         local castX, castY = heldFlameOrigin(carried.sprite)
         local x, y = castX - Arena.currentx, castY - (Arena.currenty + 5 + Arena.currentheight / 2)
         local aim = math.atan(Player.y - y, Player.x - x)
-        fireFan(x, y, aim, P.repeatAttack and 7 or 5, 0.14, 0.27, P.repeatAttack and 212 or 181, true)
+        fireFan(x, y, aim, launchCount, 0.14, 0.27, ({181, 212, 225, 238, 251})[tier], true)
         wake:burst(castX, castY, 24)
         Audio.PlaySound("bwoar", 0.44)
     end

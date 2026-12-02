@@ -1,7 +1,9 @@
 local P = require "TiredPatterns"
 P.arena(224, 152)
 local stamps
-local delay = P.repeatAttack and 0.82 or 1.03
+local tier = P.tier
+local delay = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
+local stampCount = ({2, 3, 3, 4, 5})[tier]
 local hotFrames = {P.art .. "prong_glow0", P.art .. "prong_glow1"}
 local function stamp(side, lane, reach, vertical)
     local edge = vertical and 76 or 112
@@ -32,18 +34,26 @@ end
 local function begin(round)
     local side = round % 2 == 1 and 1 or -1
     local y = math.max(-34, math.min(34, Player.y))
-    local reach = P.repeatAttack and 170 or 145
+    local reach = ({145, 170, 179, 185, 190})[tier]
     stamps = {stamp(side, y, reach), stamp(-side, -y, reach)}
     if P.repeatAttack then
         stamps[3] = stamp(-side, math.max(-62, math.min(62, Player.x)), 136, true)
     end
+    if tier >= 4 then stamps[4] = stamp(side, -math.max(-62, math.min(62, Player.x)), 140, true) end
+    if tier == 5 then stamps[5] = stamp(side, -y, reach) end
     Audio.PlaySound("trident_pickup", 0.65)
 end
 local function tick(round, t, prev)
     for i, teeth in ipairs(stamps) do
         local offset = (i - 1) * (delay + 0.35)
         local age = t - offset
-        if age >= 0 then
+        if tier >= 3 and stamps[i + 2] and age >= 2 * (delay + 0.35) then
+            if not teeth.cooled then
+                teeth.cooled = true
+                for _, p in ipairs(teeth) do p.SetVar("type", false); p.sprite.alpha = 0 end
+                for _, rivet in ipairs(teeth.rivets) do rivet.alpha = 0 end
+            end
+        elseif age >= 0 then
             local hot = age >= delay
             if hot and prev < offset + delay then
                 Audio.PlaySound("hammerhit", 0.7)
@@ -66,5 +76,5 @@ local function tick(round, t, prev)
     P.pose(side * swing * 11, side * swing * 10, -5 * swing)
 end
 
-Update = P.play(3, (P.repeatAttack and 3 or 2) * (delay + 0.35) + 0.80, begin, tick)
+Update = P.play(3, stampCount * (delay + 0.35) + 0.80, begin, tick)
 EndingWave, OnHit = P.clear, P.hit

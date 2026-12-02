@@ -1,0 +1,47 @@
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local update, create = Update, CreateSprite
+local skipAt = "@skip_at@"
+local memory, kneeling, pressed, lastWave
+local frame, wave = 0, 0
+local patterns = {"trident", "tridentswing_2", "fireballs", "embertrail", "tridentshadow", "tridentswing"}
+
+function CreateSprite(name, ...)
+    local sprite = create(name, ...)
+    if name:match("^asgore_phase1/monsters/") then memory = sprite end
+    if name == "asgore_phase1/ending/kneeling" then kneeling = sprite end
+    return sprite
+end
+
+function Update()
+    frame = frame + 1
+    local state = GetCurrentState()
+    if pressed then
+        assert(state == "DEFENDING" or state == "ASGOREOUTRO", "skip did not go directly to defense")
+    end
+    local cut = state == "ENEMYDIALOGUE" and (kneeling and "tears" or "speech")
+    if state == "ASGOREBOW" and kneeling then
+        if not kneeling.isactive then cut = "rise"
+        elseif memory and memory.isactive then cut = "memory" end
+    end
+    local skip = not pressed and cut == skipAt
+    rawset(Input, "Cancel", skip and 1 or 0)
+    rawset(Input, "Confirm", state == "ENEMYDIALOGUE" and frame % 6 == 0 and 1 or 0)
+    if skip then pressed = true end
+    update()
+    if state == "DEFENDING" then
+        Player.ForceHP(99)
+        if Wave[1] ~= lastWave then
+            lastWave, wave = Wave[1], wave + 1
+            assert(pressed and lastWave.scriptname == "ASGORE_phase1_" .. patterns[wave])
+            if wave == 1 then
+                assert(not (memory and memory.isactive) and not (kneeling and kneeling.isactive))
+                assert(asgoreFeet.alpha == 1 and asgoreLegs.yscale == 1 and asgoreCape.yscale == 1)
+                assert(asgoreHead.spritename == "asgore_phase1/ending/bowed", "skipping replayed the tears")
+            end
+        end
+    elseif state == "ASGOREOUTRO" then
+        assert(wave == #patterns)
+        print("completed six waves after skipping " .. skipAt)
+        State("DONE")
+    end
+end

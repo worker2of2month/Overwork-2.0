@@ -16,6 +16,7 @@ function RefreshLanguage()
 end
 
 local lines = {
+    [0] = {"Дрогнула рука? У меня тоже.", "Did your hand shake? Mine did, too."},
     [1] = {
         {"Человек... Ты ведь понимаешь, почему я не могу тебя пропустить?",
          "Там, за Барьером, сейчас кто-то будит своих детей.",
@@ -25,9 +26,9 @@ local lines = {
          "I'm all that stands between you and the rest of the world."}
     },
     [2] = {
-        {"Я ненавижу тебя за то, что ты сделал с моим народом.",
+        {"Я [lettereffect:shake,1]ненавижу[lettereffect:none] тебя за то, что ты сделал с моим народом.",
          "Здесь, в этом зале, я обещал им, что они ещё увидят солнце."},
-        {"I hate you for what you did to my people.",
+        {"I [lettereffect:shake,1]hate[lettereffect:none] you for what you did to my people.",
          "Here in this hall I promised them they'd see the sun again."}
     },
     [3] = {"Ты всё смотришь мне за плечо. Да, Барьер там.", "You keep looking over my shoulder. Yes, that's the barrier."},
@@ -39,7 +40,12 @@ local lines = {
     [6] = {"Если бы дело было только во мне, я бы опустил трезубец.", "If it were only my life at stake, I'd lower my trident."},
     [7] = {"Что ты сделаешь, когда выйдешь к людям?", "What will you do when you reach the surface?"},
     [8] = {"Там увидят ребёнка и протянут тебе руку.", "Someone will see a child and reach out a hand."},
-    [9] = {"Я тоже подал руку девочке, когда она спросила дорогу домой.", "I held out my paw once, to a girl who asked for the way home."},
+    [9] = {
+        {"Я тоже подал руку девочке, когда она спросила дорогу домой.",
+         "А лицо у неё было совсем как у тебя.[w:5] Особенно глаза."},
+        {"I held out my paw once, to a girl who asked for the way home.",
+         "Her face looked so much like yours.[w:5] The eyes, especially."}
+    },
     [10] = {
         {"Мы так и шли через весь дворец.", "У самых дверей она сказала мне спасибо."},
         {"We walked through the whole palace hand in hand.", "At the very last door, she thanked me."}
@@ -47,7 +53,7 @@ local lines = {
     [11] = {"Как же мне теперь просить тебя поверить мне на слово?", "How can I ask you to take my word for anything now?"},
     [12] = {"Давай попробуем вот что. Отведи оружие в сторону.", "Let's try something. Turn your weapon aside."},
     [13] = {"Я подожду, дитя.", "I'll wait, child."},
-    [14] = {"Нет?.. Ториэль знала бы, что ещё тебе сказать.", "No? Toriel would have known what to say next."},
+    [14] = {"Нет?..[w:7] Тори знала бы, что ещё тебе сказать.", "No?[w:7] Tori would have known what to say next."},
     [15] = {"А я, видишь, опять смотрю на сосуды.", "And here I am, looking at those vessels again."},
     [16] = {"Шесть душ под стеклом. Я мог принять их силу.", "Six souls under glass. I could have taken their power."},
     [17] = {"Если мне не хватит сил, за это заплатят те, наверху.", "If my strength fails, the people up there will pay for it."},
@@ -59,14 +65,15 @@ local lines = {
         {"Крышку я так и не поднял. Только шепнул сквозь стекло...", "Если когда-нибудь встретите моих, передайте..."},
         {"I never lifted the lid. I just whispered through the glass...", "If you ever see my children, tell them..."}
     },
-    [20] = {"Скажите, что папа... Дальше я не смог.", "Tell them their dad... That was as far as I got."},
+    [20] = {"Скажите, что [lettereffect:shake,1]папа[lettereffect:none]...[w:10] Дальше я не смог.",
+            "Tell them their [lettereffect:shake,1]dad[lettereffect:none]...[w:10] That was as far as I got."},
     [21] = {"У самых дверей та девочка тоже позвала папу. Тихонько так.", "At that last door, the little girl called for her dad, too. So softly."},
     [22] = {"Я тоже обернулся. Мне так хотелось, чтобы он вошёл.", "I looked back, too. How I wished he'd come through that door."},
     [23] = {"У тех детей, за Барьером, тоже есть отцы.", "The children beyond the barrier have fathers, too."},
     [24] = {"Мне их даже не предупредить. Так далеко мой голос не дойдёт.", "I can't even warn them. My voice won't carry that far."},
     [25] = {"Я когда-то объявил людям войну. Они об этом даже не знают.", "I declared war on humankind once. They don't even know."},
     [26] = {"Пусть так и будет. Эта война останется под горой.", "Let it stay that way. This war ends under the mountain."},
-    [27] = {"Этот медальон... У моего сына был такой же.", "That locket... My son had one just like it."},
+    [27] = {"Этот медальон...[w:6] У моего сына был такой же.", "That locket...[w:6] My son had one just like it."},
     [28] = {"А ты о ком думаешь, когда берёшь его в руку?", "Who do you think of when you hold it in your hand?"},
     [29] = {
         {"Теперь я вижу, сколько в тебе решимости.",
@@ -101,6 +108,7 @@ unescape = true
 -- A timed-out strike skips BeforeDamageValues. A resolved strike can also heal for one HP.
 local resolvedDamage
 local guarding = false
+local counterStrike = false
 local previousMissText
 function BeforeDamageCalculation()
     guarding = exhausted and GetCurrentState() == "ATTACKING" and Encounter.StartAsgoreGuard ~= nil
@@ -123,15 +131,21 @@ function BeginFinalDialogue()
         "Завтра там, наверху, снова разбудят детей.",
         "Я бы хотел, чтобы и тебя кто-нибудь позвал к завтраку.",
         "Прости, дитя. К Барьеру я тебя не пропущу.",
-        "А здесь, под горой... Мне ведь больше некого защищать.",
+        "А здесь, под горой...[w:6] Мне ведь больше [lettereffect:shake,1]некого[lettereffect:none] защищать.",
         "Несмотря на всё...[w:8] пфф...[w:12] я всё ещё стою здесь..."
     } or {
         "Tomorrow they'll wake their children up there again.",
         "I wish someone would call you down to breakfast, too.",
         "Forgive me, child. I can't let you reach the barrier.",
-        "Down here... there's no one left for me to protect.",
+        "Down here...[w:6] there's [lettereffect:shake,1]no one[lettereffect:none] left for me to protect.",
         "After everything...[w:8] huff...[w:12] I'm still standing here..."
     }
+end
+
+function LandAsgoreCounter()
+    if counterStrike or landedHits >= 30 then return end
+    counterStrike = true
+    Player.ForceAttack(1, 1)
 end
 
 function HandleAttack(attackstatus)
@@ -148,13 +162,17 @@ function HandleAttack(attackstatus)
         Encounter.Call("PlayAsgoreMissSplit")
     end
     guarding = false
-    if timedOut then
-        currentdialogue = {russian() and "Дрогнула рука? У меня тоже." or "Did your hand shake? Mine did, too."}
-    elseif landedHits == 30 then
+    local turn = timedOut and 0 or landedHits
+    if turn == 30 then
         BeginFinalDialogue()
     else
-        local speech = lines[landedHits][russian() and 1 or 2]
+        local entry = (turn == 1 and openingAfterDefeat) or (rematchSpeech and rematchSpeech[turn]) or lines[turn]
+        local speech = entry[russian() and 1 or 2]
         currentdialogue = type(speech) == "table" and speech or {speech}
+    end
+    if counterStrike then
+        counterStrike = false
+        Encounter.Call("FinishAsgoreCounter")
     end
 end
 

@@ -1,0 +1,12 @@
+#pragma once
+#include "travel.hpp"
+#include <optional>
+
+struct AsgoreCheckpoint {
+    Traveler player;
+    int attack=0, attempt=0, burning=0, charge=0;
+    bool hate=false, opening=false;
+    double speed=120, burnElapsed=0;
+};
+std::optional<AsgoreCheckpoint> readAsgoreCheckpoint();
+void writeAsgoreCheckpoint(const AsgoreCheckpoint&);

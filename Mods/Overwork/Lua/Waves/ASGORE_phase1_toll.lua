@@ -2,11 +2,13 @@ local P = require "TiredPatterns"
 P.arena(214, 146)
 local rings, elapsed, nextBeat = {}, 0, 0.1
 local beat = 0
-local windup = P.repeatAttack and 0.78 or 0.98
-local speed = P.repeatAttack and 146 or 123
-local interval = P.repeatAttack and 1.22 or 1.95
+local tier = P.tier
+local windup = ({0.98, 0.78, 0.73, 0.68, 0.63})[tier]
+local speed = ({123, 146, 156, 169, 182})[tier]
+local interval = ({1.95, 1.22, 1.16, 1.08, 1.00})[tier]
+local rotation = ({0, 0.33, 0.42, 0.51, 0.62})[tier]
 local origins = {{-77, -45}, {74, 43}, {-72, 43}, {76, -44}}
-local count = P.repeatAttack and 7 or 5
+local count = ({5, 7, 8, 9, 10})[tier]
 
 local function warn()
     beat = beat + 1
@@ -57,7 +59,7 @@ function Update()
         else
             local stride = r < 32 and 3 or (r < 75 and 2 or 1)
             -- On repeat, alternate the direction of the turn. The gold tips turn with the gap.
-            local twist = P.repeatAttack and ring.spin * 0.33 * P.ease(ring.age / (windup + 1.15)) or 0
+            local twist = ring.spin * rotation * P.ease(ring.age / (windup + 1.15))
             for _, s in ipairs(ring.parts) do
                 local angle = s.angle + twist
                 s.p.MoveTo(ring.x + math.cos(angle) * r, ring.y + math.sin(angle) * r)
@@ -66,7 +68,7 @@ function Update()
                 s.p.sprite.Scale(size, size)
                 local visible = s.edge or s.index % stride == 0
                 s.p.sprite.alpha = visible and (hot and 1 or 0.55 + 0.4 * P.ease(ring.age / windup)) or 0
-                s.p.SetVar("type", visible and hot and "heavy" or false)
+                s.p.SetVar("type", visible and hot and "stream" or false)
                 if s.core then
                     local scale = size * (s.edge and 1.05 or 1.12)
                     s.core.Scale(scale, scale)

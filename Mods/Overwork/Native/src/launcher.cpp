@@ -1,4 +1,5 @@
 #include "launcher.hpp"
+#include "asgore_checkpoint.hpp"
 #include "png_image.hpp"
 #include "intro.hpp"
 #include "platform.hpp"
@@ -19,8 +20,8 @@
 
 namespace fs=std::filesystem;
 namespace {
-enum class Screen { home, mods, encounters, attacks, settings, pause, error };
-enum class Action { direct, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
+enum class Screen { home, debug, mods, encounters, attacks, settings, pause, error };
+enum class Action { direct, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
                     language, volume, fullscreen, scale, wasd, safeMode, discord, spelling, resumeGame, title, attacks, selectAttack,
                     resetReal, resetAlMighty, eraseSave };
 bool resetsData(Action action) {
@@ -114,6 +115,10 @@ class Menu {
     Screen page,returnPage;
     std::vector<Row> rows;
     int selected=0,first=0;
+    int practiceTier=5;
+    bool adjustableAttack(const Row& row) const {
+        return row.enabled && row.action==Action::selectAttack && row.name!="ASGORE_phase1_final";
+    }
     std::string error;
     Settings prefs;
     std::optional<bool> spelling;
@@ -135,15 +140,22 @@ class Menu {
         case Screen::home: {
             auto encounters=entries(mod/"Lua/Encounters",false);
             fs::path initial=mod/"Lua/Encounters/Encounter Asgore.lua";
+            const bool canResume=fs::is_regular_file(initial) && readAsgoreCheckpoint().has_value();
             if(!fs::is_regular_file(initial) && !encounters.empty()) initial=encounters.front();
+            rows={{Action::settings,uiText("Settings","Настройки"),""},
+                  {Action::resumeBattle,uiText("Resume","Продолжить"),"",canResume,initial},
+                  {Action::direct,uiText("New Game","Новая игра"),"",!encounters.empty(),initial},
+                  {Action::debug,uiText("Debug","Отладка"),""}};
+            break;
+        }
+        case Screen::debug: {
             const bool saved=hasOverworldSave();
-            rows={{Action::direct,uiText("Start battle","Начать бой"),"",!encounters.empty(),initial},
-                  {Action::attacks,uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
-                  {Action::resumeSave,uiText("Continue","Продолжить"),"",saved},
+            rows={{Action::attacks,uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
+                  {Action::resumeSave,uiText("Continue","Продолжить"),"Overworld",saved},
                   {Action::newGame,saved?uiText("Save menu","Меню сохранения"):uiText("New game","Новая игра"),"Overworld"},
                   {Action::browse,alternateLabels?"MDO LITS":uiText("Select encounter","Выбор боя"),""},
-                  {Action::settings,alternateLabels?"OPSHUNZ":uiText("Settings","Настройки"),""},
-                  {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""}};
+                  {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""},
+                  {Action::back,uiText("Back","Назад"),""}};
             break;
         }
         case Screen::mods:
@@ -258,6 +270,7 @@ class Menu {
     std::string header() const {
         switch(page) {
         case Screen::home:return "UTPRmaster";
+        case Screen::debug:return uiText("Debug","Отладка");
         case Screen::mods:return alternateLabels?"MDO LITS":uiText("Select mod","Выбор мода");
         case Screen::attacks:return uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)");
         case Screen::encounters:return uiText("Select encounter","Выбор боя");
@@ -311,8 +324,11 @@ class Menu {
         }
         if(rows.size()>visible) label(std::to_string(selected+1)+" / "+std::to_string(rows.size()),510,150,14,dim);
         DrawRectangle(42,422,555,1,Color{73,63,54,255});
-        const char* hint=uiText("Z / Enter  Select     X  Back","Z / Enter  Выбрать     X  Назад");
-        if(page==Screen::settings && !resetsData(rows[selected].action)) hint=uiText("< >  Change     X  Back","< >  Изменить     X  Назад");
+        std::string hint=uiText("Z / Enter  Select     X  Back","Z / Enter  Выбрать     X  Назад");
+        if(adjustableAttack(rows[selected]))
+            hint=std::string(uiText("< >  Level ", "< >  Уровень "))+std::to_string(practiceTier)+
+                 uiText("/5     Z  Select     X  Back", "/5     Z  Выбрать     X  Назад");
+        else if(page==Screen::settings && !resetsData(rows[selected].action)) hint=uiText("< >  Change     X  Back","< >  Изменить     X  Назад");
         else if(resetNotice && !resetDone) hint=uiText("Z / Enter  Confirm     X  Back","Z / Enter  Подтвердить     X  Назад");
         label(hint,43,441,16,dim);
         EndMode2D();EndDrawing();
@@ -387,10 +403,18 @@ public:
                     } else adjust(selectedRow.action,delta?delta:(click && x<320?-1:1));
                     continue;
                 }
+                if(delta && adjustableAttack(selectedRow))
+                    practiceTier=std::clamp(practiceTier+delta,1,5);
                 if(!activate||!selectedRow.enabled)continue;
                 switch(selectedRow.action) {
-                case Action::direct: case Action::selectBattle:return {LaunchAction::battle,selectedRow.path};
-                case Action::selectAttack:return {LaunchAction::battle,selectedRow.path,selectedRow.name};
+                case Action::direct:
+                    if(mod.filename()=="Overwork" && selectedRow.path.filename()=="Encounter Asgore.lua")
+                        return {LaunchAction::castle,{}};
+                    return {LaunchAction::battle,selectedRow.path};
+                case Action::resumeBattle:return {LaunchAction::resumeBattle,selectedRow.path};
+                case Action::debug:switchTo(Screen::debug);break;
+                case Action::selectBattle:return {LaunchAction::debugBattle,selectedRow.path};
+                case Action::selectAttack:return {LaunchAction::debugBattle,selectedRow.path,selectedRow.name,{},practiceTier};
                 case Action::attacks:switchTo(Screen::attacks);break;
                 case Action::newGame: {
                     if(IsMusicValid(music)) StopMusicStream(music);
@@ -402,7 +426,7 @@ public:
                     }
                     if(result.action!=LaunchAction::title) return result;
                     if(IsMusicValid(music)) PlayMusicStream(music);
-                    switchTo(Screen::home);
+                    switchTo(Screen::debug);
                     ignoreBack=true;
                     break;
                 }
@@ -415,6 +439,7 @@ public:
                 case Action::settings:returnPage=page;switchTo(Screen::settings);break;
                 case Action::back:
                     if(page==Screen::encounters)switchTo(Screen::mods);
+                    else if(page==Screen::mods || page==Screen::attacks)switchTo(Screen::debug);
                     else if(page==Screen::settings || page==Screen::error)switchTo(returnPage);
                     else switchTo(Screen::home);
                     break;

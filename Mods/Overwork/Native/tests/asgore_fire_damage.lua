@@ -1,31 +1,49 @@
-local karma = 0
+local ignitions = 0
 Encounter = {
-    AddAsgoreKarma = function(amount) karma = karma + amount end,
-    Call = function(name, amount) Encounter[name](amount) end
+    IgnitePlayer = function() ignitions = ignitions + 1 end,
+    Call = function(name) Encounter[name]() end
 }
 local damage = require "AsgoreDamage"
+local frame = 0
+
+local function checkHit(kind, hpLoss, ignitionCount)
+    local hp, before = Player.hp, ignitions
+    damage(kind)
+    assert(Player.hp == hp - hpLoss and ignitions == before + ignitionCount,
+           kind .. " contact at frame " .. frame)
+end
 
 function Update()
-    Player.def = 0
-    AllowPlayerDef(true)
-    local start = Player.hp
-    damage("fire")
-    damage("spark")
-    assert(Player.hp == start - 2 and not Player.isHurting and karma == 0,
-           "each light contact must cost exactly one HP even at low defense")
-
-    AllowPlayerDef(false)
-    damage("falling")
-    assert(Player.hp == start - 4 and Player.isHurting and karma == 1)
-    damage("stream")
-    damage("fire")
-    damage("spark")
-    assert(Player.hp == start - 4 and Player.isHurting and karma == 1,
-           "protected contacts must neither damage the player nor add karma")
-
-    Player.Hurt(0, 0)
-    damage("stream")
-    assert(Player.hp == start - 7 and Player.isHurting and karma == 3)
-    print("fire contact damage, recovery and karma verified")
-    EndWave()
+    frame = frame + 1
+    if frame == 1 then
+        Player.def = 0
+        AllowPlayerDef(true)
+        checkHit("warning", 0, 0)
+        checkHit("fire", 1, 1)
+        checkHit("spark", 1, 1)
+        assert(not Player.isHurting)
+        AllowPlayerDef(false)
+        checkHit("falling", 5, 1)
+        checkHit("stream", 0, 0)
+        assert(Player.isHurting)
+    elseif frame == 14 then
+        checkHit("spark", 1, 1)
+        checkHit("fire", 1, 1)
+    elseif frame == 15 then
+        checkHit("fire", 1, 1)
+        checkHit("stream", 4, 1)
+    elseif frame == 28 then
+        -- Invulnerability also prevents ignition.
+        checkHit("fire", 0, 0)
+    elseif frame == 32 then
+        checkHit("fire", 1, 1)
+        Encounter = nil
+        checkHit("fire", 1, 0)
+        Player.hp = Player.maxhp
+        Encounter = {IgnitePlayer = function() error("physical hit ignited the player") end,
+                     Call = function(name) Encounter[name]() end}
+        checkHit("trident", 5, 0)
+        print("fire contact damage, recovery and ignition verified")
+        EndWave()
+    end
 end

@@ -1563,7 +1563,7 @@ void loadNPC(lua_State *L, World &w, SceneActor &a) {
     if (a.script == "none") return;
     fs::path rel = fs::u8path(a.script);
     if(rel.extension()!=".lua") rel+=".lua";
-    const auto modPath=w.defaults.parent_path()/"Mods"/fs::u8path(w.maps.at(w.map).mod)/"Lua"/"Events"/rel;
+    const auto modPath=overworldModRoot(w.defaults,w.maps.at(w.map).mod)/"Lua"/"Events"/rel;
     const auto defaultPath=w.defaults/"Lua"/"Events"/rel;
     const auto& path=fs::is_regular_file(modPath)?modPath:defaultPath;
     if (!fs::is_regular_file(path))
@@ -1743,7 +1743,7 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
         return a.y>b.y;
     });
     settings.visited=true;
-    const auto modRoot=w.defaults.parent_path()/"Mods"/fs::u8path(settings.mod);
+    const auto modRoot=overworldModRoot(w.defaults,settings.mod);
     changeModRoot(L,modRoot);
     setRealGlobal("ModFolder",settings.mod);
     if(entry==MapEntry::direct) {
@@ -2160,6 +2160,13 @@ std::string overworldMapMod(const char *name) {
     if(!(f>>keyword>>std::quoted(music)>>std::quoted(mod)) || keyword!="map")
         throw std::runtime_error("cannot read imported overworld map: "+std::string(name));
     return mod;
+}
+fs::path overworldModRoot(const fs::path& defaults,const std::string& mod) {
+    const auto resources=defaults.parent_path();
+    const auto relative=fs::path("Mods")/fs::u8path(mod);
+    if(resources.filename()=="Resources" && fs::is_directory(resources.parent_path()/relative))
+        return resources.parent_path()/relative;
+    return resources/relative;
 }
 bool isParallelOverworldPage(lua_State* L) {
     auto& w=world(L);

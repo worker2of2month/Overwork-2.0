@@ -3,10 +3,12 @@ local damage = require "AsgoreDamage"
 P.arena(216, 144)
 local rocks, dust, front, side
 local fires = {}
-local sweepAt = 2.40
-local duration = 0.96
-local returnAt = sweepAt + duration + 1.02
-local endSweep = (P.repeatAttack and returnAt or sweepAt) + duration
+local tier = P.tier
+local sweepAt = ({2.40, 2.40, 2.23, 2.14, 2.06})[tier]
+local duration = ({0.96, 0.96, 0.86, 0.80, 0.72})[tier]
+local rest = ({1.02, 1.02, 0.95, 0.90, 0.84})[tier]
+local sweeps = ({1, 2, 2, 3, 3})[tier]
+local endSweep = sweepAt + (sweeps - 1) * (duration + rest) + duration
 
 local function begin(round)
     side = P.repeatAttack and round % 2 == 0 and -1 or 1
@@ -75,9 +77,10 @@ local function tick(round, t, prev)
             Audio.PlaySound("hammerhit", 0.38)
         end
     end
-    local returning = P.repeatAttack and t >= sweepAt + duration
-    local direction = returning and -side or side
-    local launch = returning and returnAt or sweepAt
+    -- Flip the preview as the previous front exits, so cover is readable during the rest.
+    local pass = math.max(0, math.min(sweeps - 1, math.floor((t - sweepAt + rest) / (duration + rest))))
+    local direction = pass % 2 == 1 and -side or side
+    local launch = sweepAt + pass * (duration + rest)
     local coverLight = P.ease((t - launch + 0.85) / 0.45) * (1 - P.ease((t - endSweep) / 0.35))
     for _, rock in ipairs(rocks) do
         local edge = direction * Arena.currentwidth / 2

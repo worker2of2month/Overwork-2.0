@@ -1,4 +1,5 @@
 #pragma once
+#include <filesystem>
 #include <string>
 #include <vector>
 struct lua_State;
@@ -22,6 +23,7 @@ bool advanceSceneFade(lua_State*,bool toBlack,double elapsed);
 void beginSceneFade(lua_State*,bool toBlack);
 float sceneFadeOpacity(lua_State*);
 std::string overworldMapMod(const char*);
+std::filesystem::path overworldModRoot(const std::filesystem::path& defaults,const std::string& mod);
 void pushRealGlobals(lua_State*);
 void clearRealGlobals();
 bool consumeRealGlobal(const char* key);

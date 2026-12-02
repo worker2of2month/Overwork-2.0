@@ -63,7 +63,7 @@ if(UNIX)
     target_link_libraries(lua53 PUBLIC m ${CMAKE_DL_LIBS})
 endif()
 
-add_executable(UTPRmaster src/main.cpp src/launcher.cpp src/settings.cpp src/platform.cpp src/display.cpp src/files.cpp src/globals.cpp src/audio.cpp src/script.cpp src/png_image.cpp
+add_executable(UTPRmaster src/main.cpp src/launcher.cpp src/asgore_checkpoint.cpp src/settings.cpp src/platform.cpp src/display.cpp src/files.cpp src/globals.cpp src/audio.cpp src/script.cpp src/png_image.cpp
     src/input.cpp src/input_win32.cpp src/battle.cpp src/overworld.cpp src/dialogue.cpp src/encounter.cpp src/inventory.cpp src/items.cpp
     src/ui.cpp src/shop.cpp src/shaders.cpp src/masks.cpp src/death.cpp src/presence.cpp src/resource_path.cpp src/name_entry.cpp src/intro.cpp)
 target_compile_features(UTPRmaster PRIVATE cxx_std_17)
@@ -165,7 +165,7 @@ if(BUILD_TESTING)
         ${projectile_test_args} --frames 180)
     foreach(attack IN ITEMS ASGORE_phase1_tridentswing ASGORE_phase1_tridentswing_2 ASGORE_phase1_trident)
         add_test(NAME ${attack} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore.lua"
-            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ${attack} --frames 3000)
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ${attack} --frames 5200)
         set_tests_properties(${attack} PROPERTIES PASS_REGULAR_EXPRESSION "Completed ${attack} in [0-9]+ defense frames")
         add_test(NAME interrupt_${attack} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/death/trident_interrupt.lua"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ${attack} --frames 2500)
@@ -174,6 +174,22 @@ if(BUILD_TESTING)
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ${attack} --frames 600)
         set_tests_properties(pause_${attack} PROPERTIES PASS_REGULAR_EXPRESSION "resumed original ${attack}")
     endforeach()
+    foreach(pattern IN ITEMS trident tridentswing_2 fireballs)
+        add_test(NAME asgore_practice_tiers_${pattern} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_practice_tiers.lua"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --attack-tier 1 --frames 13500)
+        set_tests_properties(asgore_practice_tiers_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "completed all five practice tiers")
+    endforeach()
+    add_test(NAME asgore_hate COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_hate.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_trident --frames 2000)
+    set_tests_properties(asgore_hate PROPERTIES PASS_REGULAR_EXPRESSION "trident hits, HATE cap, healing and Cold verified")
+    foreach(lang IN ITEMS en ru)
+        add_test(NAME asgore_magic_${lang} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_magic.lua"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
+        set_tests_properties(asgore_magic_${lang} PROPERTIES PASS_REGULAR_EXPRESSION "HATE menu, tutorial, meter and five spells verified[ \t]+${lang}")
+    endforeach()
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_magic_ru")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_magic_ru/settings.ini"
+        "UTPRmaster settings 1\nvolume=0\nfullscreen=0\nwasd=1\nscale=1\nsafeMode=0\nlanguage=1\n")
     add_test(NAME asgore_tracking COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_tracking.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 2100)
     set_tests_properties(asgore_tracking PROPERTIES PASS_REGULAR_EXPRESSION "red spear, eye and moving body verified in both directions")
@@ -185,8 +201,8 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_shadow PROPERTIES PASS_REGULAR_EXPRESSION "stationary, alternating and sweeping shadows verified")
     foreach(pattern IN ITEMS ricochet bellows brand toll cavein drag)
         add_test(NAME asgore_tired_${pattern} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_tired.lua"
-            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --frames 3800)
-        set_tests_properties(asgore_tired_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "completed both phase 1.5 variants of ASGORE_phase1_${pattern}")
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --frames 11000)
+        set_tests_properties(asgore_tired_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "completed five phase 1.5 variants of ASGORE_phase1_${pattern}")
     endforeach()
     add_test(NAME asgore_rounds COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rounds.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 10300)
@@ -194,15 +210,26 @@ if(BUILD_TESTING)
     add_test(NAME asgore_progression COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_progression.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 65000)
     set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "30 strikes, tears and six consecutive finale patterns verified")
+    add_test(NAME asgore_rematches COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+        "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
+    add_test(NAME asgore_checkpoint COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+        "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_checkpoint.cmake)
     add_test(NAME asgore_bowed_dodge COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_bowed_dodge.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 1700)
     set_tests_properties(asgore_bowed_dodge PROPERTIES PASS_REGULAR_EXPRESSION "bowed timeout dodge and trident block verified")
     add_test(NAME asgore_music COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_music.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 1400)
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 1600)
     set_tests_properties(asgore_music PROPERTIES PASS_REGULAR_EXPRESSION "Asgore music transition verified")
     add_test(NAME asgore_final_practice COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_final_practice.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
     set_tests_properties(asgore_final_practice PROPERTIES PASS_REGULAR_EXPRESSION "standalone finale completed all six patterns")
+    foreach(skip_at IN ITEMS speech memory rise tears)
+        set(skip_test "${CMAKE_CURRENT_BINARY_DIR}/final-skip/${skip_at}.lua")
+        configure_file(tests/asgore_final_skip.lua.in "${skip_test}" @ONLY)
+        add_test(NAME asgore_final_skip_${skip_at} COMMAND UTPRmaster encounter "${skip_test}"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_final --frames 12000)
+        set_tests_properties(asgore_final_skip_${skip_at} PROPERTIES PASS_REGULAR_EXPRESSION "completed six waves after skipping ${skip_at}")
+    endforeach()
     add_test(NAME asgore_buttons COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_buttons.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 240)
     set_tests_properties(asgore_buttons PROPERTIES PASS_REGULAR_EXPRESSION "three Asgore buttons and MERCY replacement verified")
@@ -248,8 +275,11 @@ if(BUILD_TESTING)
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 210)
     set_tests_properties(trident_colors PROPERTIES PASS_REGULAR_EXPRESSION "orange, cyan and red swing contacts verified")
     add_test(NAME asgore_fire_damage COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_fire_damage.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 2)
-    set_tests_properties(asgore_fire_damage PROPERTIES PASS_REGULAR_EXPRESSION "fire contact damage, recovery and karma verified")
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 32)
+    set_tests_properties(asgore_fire_damage PROPERTIES PASS_REGULAR_EXPRESSION "fire contact damage, recovery and ignition verified")
+    add_test(NAME asgore_burn COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_burn.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_fireballs --frames 2000)
+    set_tests_properties(asgore_burn PROPERTIES PASS_REGULAR_EXPRESSION "burn timing, health bar and Cold verified")
     add_test(NAME dialogue COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/dialogue.lua" --frames 240)
     add_test(NAME text_parent COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/text_parent.lua" --frames 2)
     set_tests_properties(text_parent PROPERTIES PASS_REGULAR_EXPRESSION "text position, glyph rotation, detachment and removal verified")
@@ -417,6 +447,11 @@ if(BUILD_TESTING)
             -DMAP_FILE=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets/test4.map -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}
             "-DGAME_ROOT=${utpr_game_root}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/npc/mk_replay.cmake)
         set_tests_properties(mk_bridge PROPERTIES SKIP_REGULAR_EXPRESSION "Install the overworld assets")
+    endif()
+    if(EXISTS "${utpr_game_root}/../ow-assets/last_corridor.map")
+        add_test(NAME castle_audience_and_retry COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+            "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/castle.cmake)
     endif()
     add_test(NAME checkpoint_respawn COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR} "-DGAME_DEFAULT=${utpr_game_root}/Default"
