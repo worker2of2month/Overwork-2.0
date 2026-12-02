@@ -2363,7 +2363,7 @@ void beginWorldDeath(lua_State* L,std::optional<std::vector<std::string>> pages,
     if(w.modal==Modal::death) return;
     recordPlayerPosition(L,w);
     recordOriginMap(w);
-    startOverworldDeathScreen(L,w.avatar.x-cameraLeft(w),w.avatar.y+16-cameraBottom(w),w.player.name,std::move(pages),track);
+    startOverworldDeathScreen(L,w.avatar.x-cameraLeft(w),w.avatar.y+16-cameraBottom(w),std::move(pages),track);
     w.player.hp=w.player.maxHP();
     w.modal=Modal::death;
 }

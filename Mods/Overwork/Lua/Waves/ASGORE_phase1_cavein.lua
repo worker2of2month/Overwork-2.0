@@ -1,7 +1,8 @@
 local P = require "TiredPatterns"
 local damage = require "AsgoreDamage"
+local effects = require "TridentEffects"
 P.arena(216, 144)
-local rocks, dust, front, side
+local rocks, dust, side, checkedPass
 local fires = {}
 local tier = P.tier
 local sweepAt = ({2.40, 2.40, 2.23, 2.14, 2.06})[tier]
@@ -10,10 +11,24 @@ local rest = ({1.02, 1.02, 0.95, 0.90, 0.84})[tier]
 local sweeps = ({1, 2, 2, 3, 3})[tier]
 local endSweep = sweepAt + (sweeps - 1) * (duration + rest) + duration
 
+-- Eye positions on the bowed head, relative to its centred anchor.
+local head = Encounter.GetVar("asgoreHead")
+local eyes = {}
+for i, x in ipairs({55, 79}) do
+    local glint = effects.create("asgore_phase1/attack/normal_eyeflash2", "BelowArena")
+    glint.SetParent(head)
+    glint.SetAnchor(0.5, 0.5)
+    glint.MoveTo(x, 52)
+    glint.Scale(0.65, 0.65)
+    glint.color = P.gold
+    glint.alpha = 0
+    eyes[i] = glint
+end
+
 local function begin(round)
     side = P.repeatAttack and round % 2 == 0 and -1 or 1
     rocks, dust, fires = {}, {}, {}
-    front = -124 * side
+    checkedPass = nil
     local rows = round % 2 == 0 and {42, -37, 4} or {-39, 38, 0}
     for i = 1, 3 do
         local x = ((i - 2) * 55 + (round % 3 - 1) * 8) * side
@@ -42,11 +57,10 @@ local function begin(round)
     Misc.ShakeScreen(5, 2, false)
 end
 
-local function sheltered(x, y, direction)
+local function shelterRock(x, y, direction)
     for _, rock in ipairs(rocks) do
-        if direction * (x - rock.x) > 0 and math.abs(y - rock.y) <= 13 then return true end
+        if not rock.broken and direction * (x - rock.x) > 0 and math.abs(y - rock.y) <= 13 then return rock end
     end
-    return false
 end
 
 local function tick(round, t, prev)
@@ -58,9 +72,12 @@ local function tick(round, t, prev)
     for _, rock in ipairs(rocks) do
         local fall = math.min(1, math.max(0, (t - rock.at) / 0.43))
         local y = 93 + (rock.y - 93) * fall * fall
-        local crumble = P.ease((t - endSweep) / 0.4)
+        local breakAt = rock.breakAt or endSweep
+        rock.broken = t >= breakAt
+        local crumble = P.ease((t - breakAt) / 0.4)
         rock.slab.y = y - 10 * crumble
-        local age = t - (t >= endSweep and endSweep or rock.at + 0.43)
+        rock.slab.sprite.alpha = 1 - crumble
+        local age = t - (rock.broken and breakAt or rock.at + 0.43)
         if age >= 0 then
             for j, chip in ipairs(rock.chips) do
                 local spread = j - 3
@@ -86,38 +103,45 @@ local function tick(round, t, prev)
         local edge = direction * Arena.currentwidth / 2
         rock.lee.x = (rock.x + edge) / 2
         rock.lee.sprite.Scale((edge - rock.x) / rock.lee.sprite.width, 1)
-        rock.lee.sprite.alpha = rock.landed and coverLight or 0
+        rock.lee.sprite.alpha = rock.landed and not rock.broken and coverLight or 0
     end
     if t >= launch - 0.85 and prev < launch - 0.85 then Audio.PlaySound("Warning") end
     local sweep = t >= launch
-    front = direction * (-117 + 240 * math.max(0, t - launch) / duration)
+    local front = direction * (-117 + 240 * math.max(0, t - launch) / duration)
+    -- Remember cover as the front crosses the soul, even if the player leaves it before the exit.
+    if tier >= 4 and sweep and checkedPass ~= pass and direction * (front - Player.x) >= 0 then
+        checkedPass = pass
+        local rock = shelterRock(Player.x, Player.y, direction)
+        if rock then
+            rock.breakAt = launch + duration
+            rock.slab.sprite.color = P.gold
+        end
+    end
     if sweep and prev < launch then Audio.PlaySound("bwoar") end
     for i, p in ipairs(fires) do
         local y = (i - 10) * 8
         p.x = sweep and front or -103 * direction
         p.sprite.rotation = 90 * direction
         p.SetVar("direction", direction)
-        p.sprite.alpha = sweep and (sheltered(front, y, direction) and 0 or 1) or
+        p.sprite.alpha = sweep and (shelterRock(front, y, direction) and 0 or 1) or
             (t >= launch - 0.85 and 0.58 or 0)
     end
     local lift = P.ease(t / 0.45) * (1 - P.ease((t - 0.45) / 0.20))
     local sweepArm = P.ease((t - launch + 0.85) / 0.85) * (1 - P.ease((t - launch) / duration))
+    for _, eye in ipairs(eyes) do eye.alpha = sweepArm * head.alpha end
     P.pose(-10 * lift + 6 * direction * sweepArm, 8 * direction * sweepArm, 9 * lift - 5 * sweepArm)
-    if t > endSweep then
-        for _, rock in ipairs(rocks) do
-            local fade = 1 - P.ease((t - endSweep) / 0.4)
-            rock.slab.sprite.alpha = fade
-        end
-    end
 end
 
 -- Keep the same cover boundary for the visible flame front and its contact.
 function OnHit(p)
     if p.GetVar("type") == "heavy" then P.hit(p)
-    elseif p.GetVar("type") == "front" and p.sprite.alpha == 1 and not sheltered(Player.x, Player.y, p.GetVar("direction")) then
+    elseif p.GetVar("type") == "front" and p.sprite.alpha == 1 and not shelterRock(Player.x, Player.y, p.GetVar("direction")) then
         damage("stream")
     end
 end
 
 Update = P.play(3, endSweep + 0.48, begin, tick)
-EndingWave = P.clear
+function EndingWave()
+    P.clear()
+    effects.clear()
+end

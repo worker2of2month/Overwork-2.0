@@ -14,37 +14,37 @@ end
 local rounds = 0
 local shadowDodgeY = 0
 local previous, age = "", 0
-local targetX, flashWasLit, jumpAt = 0, false, -1000
-
 local function key(name, value) rawset(Input, name, value) end
-local function dodgeBlue(wave)
-    local lit = wave.eyeflash and wave.eyeflash.isactive
-    if lit and not flashWasLit then targetX = Player.x >= 0 and -80 or 80 end
-    flashWasLit = lit
-    local stride = 0
-    local walkSpeed = attackTier == 1 and 3.5 or 4
-    if math.abs(targetX - Player.x) > walkSpeed / 2 then
-        stride = targetX > Player.x and walkSpeed or -walkSpeed
-        key(stride > 0 and "Right" or "Left", 2)
-    end
-    -- Jump over fire approaching along the floor. Releasing Up shortens the jump.
-    if Player.y <= -26.99 then
-        local speed = wave.fireballsSpeed
-        local period = 1 + math.ceil(16 * wave.amountOfSpaceBetween / speed)
-        for spawn = period, age, period do
-            local x = -Arena.width / 2 - 48 + (age - spawn + 1) * speed
-            local relativeSpeed = speed - stride
-            if relativeSpeed ~= 0 then
-                local framesToCross = (Player.x - x) / relativeSpeed
-                if framesToCross >= -1 and framesToCross <= 9 + 8 / math.abs(relativeSpeed) then
-                    jumpAt = age
-                    break
+
+-- Read each newly drawn warning, then steer until the heart clears it.
+local targetX, targetY
+local function dodgeForge(wave)
+    if age == 1 then
+        targetX, targetY = nil, nil
+        local create = wave.CreateProjectile
+        local lastMark
+        wave.CreateProjectile = function(image, x, y, ...)
+            local shot = create(image, x, y, ...)
+            if image == "px" then
+                -- A jump from one edge to the other starts the next parallel groove.
+                if lastMark and math.abs(x - lastMark.x) > Arena.width * 0.8 then
+                    targetY = (lastMark.y + y) / 2
+                elseif lastMark and math.abs(y - lastMark.y) > Arena.height * 0.8 then
+                    targetX = (lastMark.x + x) / 2
                 end
+                lastMark = {x = x, y = y}
+            elseif wave.scriptname == "ASGORE_phase1_crown" then
+                -- The ring starts at one lip and finishes at the other.
+                if not lastMark or lastMark.frame ~= Time.frameCount then
+                    lastMark = {x = x, y = y, frame = Time.frameCount}
+                end
+                targetX, targetY = (lastMark.x + x) / 2, (lastMark.y + y) / 2
             end
+            return shot
         end
     end
-    local jumpAge = age - jumpAt
-    key("Up", jumpAge == 0 and 1 or jumpAge < 7 and 2 or jumpAge == 7 and -1 or 0)
+    if targetX and math.abs(targetX - Player.x) > 2 then key(targetX > Player.x and "Right" or "Left", 2) end
+    if targetY and math.abs(targetY - Player.y) > 2 then key(targetY > Player.y and "Up" or "Down", 2) end
 end
 
 local function dodgeThrows(wave)
@@ -124,7 +124,7 @@ local function dodgeTrail(wave)
     end
 end
 
-function BeforeDeath() error("player died during the six-turn replay") end
+function BeforeDeath() error("player died during the opening-deck replay") end
 function Update()
     originalUpdate()
     local state = GetCurrentState()
@@ -134,7 +134,7 @@ function Update()
     if state == "ACTIONSELECT" then
         if rounds == #possible_attacks then
             assert(Player.hp > 0)
-            print("survived all six phase 1 turns through FIGHT with " .. Player.hp .. " HP")
+            print("survived the phase 1 deck through FIGHT with " .. Player.hp .. " HP")
             State("DONE")
         elseif age == 36 then key("Confirm", 1) end
     elseif state == "ENEMYSELECT" and age == 2 then key("Confirm", 1)
@@ -154,14 +154,14 @@ function Update()
         if age == 1 then
             rounds = rounds + 1
             assert(not seen[wave.scriptname] and Player.lasthitmultiplier == 2.2)
-            assert(attackTier == (rounds <= 3 and 1 or 2), "opening difficulty on strike " .. rounds)
+            assert(attackTier == math.ceil(rounds / 3), "opening difficulty on strike " .. rounds)
             seen[wave.scriptname] = true
         end
         if wave.scriptname == "ASGORE_phase1_tridentswing" then
             if wave.blinkstage == 4 and wave.flashc[wave.WhatBlinkThisIs] == 1 then
                 key(Player.x > 0 and "Left" or "Right", 2)
             end
-        elseif wave.scriptname == "ASGORE_phase1_tridentswing_2" then dodgeBlue(wave)
+        elseif wave.scriptname == "ASGORE_phase1_furrows" or wave.scriptname == "ASGORE_phase1_crown" then dodgeForge(wave)
         elseif wave.scriptname == "ASGORE_phase1_trident" then dodgeThrows(wave)
         elseif wave.scriptname == "ASGORE_phase1_fireballs" then dodgeFireballs(wave)
         elseif wave.scriptname == "ASGORE_phase1_tridentshadow" then

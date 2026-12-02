@@ -1,7 +1,7 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, choose, finish = Update, EnemyDialogueEnding, DefenseEnding
 local tier, frames = 1, 0
-local leaveCoverAt = {4.2, 4.2, 3.65, 3.52, 3.42}
+local leaveCoverAt = {4.2, 5.55, 5.1, 5.54, 5.18}
 local minX, maxX, minY, maxY, baseY, startX, lastX
 local observed = {}
 local volleys
@@ -45,7 +45,10 @@ function Update()
             if Player.hp < before then
                 local kind = p.GetVar("type")
                 assert(kind, "a warning dealt damage")
-                if kind == "front" then assert(Time.wave >= leaveCoverAt[tier], "fire passed through solid cover") end
+                if kind == "front" then
+                    assert(Time.wave >= leaveCoverAt[tier], "fire passed through solid cover")
+                    if tier >= 4 and Time.wave < leaveCoverAt[tier] + 0.81 then observed.reusedCoverHit = true end
+                end
                 observed[kind] = true
             end
         end
@@ -75,8 +78,19 @@ function Update()
     end
     if wave.scriptname == "ASGORE_phase1_bellows" and math.abs(Player.y - baseY) > 10 then observed.wind = true end
     if wave.scriptname == "ASGORE_phase1_cavein" then
-        -- First sweep: stand downstream of the middle rock. Second sweep: stand in the open.
-        Player.MoveTo(70, Time.wave < leaveCoverAt[tier] and 38 or 62)
+        if tier >= 4 then
+            -- Leave the middle rock after the first front crosses us but before it exits.
+            -- Use the intact right rock for the return, then try the spent middle rock again.
+            if Time.wave >= (tier == 4 and 2.86 or 2.71) and Time.wave < leaveCoverAt[tier] then
+                Player.MoveTo(25, 0)
+            else
+                Player.MoveTo(70, 38)
+            end
+        elseif tier >= 2 and Time.wave >= 3.5 and Time.wave < leaveCoverAt[tier] then
+            Player.MoveTo(-60, 38) -- The same rock still protects from the other side.
+        else
+            Player.MoveTo(70, Time.wave < leaveCoverAt[tier] and 38 or 62)
+        end
     end
     -- Keep the test soul alive while it samples collisions over five consecutive tiers.
     Player.SetMaxHPShift(99, 0, true, false, false)
@@ -90,10 +104,10 @@ function DefenseEnding()
         assert(maxX - minX >= 100 and (maxY - minY > 50) == (tier >= 2))
     elseif possible_attacks[1] == "ASGORE_phase1_ricochet" then
         assert(#volleys.pending == 0)
-        local impacts = 3 * ({2, 3, 3, 4, 5})[tier]
+        local impacts = 2 * ({2, 3, 3, 4, 5})[tier]
         local fan = ({5, 5, 7, 7, 9})[tier]
         local echoes = tier == 1 and 0 or impacts * (fan - 1)
-        assert(volleys.launch == 3 * ({5, 7, 7, 9, 9})[tier] and volleys.impact == impacts * fan + echoes)
+        assert(volleys.launch == 2 * ({5, 7, 7, 9, 9})[tier] and volleys.impact == impacts * fan + echoes)
         assert(volleys.echo == echoes, "delayed fan missing or on the wrong tier")
     elseif possible_attacks[1] == "ASGORE_phase1_bellows" then
         assert(observed.wind, "breathing did not move the soul")
@@ -101,6 +115,7 @@ function DefenseEnding()
         assert(math.abs(lastX - startX) < 0.1, "the second palm must bring the arena back")
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
         assert(observed.front, "the wave failed to hit an exposed soul")
+        if tier >= 4 then assert(observed.reusedCoverHit, "the spent rock blocked the third sweep") end
     end
     if tier == 5 then
         print("completed five phase 1.5 variants of " .. possible_attacks[1])

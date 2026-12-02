@@ -31,7 +31,7 @@ struct Death {
     std::array<Vector2,6> velocity{};
     std::array<Texture2D,7> textures{};
     std::optional<std::vector<std::string>> pages;
-    std::string player,music;
+    std::string music;
     std::function<void()> restartMusic;
     int text=LUA_NOREF;
     ~Death() { if(IsWindowReady()) for(auto t:textures) if(t.id) UnloadTexture(t); }
@@ -60,7 +60,7 @@ void setSoulAlpha(lua_State* L,int alpha) {
     lua_pushinteger(L,alpha);lua_setfield(L,-2,"alpha");
     lua_pop(L,2);
 }
-void begin(lua_State *L,double x,double y,const std::string &player,std::optional<std::vector<std::string>> pages,
+void begin(lua_State *L,double x,double y,std::optional<std::vector<std::string>> pages,
            const std::string &track,bool battle,Color heartColor) {
     auto *d=get(L);
     if(!d) {
@@ -76,7 +76,6 @@ void begin(lua_State *L,double x,double y,const std::string &player,std::optiona
     d->heartColor=heartColor;
     d->music=track.empty()?"mus_gameover":track;
     d->pages=std::move(pages);
-    d->player=player;
     for(auto &v:d->velocity) {
         float a=GetRandomValue(0,359)*DEG2RAD;
         float speed=100*std::sqrt(GetRandomValue(1,100)/100.f);
@@ -100,19 +99,25 @@ void begin(lua_State *L,double x,double y,const std::string &player,std::optiona
 }
 void openText(lua_State *L,Death &d) {
     d.textStarted=true;
-    if(!d.revive && (!d.pages || GetRandomValue(0,399)==44)) {
-        constexpr const char* phrases[][2]={
-            {"You cannot give up\njust yet...", "Ещё рано\nсдаваться..."},
-            {"It cannot end\nnow...", "Так всё не может\nзакончиться..."},
-            {"Our fate rests upon\nyou...", "Наша судьба\nв твоих руках..."},
-            {"Don't lose hope...", "Не теряй надежды..."},
-            {"You're going to\nbe alright!", "Всё будет\nхорошо!"}
+    if(!d.revive && !d.pages) {
+        struct Exchange { const char *openingEn, *openingRu, *replyEn, *replyRu; };
+        constexpr Exchange exchanges[]={
+            {"I caught a piece.\nIt's still warm.", "Я поймала осколок.\nОн ещё тёплый.",
+             "Hold it for me?\nI'll get the rest.", "Подержишь?\nЯ подберу остальные."},
+            {"I heard a click.\nWas that you?", "Я слышала щелчок.\nЭто ты?",
+             "Press it again.\nI'll follow the sound.", "Нажми ещё раз.\nЯ пойду на звук."},
+            {"Give me your hand.\nA little to the left.", "Дай мне руку.\nЧуть левее.",
+             "There you are.\nPull us both through.", "Вот ты где.\nТеперь тяни нас обоих."},
+            {"I lost count.\nDid you?", "Я сбилась со счёта.\nА ты?",
+             "You know what?\nLet's start at one.", "Знаешь что?\nПусть эта будет первой."},
+            {"A little red dot.\nSee it?", "Красная точка.\nВидишь?",
+             "I took it for a star.\nOh. It's you.", "Я приняла её за звезду.\nА это ты."}
         };
-        int line=GetRandomValue(0,4);
-        bool four=d.pages.has_value() || (line==4 && GetRandomValue(0,79)==44);
-        const std::string style="[font:uidialog][color:ffffff][voice:v_fluffybuns][waitall:2]";
-        d.pages=std::vector<std::string>{style+(four?"4":uiText(phrases[line][0],phrases[line][1])),
-            style+d.player+"!\n[w:15]"+uiText("Stay determined...","Сохраняй решимость...")};
+        const auto& exchange=exchanges[GetRandomValue(0,static_cast<int>(std::size(exchanges))-1)];
+        const std::string style="[font:uidialog][color:ffffff][voice:v_chara][waitall:2]";
+        d.pages=std::vector<std::string>{
+            style+uiText("Chara\n","Чара\n")+uiText(exchange.openingEn,exchange.openingRu),
+            style+uiText(exchange.replyEn,exchange.replyRu)};
     }
     if(!d.pages || d.pages->empty()) {d.fade=0;return;}
     pushGameOverTextConstructor(L);lua_createtable(L,static_cast<int>(d.pages->size()),0);
@@ -128,14 +133,11 @@ void centered(Texture2D t,float x,float y,Color tint) {
 }
 } // namespace
 
-void startOverworldDeathScreen(lua_State *L,double x,double y,const std::string &player,
+void startOverworldDeathScreen(lua_State *L,double x,double y,
                               std::optional<std::vector<std::string>> pages,const std::string &track) {
-    begin(L,x,y,player,std::move(pages),track,false,{255,0,0,255});
+    begin(L,x,y,std::move(pages),track,false,{255,0,0,255});
 }
 void startDeathScreen(lua_State *L,double x,double y) {
-    pushBattlePlayer(L);
-    lua_getfield(L,-1,"name");
-    const char *s=lua_tostring(L,-1);std::string player=s?s:"";lua_pop(L,2);
     std::optional<std::vector<std::string>> pages;
     lua_getglobal(L,"deathtext");
     if(lua_istable(L,-1)) {
@@ -147,7 +149,7 @@ void startDeathScreen(lua_State *L,double x,double y) {
         }
     } else if(lua_isstring(L,-1)) pages.emplace(1,lua_tostring(L,-1));
     lua_pop(L,1);
-    begin(L,x,y,player,std::move(pages),globalString(L,"deathmusic"),true,battleHeartColor(L));
+    begin(L,x,y,std::move(pages),globalString(L,"deathmusic"),true,battleHeartColor(L));
 }
 bool deathScreenActive(lua_State *L) {auto d=get(L);return d && d->active;}
 bool finishBattleRevival(lua_State* L) {

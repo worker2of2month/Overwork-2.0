@@ -1,10 +1,9 @@
 local P = require "TiredPatterns"
-local blue = require "bluesoul"
-local warning = require "FireWarning"
+local startPlume = require "FinalForgePlume"
 local cyan, orange = {0.25, 1, 1}, {1, 0.65, 0}
 local fireFrames = {"firebullet0", "firebullet1"}
-local brandFrames = {P.art .. "prong_glow0", P.art .. "prong_glow1"}
-local slamWindup, slamFall = 1.1, 0.32
+local slamWindup, slamFall, cycle = 1.1, 0.32, 2.45
+local slamLength, emberSize, flameWidth = 166, 8, 24
 
 -- One weapon throughout: withdraw it, bank it off both rims, then drive it into the floor.
 return function(weapon, side, fly, floor)
@@ -13,14 +12,14 @@ return function(weapon, side, fly, floor)
     weapon.sprite.SetPivot(1, 0.5)
     weapon.sprite.Scale(pinnedLength / weapon.sprite.width, pinnedLength / weapon.sprite.width)
     local w, h = Arena.width / 2, Arena.height / 2
+    local raisedY, plantedY = h-18, 3-h
     local points = {{side * w, 0}, {side * w / 2, 3 - h}, {-side * w / 2, h - 3}, {-side * w, 0}}
     local starts, durations = {0.92, 2.13, 3.76}, {0.52, 1.04, 0.52}
     local colors = {cyan, orange, cyan}
     local kinds = {"cyan_sweep", "orange_sweep", "cyan_sweep"}
     local leg, guide, from, lastImpact = 0, nil, nil, 0
-    local fans, teeth = {}, {}
-    local effects, slam, mark, targetX, armed = nil, 0, nil, nil, false
-    local floorWave, floorDirection
+    local fans, vents = {}, {}
+    local slam, targetX, armed = 0, nil, false
 
     local function pose()
         return {x = weapon.absx, y = weapon.absy, angle = weapon.sprite.rotation,
@@ -103,32 +102,32 @@ return function(weapon, side, fly, floor)
         end
     end
 
-    local function clearStamp()
-        if mark then mark.Remove(); mark = nil end
-        for _, p in ipairs(teeth) do p.Remove() end
-        teeth = {}
-    end
-    local function warnProng(x, y, length, direction)
-        local p = P.piece(P.art .. "prong_warning", x, y)
-        p.sprite.rotation = direction < 0 and 180 or 0
-        p.sprite.Scale(length / p.sprite.width, 0.8)
-        p.ppcollision = true
-        return p
-    end
     local function startSlam()
-        clearStamp()
         slam, armed, from = slam + 1, false, pose()
         targetX = math.max(19 - w, math.min(w - 19, Player.x))
-        mark = warning(targetX, 0, 32, 2*h, 0.45, P.gold)
-        local edge = targetX < 0 and -1 or 1
-        for i = 0, 2 do
-            local reach = 128 - i * 12
-            teeth[#teeth + 1] = warnProng(edge * (w - reach / 2), 5 - h + i * 10, reach, -edge)
-        end
-        if slam == 2 then
-            floorDirection = -edge
-            local farRim = floorDirection * w
-            floorWave = warnProng((targetX + farRim) / 2, 7 - h, math.abs(farRim - targetX), floorDirection)
+        local impactAt = (slam-1)*cycle + slamWindup + slamFall
+        if slam == 1 then
+            for side = -1, 1, 2 do
+                for i = 0, 2 do
+                    local x = targetX + side*(17+i*42)
+                    if math.abs(x) < w-6 then
+                        local p = P.prong(x, plantedY, emberSize, emberSize, 90-side*(12+i*3))
+                        p.sprite.SetPivot(0, .5)
+                        p.sprite.alpha = 0
+                        vents[#vents+1] = {p=p, at=impactAt+i*.11, reach=56+(i%2)*8}
+                    end
+                end
+            end
+        else
+            -- The tall plumes fan out at the ceiling, with lower bursts between them.
+            for i = 1, 7 do
+                local x = (i-4)*w/4
+                local side = x < targetX and -1 or 1
+                local delay = math.min(.38, math.abs(x-targetX)/525)
+                local tall = i%2 == 1
+                local crestY = tall and h-5 or plantedY+76
+                vents[#vents+1] = {at=impactAt+delay, plume=startPlume(x, plantedY, crestY, side, tall, i)}
+            end
         end
         weapon.sprite.color = {1, 0, 0}
         weapon.sprite.shader.SetFloat("temper", 0)
@@ -136,67 +135,62 @@ return function(weapon, side, fly, floor)
         Audio.PlaySound("Warning", 0.65)
     end
 
+    local function updateVents(elapsed)
+        for i = #vents, 1, -1 do
+            local vent = vents[i]
+            local p, t = vent.p, elapsed-vent.at
+            if vent.plume then
+                if vent.plume(t) then table.remove(vents, i) end
+            elseif t < 0 then
+                p.sprite.alpha = .85*P.ease((t+.53)/.30)
+            elseif t >= .59 then
+                p.Remove()
+                table.remove(vents, i)
+            else
+                if not vent.lit then
+                    vent.lit = true
+                    p.sprite.SetAnimation(P.prongFrames, .09)
+                end
+                local fade = 1-P.ease((t-.32)/.27)
+                local growth = P.ease(t/.16)*fade
+                local length = emberSize + (vent.reach-emberSize)*growth
+                local width = emberSize + (flameWidth-emberSize)*growth
+                p.sprite.Scale(length/p.sprite.width, width/p.sprite.height)
+                p.sprite.alpha = fade
+                p.SetVar("type", growth > .22 and "stream" or false)
+            end
+        end
+    end
+
     return function(t)
         updateFans(t)
         if t < 4.65 then bank(t); return end
-        if not effects then
-            floor.bank(0, 0, 0, 0)
-            local color, rotation = Player.sprite.color, Player.sprite.rotation
-            effects = require "TridentEffects"
-            effects.restorePlayer = function()
-                Player.sprite.color, Player.sprite.rotation = color, rotation
-                Player.SetControlOverride(false)
-            end
-            blue.SetJump(0)
-            blue.speed = 2.4
-            blue.Initialize()
-            blue.Dir("down")
-        end
+        if slam == 0 then floor.bank(0, 0, 0, 0) end
         local elapsed = t - 4.65
-        local cycle = 2.45
         if elapsed >= 2 * cycle then
-            clearStamp()
-            if floorWave then floorWave.Remove() end
+            updateVents(elapsed)
+            floor.strike(0, 0, 0)
             weapon.SetVar("type", false)
-            effects.clear()
             return true
         end
-        blue.Update()
         if slam < 1 + math.floor(elapsed / cycle) then startSlam() end
         local age = elapsed % cycle
+        updateVents(elapsed)
+        local ceilingHeat = slam == 2 and P.ease(age/.55)*(1-P.ease((age-1.95)/.45)) or 0
+        floor.strike(targetX, age < slamWindup+slamFall and .38+.62*P.ease(age/slamWindup) or 0, ceilingHeat)
         if age < slamWindup then
-            fly(from, world(targetX, h + 16, 270, 125), P.ease(age / 0.68), 16)
+            fly(from, world(targetX, raisedY, 270, slamLength), P.ease(age / 0.68), 16)
         else
             local fall = math.min(1, (age - slamWindup) / slamFall)
-            weapon.MoveTo(targetX, h + 16 - (2*h + 13) * fall * fall)
+            weapon.MoveTo(targetX, raisedY + (plantedY-raisedY)*fall*fall)
             weapon.SetVar("type", age < 1.63 and "trident" or false)
             if fall == 1 and not armed then
                 armed = true
                 floor.impact(targetX, 2-h, 1)
                 Encounter.Call("SetAsgoreFreeHand", "turn")
-                mark.Remove()
-                mark = nil
-                for _, p in ipairs(teeth) do
-                    p.sprite.SetAnimation(brandFrames, 0.08)
-                    p.SetVar("type", "stream")
-                end
-                if floorWave then
-                    floorWave.sprite.SetAnimation(brandFrames, .08)
-                    floorWave.sprite.Scale(28 / floorWave.sprite.width, 1.35)
-                    floorWave.sprite.color = {1, .77, .39}
-                    floorWave.SetVar("type", "stream")
-                end
                 Audio.PlaySound("hammerhit", 0.8)
                 Misc.ShakeScreen(5, 2, false)
             end
-            if armed and floorWave then
-                floorWave.x = targetX + floorDirection * (age - slamWindup - slamFall) * 310
-                if floorDirection * floorWave.x > w + 14 then
-                    floorWave.Remove()
-                    floorWave = nil
-                end
-            end
-            if armed and age > 1.92 then clearStamp() end
         end
     end
 end

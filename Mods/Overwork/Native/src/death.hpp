@@ -5,7 +5,7 @@
 struct lua_State;
 
 void startDeathScreen(lua_State*, double soulX, double soulY);
-void startOverworldDeathScreen(lua_State*, double soulX, double soulY, const std::string& playerName,
+void startOverworldDeathScreen(lua_State*, double soulX, double soulY,
                               std::optional<std::vector<std::string>> pages, const std::string& music);
 bool deathScreenActive(lua_State*);
 bool finishBattleRevival(lua_State*);

@@ -7,10 +7,11 @@ local update, createBar, createText, createSprite, dialog = Update, CreateBarWit
 local meter, meterLabel, tutorialButton, tutorialPages, face, speaker
 local burnFill, hateFill, impactLabel
 local menuLabels, priceLabels = {}, {}
-local prices = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15}
+local prices = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100}
 local ru = GetLanguage() == "ru"
 local tutorialTitle = ru and "Туториал" or "Tutorial"
 local extinguishTitle = ru and "Потушить себя" or "Extinguish"
+local healTitle = ru and "Лечение" or "Heal"
 local spentReason = ru and "Я уже колдовала в этот ход." or "I've already cast a spell this turn."
 local startSpeech, speechCount, lastLine = EnemyDialogueStarting, 0, nil
 
@@ -115,7 +116,9 @@ local function openMenu()
 end
 local function checkMenuPrices()
     local options = AsgoreMagicOptions()
-    assert(#options == 6 and #priceLabels == 6)
+    assert(#options == 7 and options[7].id == "heal" and options[7].label == healTitle,
+           "missing seventh HATE spell " .. healTitle)
+    assert(#priceLabels == #options)
     for _, option in ipairs(options) do
         assert(option.cost == prices[option.id], "wrong price for " .. option.id)
         local title = menuLabels[option.label]
@@ -157,7 +160,7 @@ end
 local function expectSpellLimit()
     checkHateButton(true)
     local options = AsgoreMagicOptions()
-    assert(#options == 6)
+    assert(#options == 7)
     for _, option in ipairs(options) do
         assert(option.available == false and option.reason == spentReason, "turn limit missing for " .. option.id)
         if GetCurrentState() == "ASGOREMAGIC" then
@@ -185,7 +188,7 @@ end
 local function chooseExtinguish(available)
     openMenu()
     local spells = AsgoreMagicOptions()
-    local option = spells[#spells]
+    local option = spells[6]
     assert(option.id == "extinguish" and option.label == extinguishTitle and option.cost == prices.extinguish)
     assert(option.available == available, "wrong Extinguish availability")
     for _ = 1, 3 do press("Down") end -- Fourth row, below Tutorial in the left column.
@@ -206,6 +209,22 @@ local function chooseExtinguish(available)
         checkHateButton(false, true)
     end
     return option.reason
+end
+local function refuseHeal(expectedReason)
+    openMenu()
+    local heal = AsgoreMagicOptions()[7]
+    assert(heal.id == "heal" and not heal.available and heal.reason == expectedReason)
+    local hp, cap, before, speeches = Player.hp, Player.maxhp, AsgoreMagicCharge(), speechCount
+    selectSpell("heal")
+    local notice = menuLabels[expectedReason]
+    assert(GetCurrentState() == "ASGOREMAGIC" and notice and notice.isactive and notice.alpha > 0)
+    assert(Player.hp == hp and Player.maxhp == cap and AsgoreMagicCharge() == before)
+    press("Cancel")
+    waitFor("ACTIONSELECT")
+    checkHateButton(false, true)
+    local options, turnNotice = AsgoreMagicOptions()
+    assert(not turnNotice and options[1].available and speechCount == speeches and #Wave == 0,
+           "refused Heal should leave Cleanse and the player's turn available")
 end
 local function defense(expected)
     waitFor("DEFENDING")
@@ -357,11 +376,14 @@ local replay = coroutine.create(function()
     local topics = ru and {"Очищени", "Брон", "Выдержк", "Насмешк", "Ответный удар", "Холодный", extinguishTitle}
                         or {"Cleanse", "Armor", "Endure", "Taunt", "Counter", "Cold", extinguishTitle}
     for _, topic in ipairs(topics) do assert(story:find(topic, 1, true), topic) end
+    local explainsHeal = false
     for _, page in ipairs(tutorialPages) do
+        if page:find(healTitle, 1, true) and page:find("100 HATE", 1, true) then explainsHeal = true end
         local sample = createText("[font:uidialog][instant]* " .. page, {0, 0}, 536)
         assert(sample.GetTextWidth() <= 536 and sample.GetTextHeight() <= 100, page)
         sample.Remove()
     end
+    assert(explainsHeal, "Chara should explain the price of Heal")
     for _ = 1, 75 do frame() end
     assert(Player.hp == hp, "reading tutorial drained HP")
     waitFor("ASGOREMAGIC")
@@ -564,6 +586,38 @@ local replay = coroutine.create(function()
     endWave(wave)
     charge(22)
 
+    -- Reach the exact price boundary with normal wave completions and one fireball.
+    for _ = 1, 14 do endWave(passTurn()) end
+    wave = passTurn()
+    Player.Heal(999)
+    hitWithFire(wave)
+    endWave(wave)
+    local burnDeadline = Time.frameCount + 240
+    while burnFill.alpha > 0 do
+        assert(Time.frameCount < burnDeadline, "fireballs should finish burning before the Heal check")
+        frame()
+    end
+    charge(99)
+    assert(Player.hp < Player.maxhp and Player.maxhp < 99 and burnFill.alpha == 0 and hateFill.alpha > 0,
+           ("Heal setup: HP %g/%g, fire %g, HATE %g"):format(Player.hp, Player.maxhp, burnFill.alpha, hateFill.alpha))
+    refuseHeal(ru and "Мало заряда HATE." or "Not enough HATE.")
+    endWave(passTurn())
+    charge(100)
+    Player.Heal(999)
+    assert(Player.hp == Player.maxhp)
+    refuseHeal(ru and "ОЗ уже полны." or "My HP is already full.")
+
+    -- Wound the soul on the same turn to prove that the full-health refusal was free.
+    local capBeforeHeal, edgeBeforeHeal = Player.maxhp, hateFill.x
+    Player.hp = 1
+    cast("heal")
+    charge(0)
+    assert(Player.hp == capBeforeHeal and Player.maxhp == capBeforeHeal and hateFill.x == edgeBeforeHeal
+           and hateFill.alpha > 0, "Heal should refill available HP and preserve the lost maximum")
+    endWave(fight(true))
+    for _ = 1, 3 do endWave(passTurn()) end
+    charge(20)
+
     -- Casting and then landing strike 20 must preserve the scripted phase opener.
     enemies[1].landedHits = 19
     cast("taunt")
@@ -573,7 +627,7 @@ local replay = coroutine.create(function()
     wave = passTurn("ASGORE_phase1_ricochet")
     assert(asgoreTauntedWave, "Taunt should apply to the next eligible attack")
     endWave(wave)
-    print("HATE menu, tutorial, meter and six spells verified", GetLanguage())
+    print("HATE menu, tutorial, meter and seven spells verified", GetLanguage())
     State("DONE")
 end)
 

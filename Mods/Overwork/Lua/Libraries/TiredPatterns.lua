@@ -5,6 +5,7 @@ M.gold = {1, 0.76, 0.26}
 M.white = {1, 1, 1}
 M.art = "asgore_phase1/attack/forge/"
 M.fireFrames = {M.art .. "fire0", M.art .. "fire1", M.art .. "fire2", M.art .. "fire3"}
+M.prongFrames = {M.art .. "prong_glow0", M.art .. "prong_glow1"}
 local pieces = {}
 
 function M.arena(width, height)
@@ -30,6 +31,14 @@ function M.flame(x, y, scale, kind, layer)
     local p = M.piece(M.fireFrames[1], x, y, kind, layer)
     p.sprite.Scale(scale, scale)
     p.sprite.SetAnimation(M.fireFrames, 0.075)
+    return p
+end
+
+function M.prong(x, y, length, thickness, angle)
+    local p = M.piece(M.art .. "prong_warning", x, y)
+    p.sprite.Scale(length / p.sprite.width, thickness / p.sprite.height)
+    p.sprite.rotation = angle
+    p.ppcollision = true
     return p
 end
 

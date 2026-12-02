@@ -4,6 +4,7 @@ local selection, options = 1, {}
 local visuals, portrait, speaker = {}, nil, nil
 local faceLanguage
 local reading, paused, locale = false, false, nil
+local wasAtFullHP
 
 local function label(content, x, y, maxWidth, scale, color)
     local t = CreateText("[font:uidialog][instant]" .. content, {x, y}, 640, "Top")
@@ -48,6 +49,7 @@ end
 local function drawMenu(reason)
     clearMenu()
     locale = GetLanguage()
+    wasAtFullHP = Player.hp >= Player.maxhp
     local ru = locale == "ru"
     options = {{label = ru and "Туториал" or "Tutorial"}}
     local spells, turnMessage = AsgoreMagicOptions()
@@ -123,7 +125,7 @@ function menu.update()
         return
     end
     if current ~= state then return end
-    if GetLanguage() ~= locale then drawMenu() end
+    if GetLanguage() ~= locale or wasAtFullHP ~= (Player.hp >= Player.maxhp) then drawMenu() end
     if Input.Cancel == 1 then
         -- ACTIONSELECT processes Confirm again after this frame's transition.
         if Input.Confirm ~= 1 then State("ACTIONSELECT") end

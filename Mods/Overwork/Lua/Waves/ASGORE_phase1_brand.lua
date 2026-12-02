@@ -4,17 +4,14 @@ local stamps
 local tier = P.tier
 local delay = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
 local stampCount = ({2, 3, 3, 4, 5})[tier]
-local hotFrames = {P.art .. "prong_glow0", P.art .. "prong_glow1"}
 local function stamp(side, lane, reach, vertical)
     local edge = vertical and 76 or 112
     local along = side * (edge - reach / 2)
     local teeth = {}
     for i = -1, 1 do
         local across = lane + i * 35
-        local prong = P.piece(P.art .. "prong_warning", vertical and across or along, vertical and along or across)
-        prong.sprite.Scale(reach / prong.sprite.width, 1)
-        prong.sprite.rotation = vertical and -side * 90 or (side == 1 and 180 or 0)
-        prong.ppcollision = true
+        local prong = P.prong(vertical and across or along, vertical and along or across,
+                              reach, 12, vertical and -side * 90 or (side == 1 and 180 or 0))
         teeth[#teeth + 1] = prong
     end
     if vertical then teeth[#teeth + 1] = P.bar(lane, side * (edge-4), 79, 7, P.gold)
@@ -58,7 +55,7 @@ local function tick(round, t, prev)
             if hot and prev < offset + delay then
                 Audio.PlaySound("hammerhit", 0.7)
                 for j, p in ipairs(teeth) do
-                    if j <= 3 then p.sprite.SetAnimation(hotFrames, 0.075 + j * 0.013)
+                    if j <= 3 then p.sprite.SetAnimation(P.prongFrames, 0.10 + j * 0.013)
                     else p.sprite.color = P.white end
                     p.SetVar("type", "stream")
                 end

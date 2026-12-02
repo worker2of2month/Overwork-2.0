@@ -228,7 +228,7 @@ function Update()
     if elapsed >= roundEnd then
         P.clear()
         round = round + 1
-        if round > 3 then EndWave(); return end
+        if round > 2 then EndWave(); return end
         begin(round)
         elapsed = 0
     end

@@ -400,6 +400,9 @@ function OnHit(p)
         if not Player.isMoving then damage("colored") end
     elseif kind == "blast" then
         if exposed and exposed() then damage(kind) end
+    elseif kind == "lava_fireball" then
+        damage("fire")
+        p.Remove()
     else P.hit(p) end
 end
 function EndingWave()

@@ -30,8 +30,20 @@ function M.bank(x, y, angle, glow)
     shader.SetVector("bank", {x, y, angle, glow})
 end
 
-function M.light(rows, intensity, hot)
-    shader.SetVectorArray("shadeRows", rows)
+function M.strike(x, charge, ceilingHeat)
+    shader.SetVector("strike", {x, charge, ceilingHeat, 0})
+end
+
+function M.shadow(x, y, slope, half)
+    shader.SetVector("slabShadow", {x, y, slope, half})
+end
+
+function M.orbit(dx, dy, shape)
+    shader.SetVector("orbitAxis", {dx, dy, 0, 0})
+    shader.SetVector("orbitShape", shape)
+end
+
+function M.light(intensity, hot)
     shader.SetFloat("exposure", intensity)
     floor.SetVar("type", hot and "blast" or false)
 end

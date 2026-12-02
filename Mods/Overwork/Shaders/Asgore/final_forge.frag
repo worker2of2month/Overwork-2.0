@@ -8,8 +8,11 @@ uniform vec4 impact;    // position, time, strength
 uniform vec4 gate;      // position, opening centre, half-height, intensity
 uniform vec4 route;     // entry x, direction, initial centre, vertical change
 uniform vec4 bank;      // leading point, angle in radians, signed trail intensity
+uniform vec4 strike;    // locked landing x, charge of the raised trident, ceiling warning
 uniform float exposure;
-uniform vec4 shadeRows[85];
+uniform vec4 slabShadow;  // slab position, shadow slope, half-width
+uniform vec4 orbitAxis;   // direction from the hub to the middle of the cool arc
+uniform vec4 orbitShape;  // track radius, half-width, cap position in local coordinates
 
 vec2 hash2(vec2 p) {
     vec3 n = fract(vec3(p.xyx) * vec3(.1031, .11369, .13787));
@@ -59,6 +62,23 @@ void main() {
                * max(0.,1.-since/1.1) * impact.w;
     stone += vec3(.83,.30,.055)*echo*(.10+.90*fissure);
 
+    if (strike.z > 0.) {
+        float warmth = 1.-smoothstep(0.,15.+4.*tile.y,85.-p.y);
+        stone += vec3(1.,.46,.12)*warmth*(.18+.82*fissure)*strike.z;
+    }
+    if (strike.y > 0.) {
+        vec2 foot = vec2(p.x-strike.x, p.y+85.);
+        float shaft = 1.-smoothstep(4.,14.,abs(foot.x));
+        stone *= 1.-.50*shaft*strike.y;
+        float halo = 1.-smoothstep(4.,23.,length(foot*vec2(1.,.72)));
+        stone += vec3(.87,.30,.055)*halo*(.18+.82*fissure)*strike.y;
+        // Three incandescent notches mark where the prongs will enter the stone.
+        float tooth = min(abs(foot.x),abs(abs(foot.x)-8.));
+        float tip = abs(foot.x)<4. ? 12. : 8.;
+        if (tooth < 1.8 && foot.y < tip-tooth*1.6)
+            stone = mix(stone,vec3(1.,.82,.38),strike.y);
+    }
+
     if (abs(bank.w) > .005) {
         vec2 axis = vec2(cos(bank.z),sin(bank.z)), v = p-bank.xy;
         float aft = -dot(v,axis), crossway = dot(v,vec2(-axis.y,axis.x));
@@ -89,16 +109,35 @@ void main() {
             stone += vec3(.49,.30,.12)*(1.-step(1.3,d))*gate.w;
     }
     if (exposure > 0.) {
-        int i = clamp(int(floor((p.y+85.)/2.)),0,84);
-        vec4 row = shadeRows[i];
-        float edge = min(max(row.x-p.x,p.x-row.y),max(row.z-p.x,p.x-row.w));
+        float shadowX = slabShadow.x + slabShadow.z*(slabShadow.y-p.y);
+        float edge = max(abs(p.x-shadowX)-slabShadow.w, p.y-slabShadow.y);
         float flow = .5+.5*sin(p.y*.08-p.x*.036-beat*4.5+3.*tile.y);
+        vec2 localPos = vec2(dot(p,orbitAxis.xy), dot(p,vec2(-orbitAxis.y,orbitAxis.x)));
+        bool circling = orbitShape.x > 0.;
+        if (circling) {
+            vec2 folded = vec2(localPos.x,abs(localPos.y));
+            edge = folded.x*orbitShape.w >= folded.y*orbitShape.z
+                 ? abs(radius-orbitShape.x) : length(folded-orbitShape.zw);
+            edge -= orbitShape.y;
+            flow = .5+.5*sin(atan(p.y,p.x)*4. - radius*.12 - beat*4.5 + 2.2*tile.y);
+        }
         float vein = 1.-smoothstep(.06,.27,tile.x);
         vec3 face = mix(vec3(.24,.041,.045), vec3(.80,.25,.052),den*.59+flow*.30+vein*.22);
         vec3 magma = mix(vec3(.87,.27,.055), vec3(1.,.79,.32),flow);
         vec3 lit = mix(face,magma,fissure) + vec3(.15,.07,.012)*lip;
         vec3 shade = stone*vec3(.63,.90,1.3) + vec3(.008,.028,.052);
         vec3 edgeLight = vec3(.96,.63,.24) * (1.-step(2.,edge));
+        if (circling) {
+            // Ember-bright lip on the trailing end, a cool bevel on the dry basalt.
+            float tail = smoothstep(0.,orbitShape.w,-localPos.y);
+            edgeLight = mix(vec3(.94,.54,.16),vec3(1.,.86,.52),tail)*(1.-step(2.,edge));
+            shade += vec3(.08,.14,.16)*smoothstep(-3.,0.,edge);
+            // Three inset chevrons point along the safe route before the lava ignites.
+            float along = atan(localPos.y,localPos.x)*orbitShape.x;
+            float across = abs(radius-orbitShape.x);
+            float ink = abs(mod(along+across+6.,12.)-6.);
+            if (abs(along)<18. && across<4.5 && ink<1.15) shade += vec3(.27,.34,.33);
+        }
         stone = mix(stone, edge < 0. ? shade : max(lit,edgeLight), exposure);
     }
     finalColor = vec4(stone,1.) * fragColor;

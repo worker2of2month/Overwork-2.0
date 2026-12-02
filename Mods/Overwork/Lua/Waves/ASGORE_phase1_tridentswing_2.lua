@@ -4,6 +4,7 @@ local previousColor, previousRotation = Player.sprite.color, Player.sprite.rotat
 effects.restorePlayer = function()
     Player.sprite.color = previousColor
     Player.sprite.rotation = previousRotation
+    Player.SetControlOverride(false)
 end
 
 
@@ -17,8 +18,7 @@ require "AdditionalMath"
 local blue = require "bluesoul"
 blue.enableFakePlayer = true
 blue.maxjump = 5
-blue.Initialize() 
-blue.Dir("down")
+local gravityActive = false
 
 Arena.Resize(480,70)
 Arena.MoveTo(Arena.x, Arena.y -10, true, false)
@@ -148,6 +148,11 @@ function AttackStageHitting()
     Trident.y = math.max(previousY - 10, impactY)
     if previousY > impactY and Trident.y == impactY then
         Audio.PlaySound("hammerhit")
+        if not gravityActive then
+            blue.Initialize()
+            blue.Dir("down")
+            gravityActive = true
+        end
     end
 
     WaitVar = WaitVar or elapsedTime + delayAfterHit
@@ -246,7 +251,7 @@ function Update()
 end
 
 function UpdateBlueSoulFunc()
-    blue.Update()
+    if gravityActive then blue.Update() end
 end
 
 function UpdateWhiteoverAlpha()

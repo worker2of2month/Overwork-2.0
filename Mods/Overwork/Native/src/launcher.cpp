@@ -150,7 +150,7 @@ class Menu {
         }
         case Screen::debug: {
             const bool saved=hasOverworldSave();
-            rows={{Action::attacks,uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
+            rows={{Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
                   {Action::resumeSave,uiText("Continue","Продолжить"),"Overworld",saved},
                   {Action::newGame,saved?uiText("Save menu","Меню сохранения"):uiText("New game","Новая игра"),"Overworld"},
                   {Action::browse,alternateLabels?"MDO LITS":uiText("Select encounter","Выбор боя"),""},
@@ -166,14 +166,14 @@ class Menu {
             rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
         case Screen::attacks: {
             const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
-            for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_tridentswing_2","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow"}) {
+            for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_furrows","ASGORE_phase1_crown","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow"}) {
                 auto path=mod/"Lua/Waves"/(wave+".lua");
                 const bool available=fs::is_regular_file(path);
                 rows.push_back({Action::selectAttack,wave,"",available,encounter});
             }
             rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",
                             fs::is_regular_file(encounter) && fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_final.lua"),encounter});
-            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein"}) {
+            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein","tridentswing_2"}) {
                 const auto wave="ASGORE_phase1_"+pattern;
                 rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});
             }
@@ -271,7 +271,7 @@ class Menu {
         case Screen::home:return "UTPRmaster";
         case Screen::debug:return uiText("Debug","Отладка");
         case Screen::mods:return alternateLabels?"MDO LITS":uiText("Select mod","Выбор мода");
-        case Screen::attacks:return uiText("ASGORE phase 1 attacks","Атаки ASGORE (фаза 1)");
+        case Screen::attacks:return uiText("ASGORE attacks","Атаки ASGORE");
         case Screen::encounters:return uiText("Select encounter","Выбор боя");
         case Screen::settings:return alternateLabels?"OPSHUNS":uiText("Settings","Настройки");
         case Screen::pause:return uiText("Paused","Пауза");

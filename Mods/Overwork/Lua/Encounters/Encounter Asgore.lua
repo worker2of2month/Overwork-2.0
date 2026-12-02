@@ -88,11 +88,11 @@ local finalCue = "AsgoreFinalCue"
 local finalActive, finalScene
 practice_attacks = {finale}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
-                       "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein"}
+                       "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein", "ASGORE_phase1_tridentswing_2"}
 local tiredDeck = false
 local tiredAttack = {}
 local maxTier = 5
-possible_attacks = {"ASGORE_phase1_tridentswing", "ASGORE_phase1_tridentswing_2", "ASGORE_phase1_trident", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail", "ASGORE_phase1_tridentshadow"}
+possible_attacks = {"ASGORE_phase1_tridentswing", "ASGORE_phase1_furrows", "ASGORE_phase1_crown", "ASGORE_phase1_trident", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail", "ASGORE_phase1_tridentshadow"}
 for _, name in ipairs(tiredPatterns) do
     tiredAttack[name] = true
     practice_attacks[#practice_attacks + 1] = name
@@ -160,7 +160,7 @@ end
 
 function AsgoreMagicOptions()
     local options, words = {}, magicText[language()]
-    for _, id in ipairs({"cleanse", "counter", "armor", "endure", "taunt", "extinguish"}) do
+    for _, id in ipairs({"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}) do
         local available, reason = magic.canCast(id, canTaunt(), nextBurnTick ~= nil)
         options[#options + 1] = {
             id = id, label = words.names[id], cost = magic.costs[id],
@@ -175,7 +175,7 @@ function AsgoreTutorialPages()
 end
 
 function UseAsgoreMagic(id)
-    local before = Player.maxhp
+    local maxBefore, hpBefore = Player.maxhp, Player.hp
     local words = magicText[language()]
     local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil)
     if not ok then return false, words.reasons[reason] end
@@ -183,7 +183,8 @@ function UseAsgoreMagic(id)
     if id == "extinguish" then extinguishPlayer() end
     spellMessage = true
     local line = words.cast[id]
-    if id == "cleanse" then line = line:format(Player.maxhp - before) end
+    if id == "cleanse" then line = line:format(Player.maxhp - maxBefore) end
+    if id == "heal" then line = line:format(Player.hp - hpBefore) end
     BattleDialog({line})
     return true
 end
@@ -604,7 +605,7 @@ function EnemyDialogueEnding()
     if openingTiredPhase then
         tiredDeck = true
         shuffleDeck()
-        -- Open with the arena drag, keeping the other five in shuffled order.
+        -- Open with the arena drag, keeping the remaining cards in shuffled order.
         for i, name in ipairs(deck) do
             if name == tiredPatterns[1] then
                 deck[i], deck[#deck] = deck[#deck], name
