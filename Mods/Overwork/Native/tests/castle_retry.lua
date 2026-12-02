@@ -12,6 +12,7 @@ function Update()
     assert(Inventory.ItemCount == #chosen)
     for i, name in ipairs(chosen) do assert(Inventory.GetItem(i) == name, "wrong saved item in slot " .. i) end
     if GetAlMightyGlobal("Overwork.Asgore.LastDefeat") then
+        SaveAsgoreCheckpoint(1, false, 0, 0, true)
         print("continued directly into the fight after death")
         SetAlMightyGlobal("ChestTest.EmptyNextVisit", true)
         State("DONE")

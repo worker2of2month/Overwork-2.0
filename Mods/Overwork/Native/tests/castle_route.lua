@@ -69,7 +69,6 @@ function EventPage0()
     assert(NewAudio.GetAudioName("StaticKeptAudio", false) == "smallshock", "wrong castle music")
     local player = Event.GetSprite("Player")
     assert(player.spritename:match("^FriskUT/"), "Frisk should enter both maps")
-    if not hall then driveChest(); return end
     local entrance, entryFrame, cameraStart = Event.GetPosition("Player"), Time.frameCount, Misc.cameraY
     local speeches, flashFrames, sampledFrame = 0, 0, -1
     local sawPan, heardVoice, glancedAway, finalRead, atWindow
@@ -122,9 +121,12 @@ function EventPage0()
             print("verified castle audience and battle")
             return fight(name, mode, noFlee)
         end
+    else
+        driveChest()
+        return
     end
     runtime.Input = setmetatable({}, {__index = function(_, key)
-        if hall and key == "Confirm" and sampledFrame ~= Time.frameCount then
+        if key == "Confirm" and sampledFrame ~= Time.frameCount then
             sampledFrame = Time.frameCount
             local pos = Event.GetPosition("Player")
             assert(pos[1] == entrance[1] and pos[2] == entrance[2], "movement unlocked during the audience")
@@ -142,8 +144,7 @@ function EventPage0()
             if speeches == 3 and Event.GetDirection("Asgore") == 4 then glancedAway = true end
             if speeches > 0 and not heardVoice then heardVoice = heardKing() end
         end
-        if key == "Confirm" then return hall and speeches > 0 and Time.frameCount % 8 == 0 and 1 or 0 end
-        local right = not hall and Event.GetPosition("Player")[1] < 2279
-        return key == (right and "Right" or "Up") and 2 or 0
+        if key == "Confirm" then return speeches > 0 and Time.frameCount % 8 == 0 and 1 or 0 end
+        return key == "Up" and 2 or 0
     end})
 end

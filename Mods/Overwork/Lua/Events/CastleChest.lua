@@ -3,7 +3,7 @@ local stockKey = "Overwork.CastleChest.Stocked"
 
 function EventPage0()
     if Event.GetPage("CastleChest") == 1 then
-        SetRealGlobal(stockKey, 0)
+        SetRealGlobal(stockKey, nil)
         Event.SetPage("CastleChest", 2)
     end
 end
@@ -14,8 +14,9 @@ function EventPage2()
                       ru and "Открыть походный сундук?" or "Open the supply chest?")
     if lastChoice ~= 0 then return end
 
-    local stocked = GetRealGlobal(stockKey) or 0
-    local firstVisit = stocked == 0
+    local stocked = GetRealGlobal(stockKey)
+    local firstVisit = stocked == nil
+    stocked = stocked or 0
     for i = stocked + 1, #stock do
         if not Inventory.AddItemToBox(stock[i]) then break end
         stocked = i

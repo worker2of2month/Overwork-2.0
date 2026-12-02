@@ -53,7 +53,7 @@ local bowStarted = false
 local magicMenu = require "Libraries/AsgoreMagicMenu"
 local magicText = require "Libraries/AsgoreMagicText"
 local magic, updateChargeBar
-local counterPreparedMessage, counterResolved = false, false
+local spellMessage, counterResolved = false, false
 
 local deck, appearances = {}, {}
 local finale = "ASGORE_phase1_final"
@@ -83,8 +83,7 @@ local function shuffleDeck(first)
 end
 
 local function prepareWave(name, tier)
-    asgoreTauntedWave = magic.tauntPending
-    magic.startPhase(name)
+    asgoreTauntedWave = magic.startPhase(name)
     nextwaves = {name}
     attackTier = math.min(tier or maxTier, maxTier)
     fireballsDifficulty = ({"easy", "normal", "hard", "expert", "master"})[attackTier]
@@ -144,7 +143,7 @@ function UseAsgoreMagic(id)
     local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil)
     if not ok then return false, words.reasons[reason] end
     if id == "extinguish" then extinguishPlayer() end
-    counterPreparedMessage = id == "counter"
+    spellMessage = true
     local line = words.cast[id]
     if id == "cleanse" then line = line:format(Player.maxhp - before) end
     BattleDialog({line})
@@ -520,7 +519,8 @@ function EnemyDialogueEnding()
         prepareWave(possible_attacks[1], practiceTier) -- Standalone attack practice.
         return
     end
-    if enemies[1].exhausted and not tiredDeck then
+    local openingTiredPhase = enemies[1].exhausted and not tiredDeck
+    if openingTiredPhase then
         tiredDeck = true
         shuffleDeck(true)
         -- Open with the arena drag, keeping the other five in shuffled order.
@@ -532,7 +532,7 @@ function EnemyDialogueEnding()
         end
     elseif #deck == 0 then shuffleDeck(false) end
     local name
-    if magic.tauntPending then
+    if magic.tauntPending and not openingTiredPhase then
         name = tiredDeck and "ASGORE_phase1_ricochet" or "ASGORE_phase1_trident"
         for i, card in ipairs(deck) do
             if card == name then
@@ -549,11 +549,13 @@ end
 
 function EnteringState(newState, oldState)
     magicMenu.enteringState(newState, oldState)
-    if counterPreparedMessage and oldState == "DIALOGRESULT" and newState == "ENEMYDIALOGUE" then
-        counterPreparedMessage = false
-        SetAction("FIGHT")
-        State("ACTIONSELECT")
-        return
+    if spellMessage and oldState == "DIALOGRESULT" and newState ~= oldState and newState ~= "PAUSE" then
+        spellMessage = false
+        if newState == "ENEMYDIALOGUE" then
+            SetAction("FIGHT")
+            State("ACTIONSELECT")
+            return
+        end
     end
     if updateIntro and oldState == "ASGOREINTRO" and newState == "ACTIONSELECT" then
         State("ASGOREINTRO")

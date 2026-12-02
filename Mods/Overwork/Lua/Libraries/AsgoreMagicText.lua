@@ -13,6 +13,7 @@ local ru = {
     tutorial = function(m, coldHealAmount, burnTicksPerHit, hatePerHit)
         return {
             ("Видишь шкалу HATE справа? Я трачу этот заряд на заклинания. Больше %d очков мне не накопить."):format(m.capacity),
+            "После заклинания ход всё ещё мой. Я могу ударить, съесть пирог или снова открыть HATE.",
             ("Когда Азгор попадает в меня, мой заряд растёт на %d. В конце его хода я получаю ещё %d."):format(m.hitGain, m.phaseGain),
             ("Каждый удар трезубца снижает мой максимум на %d ОЗ. Край шкалы чернеет."):format(hatePerHit),
             ('"Очищение" поднимет мой максимум. Было 30 ОЗ из 40? Станет 30 из %d. Теперь можно лечиться.'):format(40 + m.cleanseAmount),
@@ -23,7 +24,7 @@ local ru = {
             '"Брони" хватит на два хода Азгора. Пока я под защитой, его удары вдвое слабее.',
             'С "Выдержкой" первый удар красным трезубцем на следующем ходу снимет 5 ОЗ вместо 33.',
             'Я выбираю "Насмешку", и Азгор бросает трезубец. Я раньше вижу замах, а первый удар вдвое слабее.',
-            'Обычно на магию уходит ход. Но я могу подготовить "Ответный удар" и тут же выбрать FIGHT.',
+            'Я готовлю "Ответный удар" и могу тут же выбрать FIGHT.',
             "Если за свой ход Азгор ни разу меня не заденет, я сама ударю снова. Иначе я зря потрачу заряд.",
             "Даже если я промахнусь в свой ход, ответный удар засчитается. Потом Азгор снова атакует.",
             "Пока мы говорим, огонь меня не жжёт. Нажми X, когда захочешь вернуться к заклинаниям."
@@ -46,6 +47,7 @@ local en = {
     tutorial = function(m, coldHealAmount, burnTicksPerHit, hatePerHit)
         return {
             "I'm Chara. My HATE gauge is on the right. The fire can wait while we talk.",
+            "After a spell, it's still my turn. I can attack, use an item, or open HATE again.",
             ("I get %d charge for surviving a wave and %d whenever a shot hits me. I can hold %d."):format(m.phaseGain, m.hitGain, m.capacity),
             ("Each trident hit takes %d off my max HP. That's the black edge on my bar."):format(hatePerHit),
             ("Cleanse gives me back up to %d max HP. I'll still need to heal to fill that space."):format(m.cleanseAmount),
@@ -58,7 +60,7 @@ local en = {
             "I Taunt him into a throw. I see it coming sooner. The first trident hit deals half damage.",
             "I can ready a Counter and still FIGHT. If I dodge every shot, I strike again.",
             "Even if my first swing misses, my Counter still counts. Then Asgore takes his turn.",
-            "If a shot hits me, I lose the Counter and the charge I spent. My other spells take a turn."
+            "If a shot hits me, I lose the Counter and the charge I spent."
         }
     end
 }

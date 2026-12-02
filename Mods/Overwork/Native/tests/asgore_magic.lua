@@ -94,11 +94,18 @@ local function selectSpell(id)
     end
     error("missing menu option " .. id)
 end
+local function finishSpell(id, expectedCharge, previousSpeeches)
+    assert(GetCurrentState() == "DIALOGRESULT", id .. " did not show a cast message")
+    waitFor("ACTIONSELECT", "DEFENDING")
+    assert(UI.GetCurrentButton() == "FIGHT", id .. " did not return the cursor to FIGHT")
+    assert(speechCount == previousSpeeches and #Wave == 0, id .. " started the enemy turn")
+    assert(AsgoreMagicCharge() == expectedCharge, "incorrect cost for " .. id)
+end
 local function cast(id, cost)
     openMenu()
-    local before = AsgoreMagicCharge()
+    local before, speeches = AsgoreMagicCharge(), speechCount
     selectSpell(id)
-    assert(AsgoreMagicCharge() == before - cost, "incorrect cost for " .. id)
+    finishSpell(id, before - cost, speeches)
 end
 local function chooseExtinguish(available)
     openMenu()
@@ -111,10 +118,10 @@ local function chooseExtinguish(available)
         local label = menuLabels[caption]
         assert(label and label.isactive and label.alpha > 0, "missing menu label " .. caption)
     end
-    local before = AsgoreMagicCharge()
+    local before, speeches = AsgoreMagicCharge(), speechCount
     press("Confirm")
     if available then
-        assert(GetCurrentState() == "DIALOGRESULT" and AsgoreMagicCharge() == before - 10)
+        finishSpell("extinguish", before - 10, speeches)
     else
         assert(GetCurrentState() == "ASGOREMAGIC" and AsgoreMagicCharge() == before)
         local reason = menuLabels[option.reason]
@@ -140,9 +147,9 @@ local function endWave(wave)
     wave.EndWave()
     waitFor("ACTIONSELECT")
 end
-local function passTurn()
+local function passTurn(expected)
     State("ENEMYDIALOGUE")
-    return defense()
+    return defense(expected)
 end
 local function hit(wave, kind, expectedDamage)
     while Player.isHurting do frame() end
@@ -277,14 +284,14 @@ local replay = coroutine.create(function()
     charge(22)
     cast("cleanse", 20)
     assert(Player.hp == 45 and Player.maxhp == 92, "cleanse should restore five max HP only")
-    endWave(defense())
+    endWave(passTurn())
     charge(7)
 
     while AsgoreMagicCharge() < 100 do surviveForCharge() end
     charge(100)
     if burnFill.alpha > 0 then
         chooseExtinguish(true)
-        endWave(defense())
+        endWave(passTurn())
         endWave(passTurn())
     end
     wave = passTurn()
@@ -292,8 +299,27 @@ local replay = coroutine.create(function()
     endWave(wave)
     charge(100) -- Both a hit and a wave completion at capacity leave the meter full.
 
+    local beforeCombo = speechCount
     cast("armor", 30)
+    openMenu()
+    selectSpell("armor")
+    assert(GetCurrentState() == "ASGOREMAGIC" and AsgoreMagicCharge() == 70, "Armor can only be active once")
+    press("Cancel")
+    cast("endure", 15)
+    assert(speechCount == beforeCombo and AsgoreMagicCharge() == 55, "two spells should leave the same turn open")
+
+    -- Select a real item after the two spells. Only eating the pie starts the defense.
+    press("Right")
+    assert(UI.GetCurrentButton() == "ITEM")
+    press("Confirm")
+    waitFor("ITEMMENU")
+    local beforePie = Inventory.ItemCount
+    assert(Inventory.GetItem(1) == "Butterscotch Pie" and Player.hp < Player.maxhp)
+    press("Confirm")
     wave = defense()
+    assert(Inventory.ItemCount == beforePie - 1 and Player.hp == Player.maxhp)
+    assert(speechCount == beforeCombo + 1 and AsgoreMagicCharge() == 55, "item should spend exactly one turn")
+    hit(wave, "red", 3) -- Endure caps the first red at 5, then Armor halves it.
     hit(wave, "red", 17)
     endWave(wave)
     wave = passTurn()
@@ -302,21 +328,21 @@ local replay = coroutine.create(function()
     wave = passTurn()
     hit(wave, "red", 33)
     endWave(wave)
-    charge(91)
+    charge(78)
 
     cast("endure", 15)
-    wave = defense()
+    wave = passTurn()
     hit(wave, "red", 5)
     hit(wave, "red", 33)
     endWave(wave)
-    charge(85)
+    charge(72)
 
     cast("taunt", 15)
-    wave = defense("ASGORE_phase1_trident")
+    wave = passTurn("ASGORE_phase1_trident")
     hit(wave, "1hit", 3)
     hit(wave, "1hit", 5)
     endWave(wave)
-    charge(79)
+    charge(66)
 
     local counters = {
         {afterFight = 1, phrase = ru and "ненавижу" or "hate"},
@@ -338,18 +364,20 @@ local replay = coroutine.create(function()
             finishCounter(wave, test.phrase)
         end
     end
-    charge(31)
+    charge(18)
     wave = passTurn()
     hitWithFire(wave)
     local afterContact = Player.hp
     for _ = 1, 61 do frame() end
-    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 33, "burn added a second hit reward")
+    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 20, "burn added a second hit reward")
     endWave(wave)
-    charge(38)
+    charge(25)
     assert(burnFill.alpha > 0 and hateFill.alpha > 0, "both overlays should be visible before casting")
     local burningHP, reducedMax, hateEdge = Player.hp, Player.maxhp, hateFill.x
     chooseExtinguish(true)
-    wave = defense() -- Putting the fire out spends the turn.
+    local hitsBeforeFight = enemies[1].landedHits
+    wave = fight()
+    assert(enemies[1].landedHits == hitsBeforeFight + 1, "Extinguish should leave a full FIGHT action")
     for _ = 1, 65 do frame() end
     assert(Player.hp == burningHP and Player.maxhp == reducedMax, "Extinguish changed HP or the cap")
     assert(burnFill.alpha == 0 and hateFill.alpha > 0 and hateFill.x == hateEdge, "Extinguish changed the wrong overlay")
@@ -358,7 +386,7 @@ local replay = coroutine.create(function()
     assert(Player.hp == burningHP - 2 and Player.maxhp == reducedMax, "next fireball should ignite and tick")
     assert(burnFill.alpha > 0 and hateFill.alpha > 0 and hateFill.x == hateEdge)
     endWave(wave)
-    charge(35)
+    charge(22)
     print("HATE menu, tutorial, meter and six spells verified", GetLanguage())
     State("DONE")
 end)

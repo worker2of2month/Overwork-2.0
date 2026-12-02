@@ -47,6 +47,7 @@ return function(initialMaxHP)
         tauntedFirstHit = magic.tauntPending and
             (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet")
         if tauntedFirstHit then magic.tauntPending = false end
+        return tauntedFirstHit
     end
 
     function magic.hit(kind, damage, trident)
