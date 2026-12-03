@@ -54,6 +54,8 @@ struct Options {
     int frames = -1;
     fs::path script, mod, defaults;
     std::string selectedWave;
+    std::string practicePhase;
+    bool invincible=false;
     bool resumeBattle=false, debugBattle=false, castleBattle=false;
     std::optional<int> practiceTier;
     std::optional<std::string> playerName;
@@ -106,6 +108,12 @@ Options parse(int argc, char** argv) {
             opts.practiceTier=tier[0]-'0';
         }
         else if (arg == "--attack" && opts.encounter && i+1<argc) opts.selectedWave=argv[++i];
+        else if (arg == "--phase" && opts.encounter && i+1<argc) {
+            opts.practicePhase=argv[++i];
+            if(opts.practicePhase!="1" && opts.practicePhase!="1.5" && opts.practicePhase!="2")
+                throw std::runtime_error("--phase must be 1, 1.5 or 2");
+            opts.debugBattle=true;
+        } else if (arg == "--invincible" && opts.battle) opts.invincible=true;
         else if (arg == "--frames" && i+1 < argc) {
             std::string_view count(argv[++i]);
             auto result = std::from_chars(count.data(), count.data()+count.size(), opts.frames);
@@ -124,6 +132,7 @@ Options parse(int argc, char** argv) {
         else opts.mod=packaged?packagedGame/"Mods/Overwork":opts.script.parent_path();
     }
     if(opts.practiceTier && opts.selectedWave.empty()) throw std::runtime_error("--attack-tier requires --attack");
+    if(!opts.practicePhase.empty() && !opts.selectedWave.empty()) throw std::runtime_error("choose either --phase or --attack");
     if (opts.defaults.empty()) {
         const auto root=opts.mod.parent_path().parent_path();
         if(fs::is_directory(root/"Resources/Default")) opts.defaults=root/"Resources/Default";
@@ -253,6 +262,7 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
     lua_pushboolean(L,opt.resumeBattle); lua_setglobal(L,"resumeAsgoreCheckpoint");
     lua_pushboolean(L,opt.castleBattle); lua_setglobal(L,"fromCastleAudience");
     lua_pushboolean(L,opt.debugBattle); lua_setglobal(L,"debugBattle");
+    if(!opt.practicePhase.empty()) setString(L,"practicePhase",opt.practicePhase);
     setString(L,"UTPRDefaultRoot", opt.defaults.u8string());
     setString(L,"UTPREncounterName",opt.script.stem().u8string());
     registerPlatform(L, opt.battle && !opt.encounter);
@@ -265,7 +275,7 @@ int run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr,ShopRetu
     else if(!opt.shop) setPresenceScene("In the Overworld","",false);
     registerAudio(L,opt.mod,opt.defaults,opt.window);
     if (opt.battle) {
-        registerBattle(L);
+        registerBattle(L,opt.invincible);
         registerDialogue(L);
         registerBattleUI(L);
         if(traveler) enterWithPlayer(L,*traveler);
@@ -473,6 +483,8 @@ int application(int argc, char** argv) {
                 scene.map=!scene.battle; scene.resume=choice.action==LaunchAction::resume;
                 scene.script=scene.battle?choice.encounter:fs::path(choice.action==LaunchAction::castle?"last_corridor":"test2");
                 scene.selectedWave=choice.wave;
+                scene.practicePhase=choice.phase;
+                scene.invincible=choice.invincible;
                 if(!choice.wave.empty()) scene.practiceTier=choice.practiceTier;
                 if(choice.action==LaunchAction::world) scene.playerName=choice.playerName;
                 if(scene.battle)scene.mod=scene.script.parent_path().parent_path().parent_path();

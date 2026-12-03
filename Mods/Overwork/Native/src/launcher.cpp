@@ -20,10 +20,11 @@
 
 namespace fs=std::filesystem;
 namespace {
-enum class Screen { home, debug, mods, encounters, attacks, settings, pause, error };
+enum class Screen { home, debug, mods, encounters, attacks, phases, settings, pause, error };
 enum class Action { direct, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
                     language, volume, fullscreen, scale, wasd, safeMode, discord, spelling, resumeGame, title, attacks, selectAttack,
-                    resetReal, resetAlMighty, eraseSave };
+                    phases, selectPhase, invincibility, resetReal, resetAlMighty, eraseSave };
+bool sessionInvincibility=false;
 bool resetsData(Action action) {
     return action==Action::resetReal || action==Action::resetAlMighty || action==Action::eraseSave;
 }
@@ -145,16 +146,18 @@ class Menu {
             rows={{Action::settings,uiText("Settings","Настройки"),""},
                   {Action::resumeBattle,uiText("Resume","Продолжить"),"",canResume,initial},
                   {Action::direct,uiText("New Game","Новая игра"),"",!encounters.empty(),initial},
-                  {Action::debug,uiText("Debug","Отладка"),""}};
+                  {Action::debug,uiText("Debug","Отладка"),""},
+                  {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""}};
             break;
         }
         case Screen::debug: {
             const bool saved=hasOverworldSave();
             rows={{Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
+                  {Action::phases,uiText("ASGORE phases","Фазы Азгора"),"",fs::is_regular_file(mod/"Lua/Encounters/Encounter Asgore.lua")},
+                  {Action::invincibility,uiText("Invincibility","Неуязвимость"),sessionInvincibility?uiText("On","Вкл"):uiText("Off","Выкл")},
                   {Action::resumeSave,uiText("Continue","Продолжить"),"Overworld",saved},
                   {Action::newGame,saved?uiText("Save menu","Меню сохранения"):uiText("New game","Новая игра"),"Overworld"},
                   {Action::browse,alternateLabels?"MDO LITS":uiText("Select encounter","Выбор боя"),""},
-                  {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""},
                   {Action::back,uiText("Back","Назад"),""}};
             break;
         }
@@ -178,6 +181,14 @@ class Menu {
                 rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});
             }
             rows.push_back({Action::back,uiText("Back","Назад"),""});break;
+        }
+        case Screen::phases: {
+            const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
+            rows={{Action::selectPhase,uiText("Opening","Начало боя"),"1",true,encounter},
+                  {Action::selectPhase,uiText("Exhausted Asgore","Уставший Азгор"),"1.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_drag.lua"),encounter},
+                  {Action::selectPhase,uiText("Six SOULs","Шесть душ"),"2",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
+                  {Action::back,uiText("Back","Назад"),""}};
+            break;
         }
         case Screen::encounters:
             for(const auto& p:entries(selectedMod/"Lua/Encounters",false)) {
@@ -272,6 +283,7 @@ class Menu {
         case Screen::debug:return uiText("Debug","Отладка");
         case Screen::mods:return alternateLabels?"MDO LITS":uiText("Select mod","Выбор мода");
         case Screen::attacks:return uiText("ASGORE attacks","Атаки ASGORE");
+        case Screen::phases:return uiText("ASGORE phases","Фазы Азгора");
         case Screen::encounters:return uiText("Select encounter","Выбор боя");
         case Screen::settings:return alternateLabels?"OPSHUNS":uiText("Settings","Настройки");
         case Screen::pause:return uiText("Paused","Пауза");
@@ -404,6 +416,11 @@ public:
                 }
                 if(delta && adjustableAttack(selectedRow))
                     practiceTier=std::clamp(practiceTier+delta,1,5);
+                if(selectedRow.action==Action::invincibility && (delta || activate)) {
+                    sessionInvincibility=!sessionInvincibility;
+                    rows[selected].value=sessionInvincibility?uiText("On","Вкл"):uiText("Off","Выкл");
+                    continue;
+                }
                 if(!activate||!selectedRow.enabled)continue;
                 switch(selectedRow.action) {
                 case Action::direct:
@@ -415,6 +432,12 @@ public:
                 case Action::selectBattle:return {LaunchAction::debugBattle,selectedRow.path};
                 case Action::selectAttack:return {LaunchAction::debugBattle,selectedRow.path,selectedRow.name,{},practiceTier};
                 case Action::attacks:switchTo(Screen::attacks);break;
+                case Action::phases:switchTo(Screen::phases);break;
+                case Action::selectPhase: {
+                    LaunchChoice choice{LaunchAction::debugBattle,selectedRow.path};
+                    choice.phase=selectedRow.value;
+                    return choice;
+                }
                 case Action::newGame: {
                     if(IsMusicValid(music)) StopMusicStream(music);
                     LaunchChoice result;
@@ -438,7 +461,7 @@ public:
                 case Action::settings:returnPage=page;switchTo(Screen::settings);break;
                 case Action::back:
                     if(page==Screen::encounters)switchTo(Screen::mods);
-                    else if(page==Screen::mods || page==Screen::attacks)switchTo(Screen::debug);
+                    else if(page==Screen::mods || page==Screen::attacks || page==Screen::phases)switchTo(Screen::debug);
                     else if(page==Screen::settings || page==Screen::error)switchTo(returnPage);
                     else switchTo(Screen::home);
                     break;
@@ -453,7 +476,10 @@ public:
 };
 }
 LaunchChoice showLauncher(const fs::path& mod,const fs::path& defaults,const std::string& error) {
-    bool unused=false;return Menu(mod,defaults,false,error).choose(unused);
+    bool unused=false;
+    auto choice=Menu(mod,defaults,false,error).choose(unused);
+    choice.invincible=sessionInvincibility;
+    return choice;
 }
 PauseChoice showPause(const fs::path& mod,const fs::path& defaults) {
     bool resume=false;

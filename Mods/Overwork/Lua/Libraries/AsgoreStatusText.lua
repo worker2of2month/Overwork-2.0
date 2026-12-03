@@ -18,6 +18,34 @@ return {
         {"Ты помнишь все девять смертей. А он?", "You remember all nine deaths. Does he?"},
         {"Десять раз ты погиб. И ты снова здесь.", "Ten deaths, and here you are again."}
     },
+    sixSouls = {
+        {from = 0, lines = {
+            {"Свет шести душ ложится на порванный плащ Азгора.", "The light of six SOULs falls on Asgore's torn cloak."},
+            {"Из щели между плитами выглядывает Флауи.", "Flowey peeks out from a crack between the flagstones."},
+            {"В тронном зале пахнет сырой землёй.", "The throne room smells of damp earth."},
+            {"Отблеск пламени скользит по стеклу капсул.", "Firelight flickers across the glass vessels."},
+            {"Азгор смотрит на тебя. Флауи смотрит на Азгора.", "Asgore watches you. Flowey watches Asgore."},
+            {"Древко трезубца скребёт по камню.", "The shaft of the trident scrapes against the stone."},
+            {"На одном из лепестков Флауи осел пепел.", "Ash has settled on one of Flowey's petals."}
+        }},
+        {from = 7, lines = {
+            {"Азгор переводит дух. Флауи всё это время смотрит на тебя.", "Asgore catches his breath. Flowey watches you the whole time."},
+            {"Ты видишь своё отражение в стекле ближайшей капсулы.", "You see your reflection in the nearest vessel."},
+            {"Из-под края королевского плаща тянется тонкий корень.", "A thin root creeps out from under the king's cloak."},
+            {"В бороде Азгора блестит капля пота.", "A bead of sweat glistens in Asgore's beard."},
+            {"В тишине слышно, как по полу катится камешек.", "In the hush, you hear a pebble roll across the floor."},
+            {"Азгор оглядывается на капсулы. Все души на месте.", "Asgore glances back at the vessels. Every SOUL is still there."},
+            {"Флауи глядит на сломанный рог короля.", "Flowey eyes the king's broken horn."}
+        }},
+        {from = 14, lines = {
+            {"Азгор всем весом опирается на трезубец.", "Asgore rests his full weight on his trident."},
+            {"Теперь ты слышишь каждый вдох короля.", "You can hear every breath the king takes now."},
+            {"В стекле за плечом Азгора отражается улыбка Флауи.", "Flowey's smile is reflected in the glass behind Asgore."},
+            {"Рука Азгора дрожит. Он крепче сжимает древко.", "Asgore's hand trembles. He tightens his grip."},
+            {"Искра догорает в складке рваного плаща.", "An ember fades in a fold of the tattered cloak."},
+            {"Азгор выпрямляется. За его спиной по-прежнему горят шесть огней.", "Asgore stands tall. Behind him, six lights still shine."}
+        }}
+    },
     phases = {
         {from = 0, lines = {
             {"Ты следишь за трезубцем.", "You keep your eyes on the trident."},

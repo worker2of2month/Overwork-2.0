@@ -43,6 +43,10 @@ local backpink
 local closedPose
 local updateIntro
 local updateOutro
+local phaseTwo
+local setBattleButtons
+local phaseTwoInMenu, phaseTwoCounted = false, false
+local hitGoal = 20
 local introHint, introHintUntil
 local function introHintText(lang)
     return "[font:uidialog][novoice][instant]" .. (lang == "ru" and "Нажми C для пропуска" or "Press C to skip intro")
@@ -62,13 +66,17 @@ local rematch
 local attemptKey = "Overwork.Asgore.Attempts"
 local defeatKey = "Overwork.Asgore.LastDefeat"
 
-local function advanceStatus()
-    local hits = enemies[1].landedHits
-    local pool = statusText.phases[1].lines
-    for _, phase in ipairs(statusText.phases) do
+local function statusGroup(groups, hits)
+    local group = groups[1]
+    for _, phase in ipairs(groups) do
         if hits < phase.from then break end
-        pool = phase.lines
+        group = phase
     end
+    return group
+end
+
+local function advanceStatus()
+    local pool = statusGroup(statusText.phases, enemies[1].landedHits).lines
     local newPhase = pool ~= statusPool
     if newPhase then
         statusPool = pool
@@ -167,6 +175,7 @@ local function extinguishPlayer()
 end
 
 local function canTaunt()
+    if phaseTwo then return phaseTwoInMenu end
     return #possible_attacks > 1 and not finalScene and enemies[1].landedHits < 30
        and (not enemies[1].exhausted or tiredDeck)
 end
@@ -179,28 +188,29 @@ local function isCharaReason(reason)
     return reason == "turn" or reason == "notBurning" or reason == "fullHP"
 end
 
-function AsgoreMagicOptions()
+function AsgoreMagicOptions(page)
     local options, words = {}, magicText[language()]
-    for _, id in ipairs({"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}) do
-        local available, reason = magic.canCast(id, canTaunt(), nextBurnTick ~= nil)
+    for _, id in ipairs(magic.pages[page or 1] or {}) do
+        local available, reason = magic.canCast(id, canTaunt(), nextBurnTick ~= nil, phaseTwoPattern)
         options[#options + 1] = {
             id = id, label = words.names[id], cost = magic.costs[id],
-            description = words.descriptions[id], available = available, reason = words.reasons[reason],
+            description = phaseTwo and words.rootDescriptions[id] or words.descriptions[id],
+            available = available, reason = words.reasons[reason],
             charaSpeaking = isCharaReason(reason)
         }
     end
-    return options, magic.castThisTurn and words.reasons.turn or nil
+    return options, magic.castThisTurn and words.reasons.turn or nil, #magic.pages
 end
 
 function UseAsgoreMagic(id)
     local maxBefore = Player.maxhp
     local words = magicText[language()]
-    local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil)
+    local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil, phaseTwoPattern)
     if not ok then return false, words.reasons[reason], isCharaReason(reason) end
     if UI.hatebtn then UI.hatebtn.shader.Set("Asgore", "spent_hate") end
     if id == "extinguish" or id == "heal" then extinguishPlayer() end
     spellMessage = true
-    local line = words.cast[id]
+    local line = phaseTwo and words.phaseTwoCast[id] or words.cast[id]
     if id == "cleanse" then line = line:format(Player.maxhp - maxBefore) end
     BattleDialog({"[color:ff0000]" .. line})
     return true
@@ -232,7 +242,7 @@ end
 
 local function updateBurn()
     if not nextBurnTick then return end
-    if Player.hp <= 1 then
+    if Player.hp <= 1 or Player.debugInvincible then
         extinguishPlayer()
         return
     end
@@ -375,7 +385,102 @@ local function startFinalAttack()
     State("DEFENDING")
 end
 
+local function beginSecondPhase(resume)
+    magic.enterPhaseTwo()
+    if closedPose then closedPose.Remove(); closedPose=nil end
+    SetAsgorePlantedTrident(nil)
+    HideAsgore()
+    extinguishPlayer()
+    backpink.alpha = 0
+    phaseTwo = require("Animations/asgore_phase_two")(function()
+        if phaseTwoPractice or debugBattle or not attemptNumber then return false end
+        SaveAsgoreCheckpoint(attemptNumber,true,0,0,false,magic.charge,magic.armorPhases,
+                             magic.counter,magic.endure,magic.tauntPending,false,true)
+        return true
+    end)
+    phaseTwo.start(resume)
+end
+
+local phaseTwoKeys = {"roots","ring","echo","hedge","bloom","afterimage","volley","vents","scythes","weave"}
+
+local function prepareSecondTurn()
+    if UI.hatebtn and UI.hatebtn.shader.isactive then UI.hatebtn.shader.Revert() end
+    phaseTwoPattern = phaseTwoKeys[(phaseTwoRound-1) % #phaseTwoKeys + 1]
+    -- If the player spends this turn on an item or lets the meter run out,
+    -- alternate who leads. A confirmed swing overrides this for the next defense.
+    phaseTwoTarget = phaseTwoRound % 2 == 1 and "king" or "flower"
+    phaseTwoInMenu, phaseTwoCounted, phaseTwoStagger = true, false, false
+    phaseTwo.cue("reset",0)
+    local group = statusGroup(statusText.sixSouls, phaseTwoHits)
+    local index = (phaseTwoRound - 1 - group.from) % #group.lines + 1
+    showStatus(group.lines[index])
+    enemies[1].currentdialogue={}
+    enemies[2].currentdialogue={}
+    SetAction("FIGHT")
+end
+
+function OpenPhaseTwoMenu()
+    phaseTwoHits, phaseTwoRound = 0, 1
+    enemies[1].phaseTwoActive=true
+    enemies[1].hp=math.max(1,enemies[1].hp)
+    enemies[2]=CreateEnemy("Flowey",0,0)
+    for i,position in ipairs({{351,328},{170,254}}) do
+        local enemy=enemies[i]
+        enemy.Call("RefreshLanguage")
+        enemy.Call("BindToArena",{false,false})
+        enemy.Call("MoveTo",position)
+    end
+    enemies[1].Call("SetBubbleOffset",{-136,5})
+    enemies[1].Call("SetDamageUIOffset",{0,40})
+    setBattleButtons()
+    backpink.alpha=0
+    UI.background.alpha=0
+    Arena.MoveToAndResize(320,90,565,130,true,true)
+    prepareSecondTurn()
+    State("ACTIONSELECT")
+end
+
+function PhaseTwoSignal(hint)
+    return phaseTwoHits
+end
+
+function PhaseTwoDodge(target)
+    if not phaseTwoInMenu or phaseTwoCounted or phaseTwoHits>=hitGoal then return end
+    phaseTwoCounted=true
+    phaseTwoTarget=target
+    phaseTwoHits=phaseTwoHits+1
+    phaseTwoStagger=Player.lasthitmultiplier>=2.2
+    phaseTwo.dodge(target)
+    PhaseTwoSignal(target=="king" and "sidestep" or "burrow")
+end
+
+function PhaseTwoSpear(stage, seconds)
+    phaseTwo.spear(stage,seconds)
+end
+
+function PhaseTwoCue(action, seconds)
+    phaseTwo.cue(action,seconds)
+end
+
 function Update()
+    if phaseTwo then
+        local lang=language()
+        if enemies[1].phaseTwoActive then
+            if lang~=currentLanguage then
+                currentLanguage=lang
+                showStatus(currentStatus)
+                enemies[1].Call("RefreshLanguage")
+                enemies[2].Call("RefreshLanguage")
+            end
+            updateHudLayout()
+            updateBurn()
+            updateStatusBar()
+            updateChargeBar(magic.charge)
+            magicMenu.update(nextBurnTick ~= nil)
+        end
+        phaseTwo.update(lang)
+        return
+    end
     backpink.yscale = 10 + math.sin(Time.time * 1.2) * 5
     updateHudLayout()
     updateBurn()
@@ -425,7 +530,10 @@ function Update()
         enemies[1].currentdialogue = {"[noskip]" .. lastStand[selected == "ru" and 1 or 2]}
         State("ENEMYDIALOGUE")
     end
-    if updateOutro and updateOutro(selected) then State("DONE") end
+    if updateOutro and updateOutro(selected) then
+        updateOutro = nil
+        if #possible_attacks==1 then State("DONE") else beginSecondPhase(false) end
+    end
 end
 
 function ShowHateButton()
@@ -435,7 +543,7 @@ function ShowHateButton()
     UI.ReplaceButton("MERCY", "HATE", "UI/LastStand/hate_", magicMenu.open)
 end
 
-local function setBattleButtons()
+function setBattleButtons()
     UI.SetButtonVisible("ACT", false)
     ShowHateButton()
     UI.ConfigureButton("ITEM", "UI/LastStand/item_", 265)
@@ -481,6 +589,7 @@ function EncounterStarting()
     end
     CreateState("ASGOREBOW")
     CreateState("ASGOREOUTRO")
+    CreateState("ASGORESOULS")
     CreateState("ASGORECOUNTER")
     Player.lv = 20
     Player.ResetStats()
@@ -513,7 +622,7 @@ function EncounterStarting()
     hateMask, hateFill = statusSegment(bar.background.spritename)
     hateFill.shader.Set("Asgore", "hate_hp")
     hateFill.shader.SetTexture("spritePixels", hateFill.spritename)
-    updateChargeBar = require("Libraries/AsgoreChargeBar")(magic.capacity)
+    updateChargeBar = require("Libraries/AsgoreChargeBar")(magic)
     updateChargeBar(magic.charge)
     for _, name in ipairs({"FIGHT", "ACT", "ITEM", "MERCY"}) do
         local button = UI[name:lower() .. "btn"]
@@ -533,15 +642,20 @@ function EncounterStarting()
     HideAsgore()
     closedPose = CreateSprite("asgore_phase1/closed_cloak", "BelowArena")
     closedPose.MoveTo(asgoreFeet.x, asgoreFeet.y)
-    local retryOpening, counterTurn = false, false
-    if resumeAsgoreCheckpoint or #possible_attacks ~= 1 then
+    if phaseTwoPractice or practicePhase=="2" then
+        beginSecondPhase(practicePhase=="2")
+        return
+    end
+    local retryOpening, counterTurn, resumePhaseTwo = false, false, false
+    if not practicePhase and (resumeAsgoreCheckpoint or #possible_attacks ~= 1) then
         -- Older saves record only the most recent defeat.
         deaths = GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
     end
     if resumeAsgoreCheckpoint then
         local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending
         attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge,
-            armorPhases, counter, endure, tauntPending, counterTurn = LoadAsgoreCheckpoint()
+            armorPhases, counter, endure, tauntPending, counterTurn, resumePhaseTwo = LoadAsgoreCheckpoint()
+        if resumePhaseTwo then magic.enterPhaseTwo() end
         if not retryOpening then
             magic.charge = math.min(magic.capacity, charge or 0)
             magic.armorPhases, magic.counter = armorPhases or 0, counter or false
@@ -555,10 +669,16 @@ function EncounterStarting()
             nextBurnTick = Time.time + (burnSeconds - burnTicksLeft + 1)
         end
     end
-    if resumeAsgoreCheckpoint and not retryOpening then
-        local rematches = require("Libraries/AsgoreRematches")
-        rematch = rematches[math.min(attemptNumber - 1, #rematches)]
-        if rematch then enemies[1].rematchSpeech = rematch.speech end
+    if resumePhaseTwo then
+        beginSecondPhase(true)
+        return
+    end
+    if (resumeAsgoreCheckpoint and not retryOpening) or practicePhase=="1.5" then
+        if resumeAsgoreCheckpoint then
+            local rematches = require("Libraries/AsgoreRematches")
+            rematch = rematches[math.min(attemptNumber - 1, #rematches)]
+            if rematch then enemies[1].rematchSpeech = rematch.speech end
+        end
         setBattleButtons()
         enemies[1].landedHits = 20
         enemies[1].exhausted = true
@@ -571,6 +691,10 @@ function EncounterStarting()
             EnemyDialogueEnding()
             State("DEFENDING")
         end
+    elseif practicePhase=="1" then
+        revealBattlePose()
+        setBattleButtons()
+        startBattleMusic()
     elseif #possible_attacks == 1 then
         setBattleButtons()
         startBattleMusic()
@@ -605,6 +729,7 @@ function EncounterStarting()
 end
 
 function EnemyDialogueStarting()
+    if phaseTwo then return end
     revealBattlePose()
     if enemies[1].landedHits == 30 and not finalScene and not NewAudio.Exists(finalCue) then
         showIntroHint()
@@ -616,6 +741,18 @@ function EnemyDialogueStarting()
 end
 
 function EnemyDialogueEnding()
+    if phaseTwo then
+        phaseTwoInMenu=false
+        if phaseTwoHits>=hitGoal then
+            phaseTwo.finishDefense()
+            return
+        end
+        phaseTwoSpell=magic.rootSpell
+        nextwaves={"ASGORE_phase2_sixroots"}
+        wavetimer=math.huge
+        asgoreTauntedWave=magic.startPhase(nextwaves[1])
+        return
+    end
     finishMissSplit()
     if counterResolved then
         counterResolved = false
@@ -683,6 +820,7 @@ function EnteringState(newState, oldState)
             return
         end
     end
+    if phaseTwo then return end
     if updateIntro and oldState == "ASGOREINTRO" and newState == "ACTIONSELECT" then
         State("ASGOREINTRO")
         return
@@ -702,6 +840,15 @@ function EnteringState(newState, oldState)
 end
 
 function DefenseEnding() --This built-in function fires after the defense round ends
+    if phaseTwo then
+        local completed=#Wave>0
+        magic.endPhase(completed)
+        phaseTwoSpell=nil
+        setColdProtection(false)
+        if completed then phaseTwoRound=phaseTwoRound+1 end
+        prepareSecondTurn()
+        return
+    end
     tiredInhale = nil
     SetAsgoreTiredMotion(nil)
     SetAsgoreFreeHand(nil)
@@ -724,7 +871,7 @@ function DefenseEnding() --This built-in function fires after the defense round 
         finalScene = "bowed"
         backpink.alpha = 0
         SetAsgorePlantedTrident(1, 0)
-        updateOutro = require("Animations/asgore_outro")()
+        updateOutro = require("Animations/asgore_outro")(#possible_attacks~=1)
         State("ASGOREOUTRO")
     end
     if counterEarned and enemies[1].landedHits < 30 then

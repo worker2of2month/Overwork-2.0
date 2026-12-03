@@ -4,6 +4,14 @@ local function russian()
 end
 
 function RefreshLanguage()
+    if phaseTwoActive then
+        name = russian() and "Азгор" or "Asgore"
+        commands = {}
+        defensemisstext = russian() and "МИМО" or "MISS"
+        noattackmisstext = defensemisstext
+        check = russian() and "За спиной Азгора горят шесть душ." or "Six SOULs shine behind Asgore."
+        return
+    end
     if russian() then
         comments = {"На камнях остаются следы копоти.", "Азгор преграждает путь к Барьеру.", "От трезубца тянет жаром."}
         commands = {"Заговорить", "Прислушаться", "Оглядеться"}
@@ -111,6 +119,11 @@ local guarding = false
 local counterStrike = false
 local previousMissText
 function BeforeDamageCalculation()
+    if phaseTwoActive then
+        SetDamage(0)
+        Encounter.Call("PhaseTwoDodge","king")
+        return
+    end
     guarding = exhausted and (counterStrike or GetCurrentState() == "ATTACKING") and Encounter.StartAsgoreGuard ~= nil
     if guarding then
         SetDamage(0)
@@ -151,6 +164,10 @@ end
 function HandleAttack(attackstatus)
     local timedOut = attackstatus == -1 and resolvedDamage == nil
     resolvedDamage = nil
+    if phaseTwoActive then
+        currentdialogue={}
+        return
+    end
     if not timedOut then
         landedHits = math.min(30, landedHits + 1)
         exhausted = landedHits >= 20

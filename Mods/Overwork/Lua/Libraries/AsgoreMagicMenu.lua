@@ -1,6 +1,7 @@
 local menu = {}
 local state = "ASGOREMAGIC"
 local selection, options = 1, {}
+local page, pages = 1, 1
 local visuals, portrait, speaker = {}, nil, nil
 local faceLanguage
 local paused, locale
@@ -53,7 +54,7 @@ local function drawMenu(details)
     wasAtFullHP = Player.hp >= Player.maxhp
     local ru = locale == "ru"
     local turnMessage
-    options, turnMessage = AsgoreMagicOptions()
+    options, turnMessage, pages = AsgoreMagicOptions(page)
     local left = math.floor(Arena.currentx - 262)
     local top = math.floor(Arena.currenty + Arena.currentheight - 22)
     local hintColor = {206, 203, 208}
@@ -68,9 +69,17 @@ local function drawMenu(details)
         visuals[5] = label(ru and "X - Назад" or "X - Back", left + 418, top - 96, 105, 0.75, hintColor)
         return
     end
-    visuals[1] = label(turnMessage or (ru and "Магия" or "Magic"), left, top, 292, 0.8,
+    local title = ru and "Магия" or "Magic"
+    local keys = ru and "Z - Описание   X - Назад" or "Z - Details   X - Back"
+    if pages > 1 then
+        title = page == 2 and (ru and "Магия корней" or "Root magic") or title
+        title = title .. "  " .. page .. "/" .. pages
+        keys = ru and "C - Страница   Z - Описание   X - Назад" or "C - Page   Z - Details   X - Back"
+    end
+    local headerWidth = pages > 1 and 214 or 292
+    visuals[1] = label(turnMessage or title, left, top, headerWidth, 0.8,
                        turnMessage and charaRed or {255, 170, 172})
-    visuals[2] = label(ru and "Z - Описание   X - Назад" or "Z - Details   X - Back", left + 304, top, 219, 0.75, hintColor)
+    visuals[2] = label(keys, left + headerWidth + 12, top, 511 - headerWidth, 0.75, hintColor)
     for i, option in ipairs(options) do
         local x = left + (i - 1) % 2 * 268
         local y = top - 26 - math.floor((i - 1) / 2) * 24
@@ -88,6 +97,8 @@ end
 
 function menu.open()
     selection = 1
+    local _, _, count = AsgoreMagicOptions()
+    page = count
     State(state)
 end
 
@@ -124,6 +135,11 @@ function menu.update(burning)
     if Input.Cancel == 1 then
         -- ACTIONSELECT processes Confirm again after this frame's transition.
         if Input.Confirm ~= 1 then State("ACTIONSELECT") end
+    elseif Input.Menu == 1 and pages > 1 then
+        page = page % pages + 1
+        selection = 1
+        Audio.PlaySound("menumove")
+        drawMenu()
     elseif Input.Confirm == 1 then
         Audio.PlaySound("menuconfirm")
         State("ASGORESPELL")

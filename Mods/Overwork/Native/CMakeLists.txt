@@ -217,6 +217,28 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "30 strikes, tears and three-furrow finale verified")
     add_test(NAME asgore_rematches COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
+    add_test(NAME asgore_sixroots COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
+    set_tests_properties(asgore_sixroots PROPERTIES PASS_REGULAR_EXPRESSION "twenty confirmed hits: mixed, 10/10")
+    set(phase_two_replay "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${phase_two_replay}")
+    file(READ "${phase_two_replay}" replay_script)
+    foreach(target IN ITEMS asgore flowey)
+        set(replay "${CMAKE_CURRENT_BINARY_DIR}/asgore_phase_two_${target}.lua")
+        file(GENERATE OUTPUT "${replay}" CONTENT
+            "phaseTwoTestTarget = '${target}'\n${replay_script}")
+        add_test(NAME asgore_sixroots_${target} COMMAND UTPRmaster encounter "${replay}"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
+        set_tests_properties(asgore_sixroots_${target} PROPERTIES PASS_REGULAR_EXPRESSION "twenty confirmed hits: ${target},")
+    endforeach()
+    foreach(phase IN ITEMS 1 1.5 2)
+        add_test(NAME asgore_debug_phase_${phase} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_debug_phase.lua"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase ${phase} --invincible --frames 2000)
+        set_tests_properties(asgore_debug_phase_${phase} PROPERTIES PASS_REGULAR_EXPRESSION "verified debug phase[ \t]+${phase}[ \t]+true")
+    endforeach()
+    add_test(NAME asgore_debug_vulnerable COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_debug_phase.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 1.5 --frames 2000)
+    set_tests_properties(asgore_debug_vulnerable PROPERTIES PASS_REGULAR_EXPRESSION "verified debug phase[ \t]+1.5[ \t]+false")
     add_test(NAME asgore_checkpoint COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_checkpoint.cmake)
     add_test(NAME asgore_saved_spell COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>

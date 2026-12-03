@@ -1,0 +1,202 @@
+resumeAsgoreCheckpoint = true
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local update, signal = Update, PhaseTwoSignal
+local anchored, pulls = 0, 0
+local markX, markY
+local ringOpenings, deliberateHits = {}, 0
+local createBar, createText = CreateBarWithSprites, CreateText
+local meter, meterLabel
+local menuLabels = {}
+function CreateBarWithSprites(...)
+    local bar = createBar(...)
+    if not meter then meter = bar end
+    return bar
+end
+function CreateText(content, ...)
+    local text = createText(content, ...)
+    if meter and not meterLabel and content == "" then meterLabel = text end
+    if type(content) == "string" then
+        local title = content:match("^%[font:uidialog%]%[instant%](.+)$")
+        if title then menuLabels[title] = text end
+    end
+    return text
+end
+local function checkMeter(charge)
+    assert(meterLabel.alpha > 0 and math.abs(meter.currentFill-charge/150) < 0.001)
+    assert(meterLabel.absx > UI.hptext.absx + UI.hptext.GetTextWidth() + 2)
+    assert(meterLabel.absx + meterLabel.GetTextWidth() + 2 < meter.background.absx)
+end
+function PhaseTwoSignal(hint)
+    if hint == "anchored" then
+        assert(math.abs(Player.x-markX) > 40, "anchor moved the player back")
+        anchored = anchored + 1
+    elseif hint == "pull" then
+        assert(math.abs(Player.x-markX) < 1 and math.abs(Player.y-markY) < 1)
+        pulls = pulls + 1
+    end
+    return signal(hint)
+end
+
+local frame = coroutine.yield
+local function press(key)
+    Input[key] = 1
+    frame()
+    frame()
+end
+local function waitFor(state)
+    local deadline = Time.frameCount + 1500
+    while GetCurrentState() ~= state do
+        assert(Time.frameCount < deadline, "waiting for "..state.." in "..GetCurrentState())
+        if GetCurrentState() == "DIALOGRESULT" or GetCurrentState() == "ENEMYDIALOGUE" then
+            Input.Confirm = Time.frameCount % 2
+        end
+        frame()
+    end
+end
+local function cast(index, page)
+    page = page or 2
+    assert(not UI.hatebtn.shader.isactive)
+    local spells, _, pages = AsgoreMagicOptions(page)
+    assert(#spells == (page == 2 and 3 or 7) and pages == 2 and spells[index].available)
+    local before = AsgoreMagicCharge()
+    SetAction("HATE")
+    press("Confirm")
+    waitFor("ASGOREMAGIC")
+    if page == 1 then press("Menu") end
+    for _, opt in ipairs(spells) do
+        assert(menuLabels[opt.label].isactive and menuLabels[opt.cost.." HATE"].isactive)
+    end
+    for _=1,math.floor((index-1)/2) do press("Down") end
+    if index%2==0 then press("Right") end
+    press("Confirm")
+    waitFor("ASGORESPELL")
+    press("Confirm")
+    waitFor("ACTIONSELECT")
+    assert(UI.hatebtn.shader.isactive and AsgoreMagicCharge() == before-spells[index].cost)
+    for _, opt in ipairs(AsgoreMagicOptions(page)) do assert(not opt.available) end
+end
+
+local function largestAngularGap(seeds)
+    -- Recover the circle from three well-separated seed centers, then measure
+    -- the largest free arc, including the wrap across -pi/pi.
+    assert(#seeds >= 6, "no visible ring of seeds")
+    local a, b, c = seeds[1], seeds[1+math.floor(#seeds/3)], seeds[1+math.floor(2*#seeds/3)]
+    local bx,by,cx,cy = b[1]-a[1],b[2]-a[2],c[1]-a[1],c[2]-a[2]
+    local det = 2*(bx*cy-by*cx)
+    assert(math.abs(det)>1, "ring centers are collinear")
+    local u,v=bx*bx+by*by,cx*cx+cy*cy
+    local x,y=a[1]+(u*cy-v*by)/det,a[2]+(bx*v-cx*u)/det
+    local radius=math.sqrt((x-a[1])^2+(y-a[2])^2)
+    local angles={}
+    for _,p in ipairs(seeds) do
+        local dx,dy=p[1]-x,p[2]-y
+        assert(math.abs(math.sqrt(dx*dx+dy*dy)-radius)<2, "mixed separate rings in one sample")
+        angles[#angles+1]=math.atan(dy,dx)
+    end
+    table.sort(angles)
+    local gap=2*math.pi+angles[1]-angles[#angles]
+    for i=2,#angles do gap=math.max(gap,angles[i]-angles[i-1]) end
+    return gap
+end
+
+local function defend(spell, testHit, bonus)
+    local startHits = phaseTwoHits
+    local round = phaseTwoRound
+    local ring = phaseTwoPattern=="ring"
+    SetAction("FIGHT")
+    press("Confirm")
+    waitFor("ENEMYSELECT")
+    if ring and phaseTwoRingTarget=="king" and Player.lastenemychosen==2 then press("Down") end
+    press("Confirm")
+    waitFor("ATTACKING")
+    -- Even-numbered fallback already targets Flowey. Use a real player attack
+    -- to get the otherwise unreachable king variant on these same ring turns.
+    if ring and phaseTwoRingTarget=="king" then
+        for _=1,27 do frame() end
+        deliberateHits=deliberateHits+1
+        press("Confirm")
+    end
+    waitFor("DEFENDING")
+    local wave = assert(Wave[1])
+    assert(phaseTwoSpell==spell and phaseTwoHits==deliberateHits)
+    assert(phaseTwoHits==startHits + (ring and phaseTwoRingTarget=="king" and 1 or 0))
+    local actualHit = wave.OnHit
+    wave.OnHit = function() end
+    local startHP = Player.hp
+    if testHit then
+        local probe = wave.CreateProjectile("px",0,0)
+        probe.SetVar("danger","root")
+        actualHit(probe)
+        if spell == "chain" then
+            assert(Player.hp == startHP and not Player.isHurting, "first contact escaped the shield")
+            actualHit(probe)
+        end
+        assert(Player.hp == startHP-10 and Player.isHurting, "unshielded contact did not hurt")
+        probe.Remove()
+    end
+    -- Count only income from the wave and Counter at its end; the preceding
+    -- contact may have its own HATE income.
+    local afterContacts = AsgoreMagicCharge()
+    local spawn, seeds, lanes = wave.CreateProjectile, {}, {}
+    local firstSeedTick, firstRootTick
+    local dodgeX
+    wave.CreateProjectile = function(name, x, y, ...)
+        if ring and name:match("/seed0$") then
+            firstSeedTick=firstSeedTick or Time.frameCount
+            if firstSeedTick==Time.frameCount then seeds[#seeds+1]={x,y} end
+        end
+        -- The next volley runs across these lanes and can start before they expire.
+        if round==1 and name=="asgore_phase2/strikes/briar0" then
+            firstRootTick=firstRootTick or Time.frameCount
+            if firstRootTick==Time.frameCount then lanes[x]=true end
+        end
+        -- Both Echo and Afterimage recall the first recorded position.
+        if name == "asgore_phase2/memory" and not dodgeX then
+            markX, markY = x, y
+            dodgeX = x > 0 and -105 or 105
+        end
+        return spawn(name,x,y,...)
+    end
+    while GetCurrentState() == "DEFENDING" do
+        if dodgeX then Player.MoveTo(dodgeX,35,true) end
+        frame()
+    end
+    if round==1 then assert(lanes[-48] and lanes[48] and not lanes[0], "breach left middle lane live") end
+    if ring then ringOpenings[spell or "plain"]=largestAngularGap(seeds) end
+    local reward = 30 + (bonus or 0)
+    assert(AsgoreMagicCharge()==math.min(150,afterContacts+reward),
+           ("turn %d expected reward %d, had %d -> %d"):format(round,reward,afterContacts,AsgoreMagicCharge()))
+    assert(phaseTwoHits==deliberateHits, "a spell, an item or a timeout counted as a strike")
+    assert(phaseTwoRound==round+1)
+end
+
+local replay = coroutine.create(function()
+    waitFor("ACTIONSELECT")
+    frame()
+    assert(AsgoreMagicCharge()==145, "phase two checkpoint truncated at 100")
+    checkMeter(145)
+    assert(not AsgoreMagicOptions(2)[2].available)
+    cast(1); defend("breach",true)
+    cast(1); defend("breach")
+    cast(2); defend("anchor")
+    assert(anchored==1 and pulls==0)
+    cast(3); defend("chain",true)
+    cast(2,1); defend(nil,false,45) -- Counter survives a clean defense.
+    cast(2,1); defend(nil,true)  -- A hit consumes Counter.
+    cast(3); defend("chain")     -- An unused shield lasts one defense.
+    defend(nil,true)
+    while phaseTwoRound<=12 do defend(nil) end
+    assert(ringOpenings.breach > ringOpenings.plain + math.rad(25),
+           "Breach did not expand the navigable angle of the real ring")
+    print(("ring gap for %s: %.0f to %.0f degrees"):format(
+          phaseTwoRingTarget or "flower",math.deg(ringOpenings.plain),math.deg(ringOpenings.breach)))
+    print("phase two HATE, counter and single-hit shield verified")
+    State("DONE")
+end)
+
+function Update()
+    for _, key in ipairs({"Confirm","Cancel","Menu","Left","Right","Up","Down"}) do rawset(Input,key,0) end
+    local ok, err=coroutine.resume(replay)
+    assert(ok,debug.traceback(replay,err))
+    update()
+end

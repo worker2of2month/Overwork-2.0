@@ -147,6 +147,7 @@ struct Battle {
     int lv=1, maxhp=20, atk=10, def=10, exp=0, gold=0;
     double hp=20, speed=120;
     float invincible=0;
+    bool debugInvincible=false;
     bool blinkVisible=true;
     bool deathEscape=true;
     int hurtSoundDelay=0;
@@ -457,6 +458,7 @@ void setLevelHealth(Battle& s,int hp) {
 void setHealth(lua_State* L,Battle& s,double requested,bool allowOverheal=false) {
     double limit=allowOverheal?999.:std::max<double>(s.maxhp,s.hp);
     double hp=std::nearbyint(std::clamp(requested,0.,limit)*100000.)/100000.;
+    if(s.debugInvincible && s.wave && hp<s.hp) return;
     if(hp<=0) {
         if(!s.deathEscape)return;
         s.deathEscape=false;
@@ -478,6 +480,7 @@ void shiftMaxHealth(lua_State* L,Battle& s,lua_Integer value,bool absolute,doubl
     const int old=s.maxhp;
     const int requested=static_cast<int>(std::clamp<lua_Integer>(value,-999,999))+(absolute?0:old);
     const int next=std::min(requested,999);
+    if(s.debugInvincible && s.wave && next<old) return;
     if(sound)playEngineSound("PlayerStatSound",next<old?"hurtsound":"healsound",true);
     if(next<old)s.invincible=static_cast<float>(inv);
     if(next<=0) {setHealth(L,s,0);return;}
@@ -487,6 +490,7 @@ void shiftMaxHealth(lua_State* L,Battle& s,lua_Integer value,bool absolute,doubl
     if(s.hp>next)setHealth(L,s,next);
 }
 void hurt(lua_State* L,Battle& s,double damage,double invincible,bool ignoreDefense=false,bool sound=true) {
+    if(s.debugInvincible && damage>0) return;
     if(damage>0 && !ignoreDefense && playerDefenseEnabled) {
         const double defense=static_cast<double>(s.def)+battleEquipmentStat(L,false);
         damage+=2-std::floor(defense/5.);
@@ -1007,6 +1011,7 @@ int playerIndex(lua_State* L,const Battle& s,Key k) {
     if(k=="speed") return number(L,s.speed);
     if(k=="name") return str(L,s.name);
     if(k=="ishurting" || k=="isHurting") return boolResult(L,s.invincible>0);
+    if(k=="debugInvincible") return boolResult(L,s.debugInvincible);
     if(k=="ismoving" || k=="isMoving") return boolResult(L,s.moving);
     return 0;
 }
@@ -1530,6 +1535,7 @@ static int saveAsgoreCheckpoint(lua_State* L) {
             save.endure=lua_toboolean(L,9)!=0;
             save.tauntPending=lua_toboolean(L,10)!=0;
             save.counterTurn=lua_toboolean(L,11)!=0;
+            save.phaseTwo=lua_toboolean(L,12)!=0;
         }
         auto& p=save.player;
         p.level=s.lv; p.hp=s.hp; p.maxhp=s.maxhp; p.name=s.name;
@@ -1558,12 +1564,14 @@ static int loadAsgoreCheckpoint(lua_State* L) {
         lua_pushboolean(L,save->endure);
         lua_pushboolean(L,save->tauntPending);
         lua_pushboolean(L,save->counterTurn);
-        return 11;
+        lua_pushboolean(L,save->phaseTwo);
+        return 12;
     } catch(const std::exception& e) { lua_pushstring(L,e.what()); }
     return lua_error(L);
 }
-void registerBattle(lua_State* L) {
+void registerBattle(lua_State* L,bool debugInvincible) {
     registerScene(L,false);
+    state(L).debugInvincible=debugInvincible;
     auto& layers=state(L).layers;
     layers.insert(std::find(layers.begin(),layers.end(),SceneLayer{"BelowArena"}),hudLayer);
     registerBattleInventory(L);

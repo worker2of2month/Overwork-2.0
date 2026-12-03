@@ -9,6 +9,8 @@ struct LaunchChoice {
     std::string wave;
     std::string playerName;
     int practiceTier = 5;
+    std::string phase;
+    bool invincible = false;
 };
 
 LaunchChoice showLauncher(const std::filesystem::path& mod,const std::filesystem::path& defaults,

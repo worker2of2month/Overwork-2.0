@@ -1,4 +1,4 @@
-return function(capacity)
+return function(magic)
     -- The empty HP skin already has a red bevel and its own inked border.
     local hp = UI.hpbar.background
     local bar = CreateBarWithSprites(0, 0, hp.spritename, hp.spritename)
@@ -8,8 +8,9 @@ return function(capacity)
     label.HideBubble()
     label.progressmode = "NONE"
     local outlineWidth = UI.hplabel.pixeloutlinewidth
-    local lastCharge, wasVisible, labelWidth
+    local lastCharge, lastCapacity, wasVisible, labelWidth
     return function(charge)
+        local capacity = magic.capacity
         local button = UI.hatebtn
         local visible = button ~= nil and button.alpha > 0 and hp.alpha > 0
         if visible ~= wasVisible then
@@ -18,7 +19,7 @@ return function(capacity)
             wasVisible = visible
         end
         if not visible then return end
-        if lastCharge ~= charge then
+        if lastCharge ~= charge or lastCapacity ~= capacity then
             bar.SetInstant(charge / capacity)
             if charge > 0 and charge < capacity then
                 -- The middle row has one border pixel on the left and two on the right.
@@ -31,7 +32,7 @@ return function(capacity)
                 glyph.pixeloutlinewidth = outlineWidth
             end
             labelWidth = label.GetTextWidth()
-            lastCharge = charge
+            lastCharge, lastCapacity = charge, capacity
         end
         local barX = 640 - 6 - bar.background.width
         bar.background.MoveToAbs(barX, hp.absy)

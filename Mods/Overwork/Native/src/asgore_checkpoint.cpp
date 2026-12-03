@@ -11,6 +11,7 @@ namespace {
 auto checkpointPath() { return profileDirectory()/"asgore-phase-1-5.sav"; }
 constexpr char signature[]="UTPR-Asgore-1";
 constexpr char openingSignature[]="UTPR-Asgore-Opening-1";
+constexpr char phaseTwoSignature[]="UTPR-Asgore-2";
 constexpr char counterSignature[]="UTPR-Asgore-Counter-1";
 }
 
@@ -23,7 +24,7 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
     auto& p=save.player;
     int count;
     std::string version;
-    if(!(in>>version) || (version!=signature && version!=openingSignature && version!=counterSignature) ||
+    if(!(in>>version) || (version!=signature && version!=openingSignature && version!=counterSignature && version!=phaseTwoSignature) ||
        !(in>>p.level>>p.hp>>p.maxhp>>save.attack>>p.defense>>p.exp>>p.gold>>save.speed
            >>save.attempt>>save.hate>>save.burning>>save.burnElapsed
            >>std::quoted(p.name)>>std::quoted(p.weapon)>>std::quoted(p.armor)>>count)) return {};
@@ -31,6 +32,7 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
        !std::isfinite(p.maxhp) || p.maxhp<1 || p.maxhp>999 || std::floor(p.maxhp)!=p.maxhp ||
        !std::isfinite(save.speed) || save.attempt<1 || save.burning<0 || save.burning>1 ||
        !std::isfinite(save.burnElapsed) || save.burnElapsed<0 || count<0 || count>8) return {};
+    save.phaseTwo=version==phaseTwoSignature;
     save.opening=version==openingSignature;
     save.counterTurn=version==counterSignature;
     for(int i=0;i<count;++i) {
@@ -58,7 +60,8 @@ void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
     const auto& p=save.player;
     std::ostringstream out;
     const char* version=signature;
-    if(save.opening) version=openingSignature;
+    if(save.phaseTwo) version=phaseTwoSignature;
+    else if(save.opening) version=openingSignature;
     else if(save.counterTurn) version=counterSignature;
     out<<std::setprecision(std::numeric_limits<double>::max_digits10)
        <<version<<'\n'<<p.level<<' '<<p.hp<<' '<<p.maxhp<<' '<<save.attack<<' '<<p.defense

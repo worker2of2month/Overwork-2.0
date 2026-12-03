@@ -13,7 +13,13 @@ local pages = {
     }
 }
 
-return function()
+return function(continueFight)
+    local speech = continueFight and {
+        ru = {"Я и сегодня оставил свет у двери.\nРука сама потянулась.",
+              "Когда сын не мог уснуть, звал из темноты:[w:8]\n«Папа, я ещё здесь»."},
+        en = {"I left the light on by the door again.\nMy hand still reaches for it.",
+              "When my son couldn't sleep, he'd call from the dark.[w:8]\n\"Dad, I'm still here.\""}
+    } or pages
     UI.Hide(true)
     Arena.Hide()
     UI.background.alpha = 0
@@ -41,7 +47,7 @@ return function()
             caption = nil
             page = page + 1
         end
-        local line = pages[lang][page]
+        local line = speech[lang][page]
         if line then
             if not caption or captionLanguage ~= lang then
                 if caption then caption.Remove() end
@@ -63,7 +69,10 @@ return function()
             fade.Scale(640, 480)
             fade.color32 = {0, 0, 0}
         end
-        fade.alpha = math.max(0, math.min(1, (elapsed - lastBellAt - 0.75) / 1.5))
-        return elapsed - lastBellAt >= 2.6
+        local fadeTime=continueFight and 0.35 or 1.5
+        fade.alpha = math.max(0, math.min(1, (elapsed - lastBellAt - (continueFight and 0.15 or 0.75)) / fadeTime))
+        if elapsed - lastBellAt < (continueFight and 0.50 or 2.6) then return false end
+        if continueFight then fade.Remove() end
+        return true
     end
 end

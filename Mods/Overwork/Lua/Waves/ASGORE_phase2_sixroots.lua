@@ -1,0 +1,549 @@
+-- Gold lanes and translucent projectiles preview their own geometry before a strike.
+local path = "asgore_phase2/"
+local pattern = Encounter.phaseTwoPattern or "roots"
+local spell = Encounter.phaseTwoSpell
+local breach, anchor, chain = spell == "breach", spell == "anchor", spell == "chain"
+local taunted, stagger = Encounter.asgoreTauntedWave, Encounter.phaseTwoStagger
+local objects, clock, nextCue = {}, 0, 0
+local pi = math.pi
+local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/seed2"}
+local gold, pale = {245, 196, 105}, {178, 248, 201}
+local reprise = (Encounter.phaseTwoRound or 1) > 10
+
+local function hint(key)
+    Encounter.Call("PhaseTwoSignal", key)
+end
+
+local function clamp(value, lo, hi)
+    return math.max(lo, math.min(hi, value))
+end
+
+local function place(image, x, y, delay, duration, motion, danger, layer)
+    local p = CreateProjectile(image, x, y, layer or "ArenaClipped")
+    local o = {p = p, x = x, y = y, start = clock + delay, duration = duration,
+               motion = motion, danger = danger}
+    p.sprite.alpha = 0.52
+    objects[#objects + 1] = o
+    return o
+end
+
+local function clear(keepMemory)
+    for i = #objects, 1, -1 do
+        local o = objects[i]
+        if not (keepMemory and o.memory) then
+            if o.p.isactive then o.p.Remove() end
+            table.remove(objects, i)
+        end
+    end
+end
+
+local function line(lane, horizontal, delay)
+    local o = place("px", horizontal and 0 or lane, horizontal and lane or 0, 0, delay)
+    o.p.sprite.color32 = gold
+    o.p.sprite.Scale(horizontal and 276 or 2, horizontal and 2 or 144)
+    o.pulse = true
+end
+
+local function linear(o, t)
+    o.p.MoveTo(o.x + t * o.vx, o.y + t * o.vy)
+end
+
+local function shot(image, x, y, vx, vy, delay, duration, danger)
+    local o = place(path..image, x, y, delay, duration, linear, danger or "root")
+    o.vx, o.vy = vx, vy
+    o.p.ppcollision = true
+    return o
+end
+
+local function seed(x, y, vx, vy, delay, duration)
+    local o = shot("strikes/seed0", x, y, vx, vy, delay, duration)
+    o.p.sprite.SetAnimation(seedArt, 0.12)
+    return o
+end
+
+local function rootLines(horizontal, aim)
+    local half = horizontal and 138 or 72
+    local lanes = breach and {aim - 48, aim + 48} or {aim - 48, aim, aim + 48}
+    for _, lane in ipairs(lanes) do
+        if math.abs(lane) < (horizontal and 70 or 134) then
+            line(lane, horizontal, 0.96)
+            for i = 0, math.ceil(2 * half / 10) do
+                local at = -half + 2 * half * i / math.ceil(2 * half / 10)
+                local delay = 0.72 + 0.23 * (1 - math.abs(at) / half)
+                local o = place(path.."strikes/briar0", horizontal and at or lane,
+                                horizontal and lane or at, delay, 0.63, nil, "root")
+                o.p.sprite.rotation = horizontal and 90 or 0
+                o.liveArt = path.."strikes/briar2"
+                o.p.ppcollision = true
+            end
+        end
+    end
+    Audio.PlaySound("Warning", 0.30)
+end
+
+local function spearWindup(delay)
+    if taunted then delay = delay + 0.40; taunted = false end
+    if stagger then delay = delay + 0.48; stagger = false end
+    Encounter.Call("PhaseTwoSpear", {"windup", delay})
+    return delay
+end
+
+local function spears(lanes, horizontal, dir, delay)
+    delay = spearWindup(delay)
+    for i, lane in ipairs(lanes) do
+        line(lane, horizontal, delay)
+        local x, y = horizontal and -dir * 149 or lane, horizontal and lane or 86
+        local o = shot("strikes/lance", x, y, horizontal and dir * 300 or 0,
+                       horizontal and 0 or -248, delay, horizontal and 1.10 or 0.80, "trident")
+        o.p.sprite.rotation = horizontal and (dir > 0 and 270 or 90) or 180
+        o.release = i == 1
+    end
+    Audio.PlaySound("Warning_2", 0.31)
+end
+
+-- Lock the diagonal to the SOUL once. The glint and the thrown weapon use the
+-- same intercept, including when the player is against a wall.
+local function diagonal(dir)
+    local slope = Player.y > 0 and -0.46 or 0.46
+    slope = slope * dir
+    local intercept = Player.y - Player.x * slope
+    local warning = spearWindup(reprise and 0.62 or 0.76)
+    local passes = reprise and not breach and 2 or 1
+    for pass = 1, passes do
+        local b = intercept + (pass-1) * (Player.y > 0 and -32 or 32)
+        local lead = (pass-1) * 0.38
+        local delay = warning + lead
+        local guide = place("px", 0, b, lead, warning)
+        guide.p.sprite.Scale(320 * math.sqrt(1+slope*slope), 2)
+        guide.p.sprite.rotation = math.deg(math.atan(slope))
+        guide.p.sprite.color32, guide.pulse, guide.previewAt = gold, true, guide.start
+        local x, vx = -158*dir, 295*dir
+        local lance = shot("strikes/lance", x, b+x*slope, vx, vx*slope, delay, 1.12, "trident")
+        lance.p.sprite.rotation = math.deg(math.atan(vx*slope, vx)) - 90
+        lance.release = pass == 1
+    end
+    Audio.PlaySound("Warning_2", 0.31)
+end
+
+local function hubX(o, t)
+    return o.cx + (o.travel or 0) * (1-math.cos(pi * t/o.duration)) * 0.5
+end
+
+local function orbit(o, t)
+    local r, angle = o.radius + o.dr * t, o.angle + o.spin * t
+    o.p.MoveTo(hubX(o, t) + math.cos(angle) * r, o.cy + math.sin(angle) * r)
+    if o.blade then o.p.sprite.rotation = math.deg(angle) - 90 end
+end
+
+local function orbitPiece(image, cx, cy, r, angle, spin, dr, delay, duration)
+    local o = place(path..image, cx + r * math.cos(angle), cy + r * math.sin(angle),
+                    delay, duration, orbit, "root")
+    o.cx, o.cy, o.radius, o.angle, o.spin, o.dr = cx, cy, r, angle, spin, dr
+    o.p.ppcollision = true
+    return o
+end
+
+local function halo(x, y, radius, opening, spin, speed, duration)
+    local edge = breach and 5 or 3
+    for i = edge, 24 - edge do
+        local o = orbitPiece("strikes/seed0", x, y, radius, opening + i * pi / 12,
+                             spin, speed, 0.72, duration)
+        o.p.sprite.SetAnimation(seedArt, 0.12)
+        if i == edge or i == 24 - edge then o.p.sprite.color32 = pale end
+    end
+    Audio.PlaySound("blink", 0.36)
+end
+
+local function ring(direction)
+    local x, y = clamp(Player.x, -105, 105), clamp(Player.y, -40, 40)
+    halo(x, y, 85, x > 0 and pi or 0, direction * 0.29, -33, 2.42)
+end
+
+local function hedgeRow(dir, gap, delay)
+    local opening = breach and 34 or 21
+    for side = -1, 1, 2 do
+        for offset = opening, 150, 9 do
+            local y = gap + side * offset
+            if math.abs(y) > 76 then break end
+            local o = shot("strikes/briar2", -dir * 134, y, dir * 143, 0, delay, 1.96)
+            o.p.sprite.rotation = dir > 0 and 270 or 90
+            o.previewAt = o.start - 0.64
+            if offset == opening then o.p.sprite.color32 = pale end
+        end
+    end
+end
+
+local function hedge(dir, gap)
+    local nextGap = gap > 0 and gap - 46 or gap + 46
+    hedgeRow(dir, gap, 0.70)
+    hedgeRow(dir, nextGap, 1.38)
+    if reprise and not breach then hedgeRow(dir, gap, 2.04) end
+    Audio.PlaySound("Warning_2", 0.30)
+end
+
+local function bud(x, y, delay)
+    local o = place(path.."strikes/pod0", x, y, 0, delay)
+    o.p.sprite.SetAnimation({path.."strikes/pod0", path.."strikes/pod1", path.."strikes/pod2"}, delay / 3)
+    o.p.sprite.loopmode = "ONESHOT"
+    o.pulse = true
+end
+
+-- The two buds fire through the marked point from opposite edges. Walking
+-- along the first volley leaves the SOUL in the path of the second.
+local function crossfire()
+    local tx, ty = Player.x, Player.y
+    local mark = place(path.."knot", tx, ty, 0, 0.74)
+    mark.p.sprite.color32, mark.pulse = pale, true
+    for side = -1, 1, 2 do
+        local x, y = 131*side, (ty > 0 and -1 or 1) * (side == -1 and 58 or 26)
+        local wait = side == -1 and 0.72 or 0.93
+        bud(x, y, wait)
+        local dx, dy = tx - x, ty - y
+        local dist = math.max(1, math.sqrt(dx*dx + dy*dy))
+        local speed = reprise and 164 or 150
+        local count = breach and 1 or 3
+        for i = 1, count do
+            seed(x, y, dx/dist*speed, dy/dist*speed, wait + (i-1)*0.13, 2.05)
+        end
+    end
+    Audio.PlaySound("toss", 0.30)
+end
+
+local function bloom(x, y, angle)
+    local n, delay = breach and 7 or 10, 0.92
+    bud(x, y, delay)
+    for i = 1, n do
+        local a = angle + i * 2 * pi / n
+        local dx, dy = math.cos(a), math.sin(a)
+        -- The buds open visibly into separate petals. Each petal then drifts outward.
+        local o = seed(x + 11 * dx, y + 11 * dy, 92 * dx, 92 * dy, delay, 2.4)
+        o.p.sprite.color32 = gold
+        if not breach then
+            local twist = a + pi/n
+            local petal = orbitPiece("strikes/seed0", x, y, 11, twist,
+                                     angle >= 0 and 0.44 or -0.44, 80, delay+0.38, 2.42)
+            petal.p.sprite.SetAnimation(seedArt, 0.12)
+            petal.previewAt = petal.start - 0.40
+        end
+    end
+    Audio.PlaySound("blink", 0.30)
+end
+
+local function saveMark(life)
+    local x, y = clamp(Player.x, -128, 128), clamp(Player.y, -63, 63)
+    local o = place(path.."memory", x, y, 0, life)
+    o.p.sprite.Scale(1.6, 1.6)
+    o.p.sprite.color32 = anchor and pale or gold
+    o.pulse, o.memory = true, true
+    Audio.PlaySound("blink", 0.33)
+    return {x = x, y = y}
+end
+
+local function recall(mark)
+    -- Clear earlier volleys before moving the SOUL. The next strike gets its full warning.
+    clear(false)
+    if anchor then
+        anchor = false
+        hint("anchored")
+        Audio.PlaySound("dang", 0.42)
+    else
+        Player.MoveTo(mark.x, mark.y, true)
+        hint("pull")
+        Audio.PlaySound("bwoar", 0.42)
+    end
+end
+
+local function footprint(mark, delay)
+    local radius, n = breach and 22 or 33, breach and 6 or 8
+    bud(mark.x, mark.y, delay)
+    for i = 1, n do
+        local a = 2 * pi * i / n
+        local dx, dy = math.cos(a), math.sin(a)
+        seed(mark.x + 7 * dx, mark.y + 7 * dy, 55 * dx, 55 * dy, delay, radius / 55)
+    end
+end
+
+local function vents(offset)
+    for i = -2, 2 do
+        local x = offset + i * 56
+        if math.abs(x) < 134 then
+            bud(x, -66, 0.90)
+            line(x, false, 0.90)
+            for bead = 0, 4 do
+                local o = shot("thorn", x, -67, 0, 143, 0.90 + bead * 0.15, 1.08)
+                if breach then o.p.sprite.Scale(0.65, 0.80) end
+            end
+            if not breach then
+                for dir = -1, 1, 2 do
+                    local o = seed(x + 5 * dir, -67, 12 * dir, 118, 1.07, 1.23)
+                    o.p.sprite.color32 = gold
+                end
+            end
+        end
+    end
+    Audio.PlaySound("Warning", 0.32)
+end
+
+local function scythe(x, angle, dir)
+    local rmax = breach and 58 or 82
+    local travel = (x > 0 and -1 or 1) * (reprise and 82 or 58)
+    local hub = place(path.."knot", x, 0, 0.82, 2.35, function(o,t)
+        o.p.MoveTo(hubX(o,t), 0)
+    end, "root")
+    hub.cx, hub.travel = x, travel
+    hub.p.sprite.Scale(1.6, 1.6)
+    for arm = 0, 1 do
+        local a = angle + pi * arm
+        for r = 10, rmax, 9 do
+            -- A hooked tip distinguishes the direction of the sweep even while held.
+            local bend = dir * 0.42 * (r / rmax) ^ 3
+            local image = r + 9 > rmax and "strikes/hook" or "strikes/briar2"
+            local o = orbitPiece(image, x, 0, r, a + bend,
+                                 dir * 1.26, 0, 0.82, 2.35)
+            o.blade, o.travel = true, travel
+            o.p.sprite.rotation = math.deg(a + bend) - 90
+        end
+    end
+    Audio.PlaySound("Warning_2", 0.32)
+end
+
+local function ribbon(o, t)
+    local center = 35 * math.sin(o.along / 48 - o.dir * t * 1.72) + o.offset
+    if o.vertical then o.p.MoveTo(center, o.along) else o.p.MoveTo(o.along, center) end
+end
+
+local function weave(dir, vertical)
+    local opening, half = breach and 38 or 25, vertical and 72 or 138
+    for at = -half, half, 12 do
+        for side = -1, 1, 2 do
+            local offset = side * opening
+            local center = 35 * math.sin(at / 48) + offset
+            local o = place(path.."strikes/seed0", vertical and center or at, vertical and at or center,
+                            0.96, 2.85, ribbon, "root")
+            o.offset, o.dir, o.along, o.vertical = offset, dir, at, vertical
+            o.p.ppcollision = true
+            o.p.sprite.SetAnimation(seedArt, 0.12)
+            if side > 0 then o.p.sprite.color32 = gold end
+        end
+    end
+    Audio.PlaySound("Warning", 0.35)
+end
+
+local wait = coroutine.yield
+local currentActor, surfaceAt, surfaceSeconds
+local function cue(actor, seconds)
+    if actor == "burrow" and currentActor ~= "flower" then
+        Encounter.Call("PhaseTwoCue", {"flower", seconds})
+        currentActor = "flower"
+    elseif actor == "flower" or actor == "king" then
+        currentActor = actor
+    end
+    Encounter.Call("PhaseTwoCue", {actor, seconds})
+end
+
+-- Stop the downward thrust at its impact point. Keep the shaft there so the
+-- partner can follow it even if Chain dispersed the damaging part of the cast.
+local function plant(x, hold)
+    local delay = spearWindup(0.92)
+    line(x, false, delay)
+    local o = shot("strikes/lance", x, 88, 0, -235, delay, 0.58, "trident")
+    o.p.sprite.rotation, o.release = 180, true
+    wait(delay + 0.58)
+    local stake = place(path.."strikes/planted", x, -71, 0, hold)
+    stake.p.sprite.SetPivot(0.5, 0)
+    stake.memory = true
+    Audio.PlaySound("hammerhit", 0.42)
+end
+
+local function tunneling(o, t)
+    local u = math.min(1, t / o.duration)
+    local x = o.x + (o.to - o.x) * u
+    o.p.MoveTo(x, -66 + 2.3 * math.sin(t * 20))
+end
+
+local function tunnel(from, to, seconds)
+    for i = 0, 3 do
+        local o = place(path.."strikes/runner", from, -66, i * 0.085, seconds, tunneling)
+        o.to = to
+        o.p.sprite.Scale(to < from and -1 or 1, 1)
+    end
+    Audio.PlaySound("bwoar", 0.26)
+end
+
+local function rise(o, t)
+    local lift = math.min(1, t / 0.20)
+    local sink = math.max(0, (t - 0.55) / 0.30)
+    o.p.MoveTo(o.x, -70 + 11 * (lift - sink))
+end
+
+local function surface(x, seconds)
+    if seconds then surfaceAt, surfaceSeconds = clock + 0.72, seconds end
+    -- Shake the earth locally, exactly where the head will emerge.
+    local frames = {path.."strikes/sprout0", path.."strikes/sprout1"}
+    local soil = place(frames[1], x, -69, 0, 0.72, function(o, t)
+        o.p.MoveTo(x + math.sin(t * 35) * 2.0, -69)
+    end)
+    soil.p.sprite.SetPivot(0.5, 0)
+    soil.p.sprite.SetAnimation(frames, 0.18)
+    soil.expire = function()
+        local head = place(path.."strikes/sprout2", x, -70, 0, 0.85, rise, "root")
+        head.p.sprite.SetPivot(0.5, 0)
+        head.p.ppcollision = true
+    end
+    Audio.PlaySound("Warning", 0.32)
+end
+
+local function boomerang(o, t)
+    -- Fast outbound flight eases into a visible turn, then retraces the same ray.
+    local travel = math.sin(pi * t / o.duration)
+    o.p.MoveTo(o.x + o.vx * travel, o.y + o.vy * travel)
+end
+
+local function returning(x, y, heading)
+    local count = breach and 3 or 5
+    bud(x, y, 0.83)
+    for i = 1, count do
+        local a = heading + (i - (count + 1) / 2) * (breach and 0.52 or 0.29)
+        local dx, dy = math.cos(a), math.sin(a)
+        local o = place(path.."strikes/seed0", x + dx * 10, y + dy * 10, 0.83, 2.38, boomerang, "root")
+        local reach = reprise and 213 or 184
+        o.vx, o.vy = reach * dx, reach * dy
+        o.p.sprite.SetAnimation(seedArt, 0.11)
+        o.p.ppcollision = true
+    end
+    Audio.PlaySound("toss", 0.30)
+end
+
+local fireFrames = {path.."strikes/ember0", path.."strikes/ember1", path.."strikes/ember2"}
+local function fall(o, t)
+    o.p.MoveTo(o.x, o.y - 235 * t * t)
+end
+
+local function scatterFire(o)
+    for dir = -1, 1, 2 do
+        local ember = shot("strikes/ember0", o.x, -65, dir*125, 31, 0, 1.42)
+        ember.p.sprite.SetAnimation(fireFrames, 0.12)
+    end
+    Audio.PlaySound("blink", 0.23)
+end
+
+local function hangingFire(lanes)
+    local groups = {}
+    hint("hanging")
+    cue("fist", 2.65)
+    for i, x in ipairs(lanes) do
+        local group = {}
+        local half = breach and 1 or 2
+        for j = -half, half do
+            -- ArenaRain shows the whole suspended group above the top border.
+            local p = place(fireFrames[1], x + j * 7, 95 + (half - math.abs(j)) * 6,
+                            0, math.huge, nil, nil, "ArenaRain")
+            p.p.sprite.SetAnimation(fireFrames, 0.12)
+            p.p.ppcollision = true
+            if j == 0 and not breach then p.expire = scatterFire end
+            group[#group + 1] = p
+        end
+        groups[i] = group
+        line(x, false, (4 - i) * 0.53 + 1.05 + (i - 1) * 0.42)
+        Audio.PlaySound("blink", 0.27)
+        wait(0.53)
+    end
+    wait(0.63)
+    hint("release")
+    cue("open", 2.1)
+    wait(0.07) -- The unfolding hand reaches the open-palm cel before the first drop.
+    for _, group in ipairs(groups) do
+        for _, o in ipairs(group) do
+            if o.p.isactive then
+                -- These are the same projectiles that were held above the field.
+                o.motion, o.danger, o.live = fall, "root", false
+                o.start, o.duration = clock, math.sqrt((o.y+65)/235)
+            end
+        end
+        Audio.PlaySound("toss", 0.30)
+        wait(0.42)
+    end
+    wait(0.63)
+end
+
+local attacks = require "PhaseTwoDuets"
+local moves = {
+    cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
+    diagonal = diagonal, crossfire = crossfire,
+    ring = ring, halo = halo, hedge = hedge, bloom = bloom, returning = returning, bud = bud,
+    mark = saveMark, recall = recall, footprint = footprint, vents = vents, fire = hangingFire,
+    scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach
+}
+local attack = coroutine.create(function()
+    local kingFirst = Encounter.phaseTwoTarget == "flower"
+    hint(stagger and "stagger" or pattern)
+    cue(kingFirst and "king" or "flower", 1.0)
+    wait(stagger and 0.90 or 0.48)
+    if stagger then hint(pattern) end
+    attacks[pattern](moves, kingFirst)
+end)
+
+Arena.MoveToAndResize(320, 80, 276, 144, true, true)
+Player.MoveTo(0, 0, true)
+Player.sprite.alpha = 1
+Encounter.wavetimer = math.huge
+
+function Update()
+    clock = clock + Time.dt
+    if surfaceAt and clock >= surfaceAt then
+        cue("surface", surfaceSeconds)
+        surfaceAt = nil
+    end
+    if clock >= nextCue then
+        local ok, delay = coroutine.resume(attack)
+        if not ok then error(delay) end
+        if coroutine.status(attack) == "dead" then EndWave(); return end
+        nextCue = clock + delay
+    end
+    for i = #objects, 1, -1 do
+        local o = objects[i]
+        local t = clock - o.start
+        if t >= o.duration then
+            if o.expire then o.expire(o) end
+            o.p.Remove()
+            table.remove(objects, i)
+        elseif t >= 0 then
+            if not o.live then
+                o.live = true
+                if o.liveArt then o.p.sprite.Set(o.liveArt) end
+                if o.danger then o.p.SetVar("danger", o.danger) end
+                if o.release then
+                    Audio.PlaySound("spearswing", 0.34)
+                    Encounter.Call("PhaseTwoSpear", {"release", 0})
+                end
+                o.p.sprite.alpha = 1
+            end
+            if o.motion then o.motion(o, t) end
+            if o.pulse then o.p.sprite.alpha = 0.50 + 0.40 * math.abs(math.sin(t * 9)) end
+        else
+            o.p.sprite.alpha = (o.previewAt and clock < o.previewAt) and 0 or 0.41 + 0.23 * math.abs(math.sin(t * 9))
+        end
+    end
+end
+
+function OnHit(projectile)
+    local danger = projectile.GetVar("danger")
+    if not danger or Player.isHurting or Player.debugInvincible then return end
+    if chain then
+        chain = false
+        clear(true)
+        hint("chain")
+        Audio.PlaySound("dang", 0.55)
+        return
+    end
+    local spearHit = danger == "trident"
+    local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or "root", 10, spearHit})
+    Player.Hurt(amount, 0.85, false, true)
+    if spearHit and Player.isHurting then
+        Encounter.Call("AddAsgoreHate", {0.85, "trident", amount / 10})
+    end
+end
+
+function EndingWave()
+    clear(false)
+end

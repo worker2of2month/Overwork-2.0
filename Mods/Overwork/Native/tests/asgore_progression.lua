@@ -50,6 +50,7 @@ end
 function Update()
     update()
     local state, monster = GetCurrentState(), enemies[1]
+    if state=="ASGORESOULS" then State("DONE"); return end -- Phase two has its own replay.
     if state == "ENEMYDIALOGUE" and asgoreFeet.alpha > 0 then
         if monster.landedHits < 5 or monster.exhausted then assert(eye.alpha == 0)
         else assert(eye.alpha > 0) end

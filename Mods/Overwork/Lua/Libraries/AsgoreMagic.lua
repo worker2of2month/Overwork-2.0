@@ -1,20 +1,27 @@
-local maximumCharge = 100
-local chargePerPhase = 10
-local chargePerHit = 2
 local armorDuration = 2
-local costs = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100}
+local baseSpells = {"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}
+local rootSpells = {"breach", "anchor", "chain"}
+local rootCosts = {breach = 35, anchor = 25, chain = 110}
 
 return function(initialMaxHP)
     local magic = {
-        charge = 0, capacity = maximumCharge, phaseGain = chargePerPhase, hitGain = chargePerHit,
-        costs = costs, armorPhases = 0,
+        charge = 0, capacity = 100, phaseGain = 10, hitGain = 2,
+        costs = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100},
+        pages = {baseSpells}, armorPhases = 0,
         counter = false, endure = false, tauntPending = false, castThisTurn = false
     }
     local inPhase, tauntedFirstHit = false, false
 
-    function magic.canCast(id, canTaunt, burning)
-        if not costs[id] then return false, "unknown" end
+    function magic.enterPhaseTwo()
+        magic.capacity, magic.phaseGain = 150, 30
+        magic.pages[2] = rootSpells
+        for id, cost in pairs(rootCosts) do magic.costs[id] = cost end
+    end
+
+    function magic.canCast(id, canTaunt, burning, pattern)
+        if not magic.costs[id] then return false, "unknown" end
         if magic.castThisTurn then return false, "turn" end
+        if id == "anchor" and pattern ~= "echo" and pattern ~= "afterimage" then return false, "noEcho" end
         if id == "extinguish" and not burning then return false, "notBurning" end
         if id == "taunt" and not canTaunt then return false, "wave" end
         if id == "cleanse" and Player.maxhp >= initialMaxHP then return false, "maxhp" end
@@ -25,16 +32,18 @@ return function(initialMaxHP)
            (id == "endure" and magic.endure) or (id == "taunt" and magic.tauntPending) then
             return false, "active"
         end
-        if magic.charge < costs[id] then return false, "charge" end
+        if magic.charge < magic.costs[id] then return false, "charge" end
         return true
     end
 
-    function magic.cast(id, canTaunt, burning)
-        local allowed, reason = magic.canCast(id, canTaunt, burning)
+    function magic.cast(id, canTaunt, burning, pattern)
+        local allowed, reason = magic.canCast(id, canTaunt, burning, pattern)
         if not allowed then return false, reason end
         magic.castThisTurn = true
-        magic.charge = magic.charge - costs[id]
-        if id == "cleanse" then
+        magic.charge = magic.charge - magic.costs[id]
+        if rootCosts[id] then
+            magic.rootSpell = id
+        elseif id == "cleanse" then
             Player.SetMaxHPShift(initialMaxHP, 0, true, false, false)
         elseif id == "heal" then
             if Player.maxhp < initialMaxHP then Player.SetMaxHPShift(initialMaxHP, 0, true, false, false) end
@@ -52,14 +61,14 @@ return function(initialMaxHP)
     function magic.startPhase(name)
         inPhase = true
         tauntedFirstHit = magic.tauntPending and
-            (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet")
+            (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet" or name == "ASGORE_phase2_sixroots")
         if tauntedFirstHit then magic.tauntPending = false end
         return tauntedFirstHit
     end
 
     function magic.hit(kind, damage, trident)
         if not inPhase then return damage end
-        magic.charge = math.min(maximumCharge, magic.charge + chargePerHit)
+        magic.charge = math.min(magic.capacity, magic.charge + magic.hitGain)
         magic.counter = false
         if kind == "red" and magic.endure then
             damage = 5
@@ -77,9 +86,13 @@ return function(initialMaxHP)
         if not inPhase then return false end
         magic.castThisTurn = false
         local counter = completed and magic.counter
-        if completed then magic.charge = math.min(maximumCharge, magic.charge + chargePerPhase) end
+        if completed then
+            local bonus = counter and magic.pages[2] and 45 or 0
+            magic.charge = math.min(magic.capacity, magic.charge + magic.phaseGain + bonus)
+        end
         magic.armorPhases = math.max(0, magic.armorPhases - 1)
         magic.counter, magic.endure = false, false
+        magic.rootSpell = nil
         inPhase, tauntedFirstHit = false, false
         return counter
     end

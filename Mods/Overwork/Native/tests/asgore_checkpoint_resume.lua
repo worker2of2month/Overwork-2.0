@@ -46,14 +46,22 @@ function Update()
     if state ~= previous then previous, age = state, 0 end
     age = age + 1
     local confirm = false
+    if state=="ACTIONSELECT" and enemies[1].phaseTwoActive then
+        assert(sawFinale and sawOutro and UI.actbtn.alpha==0)
+        assert(#enemies==2 and phaseTwoHits==0 and phaseTwoRound==1 and phaseTwoPattern=="roots")
+        State("DONE")
+        return
+    end
     if state == "DEFENDING" then
+        -- This is a checkpoint replay, with no dodge input. Bellows can also drain max HP.
+        if Player.maxhp < 85 then Player.SetMaxHPShift(85, 0, true, false, false) end
         Player.ForceHP(99)
         if Wave[1].scriptname == "ASGORE_phase1_final" then sawFinale = true end
     elseif state == "ACTIONSELECT" or state == "ENEMYSELECT" then
         confirm = age == 2
     elseif state == "ATTACKING" then
         confirm = age == 36
-    elseif state == "ENEMYDIALOGUE" or state == "ASGOREOUTRO" then
+    elseif state == "ENEMYDIALOGUE" or state == "ASGOREOUTRO" or state=="ASGORESOULS" then
         if state == "ASGOREOUTRO" then sawOutro = true end
         confirm = age % 6 == 0
     end

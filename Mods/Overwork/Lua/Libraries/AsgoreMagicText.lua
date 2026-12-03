@@ -1,7 +1,9 @@
 local ru = {
-    names = {cleanse = "Очищение", counter = "Ответный удар", armor = "Броня", endure = "Выдержка", taunt = "Насмешка", extinguish = "Потушить себя", heal = "Лечение"},
+    names = {cleanse = "Очищение", counter = "Ответный удар", armor = "Броня", endure = "Выдержка", taunt = "Насмешка", extinguish = "Потушить себя", heal = "Лечение",
+             breach = "Просвет", anchor = "Якорь", chain = "Цепной разрыв"},
     reasons = {charge = "Мало заряда HATE.", maxhp = "Максимум ОЗ уже восстановлен.", active = "Заклинание уже действует.",
-               wave = "Следующая атака предрешена.", notBurning = "Я и так не горю.", fullHP = "ОЗ уже полны.", turn = "Я уже колдовала в этот ход."},
+               wave = "Следующая атака предрешена.", notBurning = "Я и так не горю.", fullHP = "ОЗ уже полны.", turn = "Я уже колдовала в этот ход.",
+               noEcho = "Нужна атака с возвратом к метке."},
     cast = {
         cleanse = "Мой максимум вырос на %d ОЗ. Теперь можно лечиться.",
         counter = "Можно бить. Если за весь свой ход Азгор меня не заденет, я ударю ещё раз.",
@@ -9,7 +11,19 @@ local ru = {
         endure = "Я выдержу один удар красного трезубца.",
         taunt = "Я улыбаюсь. Его взгляд падает на трезубец.",
         extinguish = "Я сбила пламя.",
-        heal = "Я снова в полном здравии. Огонь погас."
+        heal = "Я снова в полном здравии. Огонь погас.",
+        breach = "Я раздвину корни. В их строю появится просвет.",
+        anchor = "Первая метка меня не вернёт. Пусть бьёт туда, где я стояла.",
+        chain = "Первая атака, которая меня заденет, рассыплется."
+    },
+    phaseTwoCast = {counter = "Один чистый ход принесёт мне ещё 45 HATE."},
+    rootDescriptions = {
+        breach = "На ход уберу среднюю полосу корней и расширю\nпроход в кольцах семян. Трезубец пройдёт как обычно.",
+        anchor = "Один раз останусь на месте при возврате.\nТрезубец и корни ударят по старой метке.",
+        chain = "Первое попадание за ход погасит снаряды на арене.\nЩит выдержит один раз.",
+        endure = "Первый красный трезубец в следующей атаке\nнанесёт мне 5 урона вместо 10.",
+        taunt = "Увижу первый замах трезубца раньше. Первое\nпопадание трезубцем нанесёт половину урона.",
+        counter = "Увернусь от всех атак за ход и получу ещё\n45 HATE сверх обычного заряда."
     },
     descriptions = {
         cleanse = "Я верну весь потерянный максимум ОЗ.\nЧтобы заполнить шкалу, мне понадобится лечение.",
@@ -23,9 +37,11 @@ local ru = {
 }
 
 local en = {
-    names = {cleanse = "Cleanse", counter = "Counter", armor = "Armor", endure = "Endure", taunt = "Taunt", extinguish = "Extinguish", heal = "Heal"},
+    names = {cleanse = "Cleanse", counter = "Counter", armor = "Armor", endure = "Endure", taunt = "Taunt", extinguish = "Extinguish", heal = "Heal",
+             breach = "Breach", anchor = "Anchor", chain = "Chain Break"},
     reasons = {charge = "Not enough HATE.", maxhp = "Max HP is already restored.", active = "That spell is already active.",
-               wave = "The next attack is already set.", notBurning = "I'm not on fire.", fullHP = "My HP is already full.", turn = "I've already cast a spell this turn."},
+               wave = "The next attack is already set.", notBurning = "I'm not on fire.", fullHP = "My HP is already full.", turn = "I've already cast a spell this turn.",
+               noEcho = "Requires an attack with a recall mark."},
     cast = {
         cleanse = "I got %d max HP back. Now I can heal into it.",
         counter = "I'm ready. I can strike now, then strike again if I dodge everything.",
@@ -33,7 +49,19 @@ local en = {
         endure = "I can take one hit from the red trident.",
         taunt = "I smile. His eyes drop to the trident.",
         extinguish = "I put the fire out.",
-        heal = "I'm back at full strength. The fire is out."
+        heal = "I'm back at full strength. The fire is out.",
+        breach = "I'll part the roots. There'll be a gap in their ranks.",
+        anchor = "The first mark won't pull me back. Let him strike where I stood.",
+        chain = "The first volley to touch me will scatter."
+    },
+    phaseTwoCast = {counter = "A flawless turn will earn me an extra 45 HATE."},
+    rootDescriptions = {
+        breach = "For one wave I'll clear the middle root lane and\nwiden the gaps in seed rings. The trident still strikes.",
+        anchor = "I'll resist the first recall this turn. The trident\nand roots will still strike the marked spot.",
+        chain = "The first hit this turn will clear the projectiles\non screen. The shield works once.",
+        endure = "On the next wave, the first red trident to hit\nme deals 5 damage instead of 10.",
+        taunt = "I'll see the first trident swing coming sooner.\nThe first trident hit deals half damage.",
+        counter = "Dodge every hit this turn to earn 45 HATE\non top of the usual charge."
     },
     descriptions = {
         cleanse = "I'll restore all my lost max HP. I'll still need\nto heal to fill that space.",

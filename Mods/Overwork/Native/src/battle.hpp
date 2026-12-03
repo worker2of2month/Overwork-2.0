@@ -72,7 +72,7 @@ void setLetterAppearance(LetterSprites&,size_t,bool visible,Vector2 effectOffset
 void visitLetterSprites(lua_State*,const LetterSprites&,void (*draw)(const BattleSpriteView&));
 void drawLetterSprites(lua_State*,const LetterSprites&);
 
-void registerBattle(lua_State*);
+void registerBattle(lua_State*,bool debugInvincible);
 int createHudGroup(lua_State*);
 int setHudLayer(lua_State*);
 int copySpriteParent(lua_State*);

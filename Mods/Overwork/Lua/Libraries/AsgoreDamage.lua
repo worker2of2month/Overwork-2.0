@@ -13,7 +13,7 @@ local hits = {
 
 return function(kind)
     local hit = hits[kind]
-    if not hit or Player.isHurting then return end
+    if not hit or Player.isHurting or Player.debugInvincible then return end
     local before = Player.hp
     local amount = hit.damage
     if Encounter and Encounter.ResolveAsgoreMagicHit then
