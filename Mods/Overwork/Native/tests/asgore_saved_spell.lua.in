@@ -1,5 +1,5 @@
 local spell = "@spell@"
-local remainingCharge = ({armor = 1, counter = 0, endure = 4, taunt = 4})[spell]
+local remainingCharge = spell == "armor" and 5 or 0
 resumeAsgoreCheckpoint = @resume@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update = Update
@@ -58,7 +58,7 @@ local function readSpell()
     waitFor("DEFENDING")
     local wave = Wave[1]
     assert(wave.scriptname == "ASGORE_phase1_drag" and enemies[1].landedHits == 20)
-    assert(AsgoreMagicCharge() == remainingCharge + (spell == "armor" and 6 or 0))
+    assert(AsgoreMagicCharge() == remainingCharge + (spell == "armor" and 10 or 0))
     wave.Update = function() end
     if spell == "armor" then
         hit(wave, "heavy", 2)

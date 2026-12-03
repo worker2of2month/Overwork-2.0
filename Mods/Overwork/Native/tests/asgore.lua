@@ -13,6 +13,7 @@ local fixedStep = true
 local volleyPhaseFrames = {4, 98, 192, 286, 380, 474}
 local fourthTier, originalRows, crossed = false, 0, false
 local firstPair, rainCenterX
+local previousRainCount = 0
 local lastTrident, reachedFarEdge, retractions = nil, false, 0
 local releaseTicks = {54, 50, 46, 42, 38}
 local volleyPhase = 0
@@ -63,8 +64,8 @@ function Update()
                 reachedFarEdge = false
                 retractions = retractions + 1
             end
-            if #wave.fireballs > originalRows * 6 then
-                local start = originalRows * 6
+            if #wave.fireballs > previousRainCount then
+                local start = previousRainCount
                 originalRows = originalRows + 1
                 rainCenterX = rainCenterX or (wave.fireballs[start+3].absx + wave.fireballs[start+4].absx) / 2
                 for lane = 1, 3 do
@@ -74,6 +75,7 @@ function Update()
                 end
                 firstPair = firstPair or {wave.fireballs[1], wave.fireballs[2]}
             end
+            previousRainCount = #wave.fireballs
             if firstPair and firstPair[1].isactive and firstPair[1].x > firstPair[2].x + 5 then crossed = true end
         end
     elseif wave.scriptname == "ASGORE_phase1_tridentswing_2" then

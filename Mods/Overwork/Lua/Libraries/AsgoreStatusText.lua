@@ -6,6 +6,18 @@ return {
         {"Ты снова стоишь перед Азгором.", "Once again, you stand before Asgore."},
         {"На этот раз Азгор первым поднимает взгляд.", "This time Asgore looks up first."}
     },
+    deathReminders = {
+        {"Первая смерть ещё свежа в памяти.", "That first death still feels close."},
+        {"Твоё сердце уже дважды разбивалось.", "Twice you've heard your heart crack."},
+        {"Три смерти. Ладони снова вспотели.", "Three deaths. Your palms are damp."},
+        {"Четвёртая смерть тебя разозлила.", "The fourth death made you angry."},
+        {"Пять смертей. По одной на каждый палец.", "Five deaths. One for each finger."},
+        {"Шестая смерть застала тебя врасплох.", "The sixth death took you by surprise."},
+        {"Семь смертей. А голос у него всё тот же.", "Seven deaths. His voice is the same."},
+        {"После восьмой смерти ты стал терпеливее.", "Eight deaths have taught you patience."},
+        {"Ты помнишь все девять смертей. А он?", "You remember all nine deaths. Does he?"},
+        {"Десять раз ты погиб. И ты снова здесь.", "Ten deaths, and here you are again."}
+    },
     phases = {
         {from = 0, lines = {
             {"Ты следишь за трезубцем.", "You keep your eyes on the trident."},

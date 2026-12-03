@@ -9,6 +9,10 @@ local deaths = 0
 local deathsKey = "Overwork.Asgore.Deaths"
 local function withDeathReminder(line)
     if deaths == 0 then return line end
+    local reminder = statusText.deathReminders[deaths]
+    if reminder then
+        return {line[1] .. " " .. reminder[1], line[2] .. " " .. reminder[2]}
+    end
     local lastDigit = deaths % 10
     local few = lastDigit >= 2 and lastDigit <= 4 and (deaths % 100 < 12 or deaths % 100 > 14)
     return {
@@ -442,6 +446,13 @@ function BeforeDeath()
         deaths = deaths + 1
         SetAlMightyGlobal(deathsKey, deaths)
         SetAlMightyGlobal(defeatKey, attemptNumber)
+        local exchange = require("Libraries/AsgoreCharaDeathText")[deaths]
+        if exchange and not revive and deathtext == nil then
+            local ru = language() == "ru"
+            local pages = exchange[ru and 1 or 2]
+            local style = "[font:uidialog][color:ff0000][voice:v_chara][waitall:2]"
+            deathtext = {style .. (ru and "Чара\n" or "Chara\n") .. pages[1], style .. pages[2]}
+        end
     end
 end
 

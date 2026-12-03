@@ -85,6 +85,7 @@ local function checkHazards()
                 assert(open >= 4 and hot >= 7)
                 local gap = totalY / open
                 if not batch.entry then
+                    assert(math.abs(first.x) >= Arena.width / 2 - 7, "the wall ignited inside the moving arena")
                     assert(not previousGap or math.abs(gap - previousGap) > 70,
                            "successive wall entrances did not alternate")
                     previousGap, batch.entry = gap, gap

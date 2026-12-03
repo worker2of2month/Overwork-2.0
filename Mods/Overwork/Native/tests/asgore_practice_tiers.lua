@@ -2,8 +2,9 @@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local choose, step, finish = EnemyDialogueEnding, Update, DefenseEnding
 local tier, current, previousEye, shots, flashes, throws = 1
-local startX, palm, palmLead, excursion, returned
+local startX, palm, palmY, palmLead, excursion, returned
 local lastLane, warnedX
+local rainRows, leftRim, rightRim
 
 function EnemyDialogueEnding()
     choose()
@@ -18,15 +19,24 @@ function Update()
         Input = {Confirm = Time.frameCount % 8 == 0 and 1 or 0}
         return
     end
-    -- This replay counts all casts, including after HATE has lowered the cap to 33.
-    Player.ForceHP(99)
+    -- Keep the stationary observer alive through consecutive hits and HATE cap losses.
+    Player.SetMaxHPShift(99, 0, true, false, false)
+    Player.hp = Player.maxhp
     local wave = Wave[1]
     if wave ~= current then
         current = wave
         startX = Arena.x
+        rainRows, leftRim, rightRim = {}, startX, startX
         local create, absolute = wave.CreateProjectile, wave.CreateProjectileAbs
         wave.CreateProjectile = function(image, x, y, layer)
+            if image == "hitbox_fire" and layer == "ArenaRain" then
+                local row = rainRows[Time.frameCount] or {left = math.huge, right = -math.huge}
+                rainRows[Time.frameCount] = row
+                row.left = math.min(row.left, Arena.currentx + x)
+                row.right = math.max(row.right, Arena.currentx + x)
+            end
             if image == "asgore_phase1/attack/lhand" or image == "asgore_phase1/attack/rhand" then
+                palmY = Arena.currenty
                 palm = create(image, x, y, layer)
                 return palm
             end
@@ -43,12 +53,17 @@ function Update()
         end
     end
     local offset = math.abs(Arena.currentx - startX)
+    if wave.attack_number == 6 then
+        leftRim = math.min(leftRim, Arena.currentx - Arena.width / 2)
+        rightRim = math.max(rightRim, Arena.currentx + Arena.width / 2)
+    end
     if wave.laneMarker then
         if lastLane ~= wave.laneMarker then lastLane, warnedX = wave.laneMarker, wave.laneMarker.absx end
         assert(math.abs(wave.laneMarker.absx - warnedX) < 0.01, "the warned lane moved during a shove")
     end
-    if palm and palm.isactive and palm.sprite.alpha > 0.1 and excursion < 0.01 then
-        palmLead = palmLead + Time.dt
+    if palm and palm.isactive then
+        assert(math.abs(Arena.currenty - palmY) < 0.01, "a sideways shove lifted the arena")
+        if palm.sprite.alpha > 0.1 and excursion < 0.01 then palmLead = palmLead + Time.dt end
     end
     excursion = math.max(excursion, offset)
     if excursion > 20 and offset < 0.1 then returned = true end
@@ -70,6 +85,10 @@ function DefenseEnding()
         assert(current.fireballsSpeed == ({1.25, 2.15, 2.50, 2.78, 3.05})[tier])
     else
         assert(#throws == 5)
+        assert(next(rainRows))
+        for _, row in pairs(rainRows) do
+            assert(row.left <= leftRim + 8 and row.right >= rightRim - 8, "trident rain leaves an outer lane uncovered")
+        end
         for i, side in ipairs(throws) do
             local fromRight = tier ~= 1 and tier ~= 4 and i % 2 == 0
             assert(side == (fromRight and "right" or "left"))

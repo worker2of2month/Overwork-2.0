@@ -1,8 +1,9 @@
 -- A summoned palm meets the rim before pushing the box and its soul through world-space hazards.
 local P = require "TiredPatterns"
 
-return function(dx, dy, windup, transit, recovery, originY)
-    local x0, y0 = Arena.currentx, originY or Arena.currenty
+return function(dx, dy, windup, transit, recovery)
+    -- MoveTo takes the arena origin, five pixels below its inner bottom edge.
+    local x0, y0 = Arena.currentx, Arena.currenty - 5
     local nx, ny = dx == 0 and 0 or dx / math.abs(dx), dy == 0 and 0 or dy / math.abs(dy)
     local rightPalm = dx > 0
     local palm = CreateProjectile("asgore_phase1/attack/" .. (rightPalm and "rhand" or "lhand"), 0, 0, "BelowPlayer")

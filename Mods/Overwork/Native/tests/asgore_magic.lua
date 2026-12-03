@@ -305,7 +305,7 @@ local function surviveForCharge()
     end
     ResolveAsgoreMagicHit = resolve
     waitFor("ACTIONSELECT")
-    assert(AsgoreMagicCharge() == math.min(100, before + 2 * contacts + 6), "wrong wave or direct-hit reward")
+    assert(AsgoreMagicCharge() == math.min(100, before + 2 * contacts + 10), "wrong wave or direct-hit reward")
 end
 local function refillCharge()
     while AsgoreMagicCharge() < 100 do endWave(passTurn()) end
@@ -339,7 +339,7 @@ end
 local function finishCounter(wave, phrase)
     local monster = enemies[1]
     local step, hp, speeches = monster.landedHits + 1, monster.hp, speechCount
-    local earned = math.min(100, AsgoreMagicCharge() + 6)
+    local earned = math.min(100, AsgoreMagicCharge() + 10)
     impactLabel = nil
     wave.EndWave()
     waitFor("ENEMYDIALOGUE", "ACTIONSELECT")
@@ -411,23 +411,23 @@ local replay = coroutine.create(function()
     assert(AsgoreMagicCharge() == 12, "six separate hits should give twelve charge")
     Player.hp = 45
     endWave(wave)
-    charge(18)
+    charge(22)
     assert(burnFill.alpha == 0 and hateFill.alpha > 0)
     assert(chooseExtinguish(false) ~= lowChargeReason, "no fire and low charge should give different refusals")
     wave = passTurn()
     hit(wave, "red", 33, 10)
     endWave(wave)
-    for _ = 1, 5 do endWave(passTurn()) end
-    charge(56)
+    endWave(passTurn())
+    charge(44)
     openMenu()
     local hpBefore, maxBefore = Player.hp, Player.maxhp
     selectSpell("cleanse")
-    assert(GetCurrentState() == "ASGORESPELL" and AsgoreMagicCharge() == 56)
+    assert(GetCurrentState() == "ASGORESPELL" and AsgoreMagicCharge() == 44)
     assert(Player.hp == hpBefore and Player.maxhp == maxBefore and hateFill.alpha > 0)
     press("Cancel")
     press("Cancel")
     checkHateButton(false, true)
-    -- Spend 20, then earn 24 through three hits and three completed waves.
+    -- Spend 20, then earn 36 through three hits and three completed waves.
     cast("endure")
     wave = passTurn()
     hit(wave, "red", 5, 2)
@@ -444,7 +444,7 @@ local replay = coroutine.create(function()
     assert(Player.hp == 45 and Player.maxhp == 99 and hateFill.alpha == 0,
            "cleanse should clear the entire grey bar and restore the original healing cap")
     endWave(passTurn())
-    charge(6)
+    charge(10)
 
     surviveForCharge()
     refillCharge()
@@ -492,7 +492,7 @@ local replay = coroutine.create(function()
     -- An erroneously applied Endure would reduce this to 3 instead of 17.
     hit(wave, "red", 17, 5)
     endWave(wave)
-    charge(73)
+    charge(77)
     cast("endure") -- Now eligible after Asgore's attack, while Armor lasts one more wave.
     wave = passTurn()
     hit(wave, "red", 3, 1)
@@ -501,31 +501,30 @@ local replay = coroutine.create(function()
     wave = passTurn()
     hit(wave, "red", 33, 10)
     endWave(wave)
-    charge(71)
+    charge(83)
 
     cast("endure")
     wave = passTurn()
     hit(wave, "red", 5, 2)
     hit(wave, "red", 33, 10)
     endWave(wave)
-    charge(61)
+    charge(77)
 
     cast("taunt")
     wave = passTurn("ASGORE_phase1_trident")
     hit(wave, "1hit", 3, 2)
     hit(wave, "1hit", 5, 4)
     endWave(wave)
-    charge(51)
+    charge(71)
     -- Earn enough for all three Counter cases while keeping the red hit survivable.
-    for _ = 1, 3 do endWave(passTurn()) end
     wave = passTurn()
-    for _ = 1, 8 do hitWithFire(wave) end
+    for _ = 1, 5 do hitWithFire(wave) end
     endWave(wave)
     charge(91)
     chooseExtinguish(true)
     endWave(passTurn())
     endWave(passTurn())
-    charge(88)
+    charge(96)
 
     local counters = {
         {afterFight = 1, phrase = ru and "ненавижу" or "hate"},
@@ -544,7 +543,7 @@ local replay = coroutine.create(function()
             endWave(wave)
             assert(enemies[1].landedHits == test.afterFight and enemies[1].hp == hp and speechCount == speeches,
                    "interrupted counter should return control without a strike or extra dialogue")
-            assert(AsgoreMagicCharge() == beforeEnd + 6)
+            assert(AsgoreMagicCharge() == beforeEnd + 10)
         else
             finishCounter(wave, test.phrase)
             if not test.miss then
@@ -557,24 +556,24 @@ local replay = coroutine.create(function()
                 local afterItem = defense()
                 assert(Inventory.ItemCount == items - 1 and AsgoreMagicCharge() == before)
                 endWave(afterItem)
-                assert(enemies[1].landedHits == step and AsgoreMagicCharge() == before + 6,
+                assert(enemies[1].landedHits == step and AsgoreMagicCharge() == before + 10,
                        "using an item should start exactly one ordinary attack")
             end
         end
     end
-    charge(24)
+    charge(48)
     -- After an interrupted counter the player can also choose an ordinary FIGHT.
     SetAction("FIGHT")
     endWave(fight(true))
     assert(enemies[1].landedHits == 4, "a timed-out normal FIGHT should not advance the story")
-    charge(30)
+    charge(58)
     wave = passTurn()
     hitWithFire(wave)
     local afterContact = Player.hp
     for _ = 1, 61 do frame() end
-    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 32, "burn added a second hit reward")
+    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 60, "burn added a second hit reward")
     endWave(wave)
-    charge(38)
+    charge(70)
     assert(burnFill.alpha > 0 and hateFill.alpha > 0, "both overlays should be visible before casting")
     local burningHP, reducedMax, hateEdge = Player.hp, Player.maxhp, hateFill.x
     chooseExtinguish(true)
@@ -589,10 +588,10 @@ local replay = coroutine.create(function()
     assert(Player.hp == burningHP - 2 and Player.maxhp == reducedMax - 1, "next fireball should reduce the cap and ignite")
     assert(burnFill.alpha > 0 and hateFill.alpha > 0)
     endWave(wave)
-    charge(31)
+    charge(67)
 
     -- Reach the exact price boundary with normal wave completions and one fireball.
-    for _ = 1, 10 do endWave(passTurn()) end
+    for _ = 1, 2 do endWave(passTurn()) end
     wave = passTurn()
     Player.Heal(999)
     hitWithFire(wave)
@@ -619,8 +618,8 @@ local replay = coroutine.create(function()
     for _ = 1, 65 do frame() end
     assert(Player.hp == 99, "burn resumed after Heal")
     endWave(fight(true))
-    for _ = 1, 3 do endWave(passTurn()) end
-    charge(24)
+    endWave(passTurn())
+    charge(20)
 
     -- Casting and then landing strike 20 must preserve the scripted phase opener.
     enemies[1].landedHits = 19

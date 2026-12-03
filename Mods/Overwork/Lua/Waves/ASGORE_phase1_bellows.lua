@@ -21,9 +21,10 @@ local function begin(round)
     ash, coals = {}, {}
     gap = ({-45, 28, -10, 48})[round]
     curtainX = Arena.currentx
+    local shift = 0
     if tier >= 3 and (round == 2 or round == 3) then
-        local distance = 12 * tier
-        push = summonPalm(round == 2 and distance or -distance, 0, breathIn, breathOut, 0.32)
+        shift = (round == 2 and 12 or -12) * tier
+        push = summonPalm(shift, 0, breathIn, breathOut, 0.32)
     end
     for i = 1, 16 do
         local x, y = (i * 43) % 204 - 102, (i * 29) % 146 - 73
@@ -39,7 +40,8 @@ local function begin(round)
                P.bar(gap + opening / 2, -69, 4, 8, P.gold)}
     for row = 1, rows do
         local lane = openingAt(row)
-        for x = -106, 106, 12 do
+        -- Keep the warned opening fixed in the world and extend the same grid over the shove.
+        for x = -106 + math.min(0, shift), 106 + math.max(0, shift), 12 do
             if math.abs(x - lane) >= opening / 2 then
                 local p = P.flame(x, -82, 0.78, "fire")
                 coals[#coals + 1] = {p = p, row = row}

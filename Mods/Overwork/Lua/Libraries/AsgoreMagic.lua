@@ -1,5 +1,5 @@
 local maximumCharge = 100
-local chargePerPhase = 6
+local chargePerPhase = 10
 local chargePerHit = 2
 local armorDuration = 2
 local costs = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100}

@@ -10,34 +10,64 @@ local rest = ({1.02, 1.02, 0.95, 0.90, 0.84})[tier]
 local sweeps = ({1, 2, 2, 3, 3})[tier]
 local endSweep = sweepAt + (sweeps - 1) * (duration + rest) + duration
 
-local windup, downstroke, hold, recovery = 0.65, 0.18, 0.14, 0.30
-local blade, target
-local held = Encounter.GetVar("asgoreSpear")
+local windup, downstroke, hold, recovery = 0.60, 0.09, 0.12, 0.25
+local throwSpeed = ({400, 440, 480, 530, 580})[tier]
+local lockLead = 0.36
+local guide, sign, shot, shotAt, shotDirection, shotVertical
 
-local function strike(t, prev, impact, lane)
+local function strike(t, prev, impact, direction, opening)
     local age = t - impact
     if age < -windup then return end
     if age >= hold + recovery then
-        if prev - impact < hold + recovery then
-            blade.sprite.alpha = 0
-            blade.SetVar("type", false)
-            target.sprite.alpha = 0
-            Encounter.Call("SetAsgoreTiredMotion")
-        end
+        if prev - impact < hold + recovery then Encounter.Call("SetAsgorePlantedTrident") end
         return
     end
-    target.MoveTo(lane * 48, -18)
-    target.sprite.alpha = age < 0 and 0.9 or 0
-    local turn = P.ease((age + windup) / (windup - downstroke)) * (1 - P.ease((age - hold - 0.13) / (recovery - 0.13)))
-    local thrust = P.ease((age + downstroke) / downstroke) * (1 - P.ease((age - hold) / 0.13))
-    Encounter.Call("SetAsgoreArenaThrust", {target.absx, target.absy, turn, thrust})
-    -- The overlay continues the hand-held sprite past the arena rim. Collision samples its opaque pixels.
-    blade.MoveToAbs(held.absx, held.absy)
-    blade.sprite.rotation = held.rotation
-    blade.sprite.alpha = 1
-    blade.SetVar("type", age >= -downstroke and age < hold and "trident" or false)
+    local vertical = tier == 5 and not opening
+    if vertical and prev < impact - lockLead then
+        -- Follow the soul briefly, then leave the column fixed through release.
+        guide.MoveTo(Player.x, 0)
+        sign.MoveTo(Player.x, -direction * (Arena.currentheight / 2 - 11))
+    end
+    if prev < impact - windup then
+        if vertical then
+            guide.sprite.Scale(Arena.currentheight / 200, 0.48)
+            guide.sprite.rotation = 90
+        else
+            local y = math.max(-58, math.min(58, Player.y))
+            if not opening then
+                local outerY = math.min(rocks[1].y, rocks[2].y)
+                if Player.y >= rocks[3].y then outerY = math.max(rocks[1].y, rocks[2].y) end
+                y = (outerY + rocks[3].y) / 2
+            end
+            guide.MoveTo(0, y)
+            guide.sprite.Scale(Arena.currentwidth / 200, 0.27)
+            guide.sprite.rotation = 0
+            sign.MoveTo(-direction * (Arena.currentwidth / 2 - 11), y)
+        end
+        guide.sprite.alpha, sign.sprite.alpha = 1, 1
+        Audio.PlaySound("Warning")
+    end
+    if vertical and age < 0 then guide.sprite.alpha = age < -lockLead and 0.55 or 1 end
+    sign.sprite.color = math.floor((age + windup) * 10) % 2 == 0 and {1, 1, 0.5} or {1, 0.25, 0.25}
+    local plant
+    if age < -downstroke then plant = 0.9 * P.ease((age + windup) / (windup - downstroke - 0.12))
+    elseif age < 0 then plant = 0.9 + 0.1 * (1 + age / downstroke)^2
+    else plant = 1 - P.ease((age - hold) / recovery) end
+    Encounter.Call("SetAsgorePlantedTrident", {plant, 0})
     if prev < impact - downstroke and t >= impact - downstroke then Audio.PlaySound("spearswing", 0.58) end
     if prev < impact and t >= impact then
+        guide.sprite.alpha, sign.sprite.alpha = 0, 0
+        shotAt, shotDirection, shotVertical = impact, direction, vertical
+        if vertical then
+            shot = P.trident(guide.x, -direction * (Arena.currentheight / 2 + 2))
+            shot.sprite.Scale(0.80, 0.94)
+            shot.sprite.rotation = 90 * direction
+        else
+            shot = P.trident(-direction * (Arena.currentwidth / 2 + 2), guide.y)
+            shot.sprite.Scale(0.80, 0.50)
+            shot.sprite.rotation = direction == 1 and 0 or 180
+        end
+        shot.SetVar("type", "trident")
         Audio.PlaySound("hammerhit", 0.78)
         Misc.ShakeScreen(6, 3, true)
     end
@@ -71,11 +101,11 @@ local function begin(round)
         local y = (i - 10) * 8
         fires[i] = P.flame(-125 * side, y, 0.65, "front")
     end
-    target = P.piece(P.art .. "strike_mark", 0, 0)
-    target.sprite.alpha = 0
-    blade = P.piece("asgore_phase1/trident", 0, 0)
-    blade.ppcollision = true
-    blade.sprite.alpha = 0
+    shot = nil
+    guide = P.piece("warning/WarningTrident", 0, 0)
+    sign = P.piece("warning/warning_exclamation", 0, 0)
+    sign.sprite.Scale(0.52, 0.52)
+    guide.sprite.alpha, sign.sprite.alpha = 0, 0
 end
 
 local function shelterRock(x, y, direction)
@@ -126,7 +156,6 @@ local function tick(round, t, prev)
         rock.lee.sprite.Scale((edge - rock.x) / rock.lee.sprite.width, 1)
         rock.lee.sprite.alpha = rock.landed and not rock.broken and coverLight or 0
     end
-    if t >= launch - 0.85 and prev < launch - 0.85 then Audio.PlaySound("Warning") end
     local sweep = t >= launch
     local front = direction * (-117 + 240 * math.max(0, t - launch) / duration)
     -- Remember cover as the front crosses the soul, even if the player leaves it before the exit.
@@ -150,7 +179,16 @@ local function tick(round, t, prev)
     if t >= launch - windup then
         strike(t, prev, launch, direction)
     else
-        strike(t, prev, rocks[1].at, -side)
+        strike(t, prev, rocks[1].at, -side, true)
+    end
+    if shot then
+        local edge = (shotVertical and Arena.currentheight or Arena.currentwidth) / 2
+        local tip = -(edge + 2) + (t - shotAt) * throwSpeed
+        if shotVertical then shot.y = shotDirection * tip else shot.x = shotDirection * tip end
+        if tip > edge + shot.sprite.width * shot.sprite.xscale then
+            shot.Remove()
+            shot = nil
+        end
     end
 end
 
@@ -166,5 +204,5 @@ end
 Update = P.play(3, endSweep + 0.48, begin, tick)
 function EndingWave()
     P.clear()
-    Encounter.Call("SetAsgoreTiredMotion")
+    Encounter.Call("SetAsgorePlantedTrident")
 end

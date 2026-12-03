@@ -17,7 +17,7 @@ end
 
 function M.shove(dx)
     -- Keep the three embedded teeth at the same height on both shoves.
-    push = summonPalm(dx, 0, 0.85, 1.20, 0.35, Arena.y)
+    push = summonPalm(dx, 0, 0.85, 1.20, 0.35)
     breath = 0
     for i = 1, 9 do
         local p = P.piece(P.art .. "gust", (i * 43) % 288 - 144, (i * 29) % 156 - 78)

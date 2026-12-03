@@ -282,8 +282,16 @@ end
 local function advanceWall()
     if not wall then return end
     local age = clock - wall.at - wall.lead
-    if age < 0 then return end
     if not wall.hot then
+        -- The warning stays on the rim until ignition. Then the wall travels in world space.
+        local rimX = Arena.currentx + side * (width / 2 - 3)
+        local dx = rimX - wall.rimX
+        if dx ~= 0 then
+            for _, p in ipairs(wall.markers) do p.Move(dx, 0) end
+            for _, p in ipairs(wall.parts) do p.Move(dx, 0) end
+        end
+        wall.rimX = rimX
+        if age < 0 then return end
         wall.hot = true
         Audio.PlaySound("bwoar", 0.70)
         for _, p in ipairs(wall.markers) do p.Remove() end

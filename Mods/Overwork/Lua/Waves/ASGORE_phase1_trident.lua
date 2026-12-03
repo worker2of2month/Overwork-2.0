@@ -32,6 +32,7 @@ local shoveDistance = 24 + 6 * tier
 local shoveTransit = math.max(0.92, shoveDistance / 36)
 local rainOriginX
 local emitterSpacing = 60
+local rainExtent = (Arena.width + shoveDistance) / 2
 local direction = 1
 local wallInterval = math.floor(15 / pattern.wallSpeed)
 local extraWarning = Encounter.asgoreTauntedWave and 18 or 0
@@ -45,9 +46,10 @@ local function advance(bullets, speed, wall)
     for i = #bullets, 1, -1 do
         local shot = bullets[i]
         local dx = 0
-        if original and not wall then
+        local sway = original and not wall and shot.GetVar("sway")
+        if sway then
             local age = rainFrame - shot.GetVar("born")
-            dx = shot.GetVar("sway") * (math.sin(age / 10) - math.sin((age - 1) / 10))
+            dx = sway * (math.sin(age / 10) - math.sin((age - 1) / 10))
         end
         shot.Move(dx, -speed)
         if wall then
@@ -93,15 +95,23 @@ local function rainRow()
                 shot.SetVar("born", rainFrame)
             end
         end
+        -- Fill the outside of the two outer streams; the two inner lanes stay open.
+        for column = 1, math.ceil((rainExtent - emitterSpacing) / 16) do
+            local x = emitterSpacing + column * 16
+            rainShot(-x, emitterHeights[1])
+            rainShot(x, emitterHeights[3])
+        end
         return
     end
     -- Bullets in a row share a height. The opening seen above the arena
     -- reaches the soul intact, even when the next row changes direction.
     local progress = (rows - 1) / (pattern.rows - 1)
     local center = pattern.sweep * math.sin(progress * pattern.turns * 2 * math.pi)
-    for side = -1, 1, 2 do
-        for column = 0, 3 do
-            local x = center + side * (pattern.rainGap / 2 + 8 + column * 16)
+    local lip = pattern.rainGap / 2 + 8
+    local columns = math.ceil((rainExtent + math.abs(center) - lip) / 16)
+    for column = 0, columns do
+        for side = -1, 1, 2 do
+            local x = center + side * (lip + column * 16)
             rainShot(x, 320)
         end
     end

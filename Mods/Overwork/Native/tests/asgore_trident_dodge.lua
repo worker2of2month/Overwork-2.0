@@ -37,10 +37,10 @@ function Update()
             local outer = Player.absx < mid and 1 or 5
             rainLaneX = (2*mid + rain[outer].absx + rain[outer+1].absx)/4
         end
-        local first, rainDistance = nearestRow(rain, paired and 1 or 8, Player.y + 7)
+        local first, rainDistance = nearestRow(rain, 1, Player.y + 7)
         if wallDistance > 20 or rainDistance < 20 then
             if rainLaneX then goalX = rainLaneX - Arena.currentx
-            elseif first then goalX = (rain[first].x + rain[first+4].x)/2 end
+            elseif first then goalX = (rain[first].x + rain[first+1].x)/2 end
         end
     end
     rawset(Input, "Left", Player.x > goalX + 1 and 2 or 0)

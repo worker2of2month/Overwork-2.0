@@ -58,11 +58,11 @@ local function dodgeThrows(wave)
         end
     end
     -- Both banks in a rain row descend together. Follow the visible opening.
-    for i = 1, #wave.fireballs, 8 do
-        local left, right = wave.fireballs[i], wave.fireballs[i + 4]
+    for i, left in ipairs(wave.fireballs) do
         local distance = math.abs(left.y - Player.y)
         if distance < nearest then
-            nearest, center = distance, (left.x + right.x) / 2
+            -- The first two embers at this height are the lips of the opening.
+            nearest, center = distance, (left.x + wave.fireballs[i + 1].x) / 2
         end
     end
     if math.abs(center - Player.x) > 1 then key(Player.x < center and "Right" or "Left", 2) end

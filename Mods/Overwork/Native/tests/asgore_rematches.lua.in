@@ -8,7 +8,10 @@ local losses = ru and {"", "прикрыл", "левее", "Ты цел"} or {""
 local create, update, beginSpeech = CreateText, Update, EnemyDialogueStarting
 local page, finishedPage = 0, 0
 local caption, acted, checkedOpening
-deathtext = {}
+local lang = ru and 1 or 2
+local reminders = require("Libraries/AsgoreStatusText").deathReminders
+local charaLines = require("Libraries/AsgoreCharaDeathText")
+assert(#reminders == 10 and #charaLines == 15)
 
 function CreateText(content, ...)
     local text = create(content, ...)
@@ -45,9 +48,10 @@ function Update()
         assert(finishedPage == 4)
         local count = GetAlMightyGlobal("Overwork.Asgore.Deaths") or 0
         assert(count == @expectedDeaths@, "incorrect death count: " .. count)
-        if count > 0 then
-            local unit = ru and (count >= 2 and count <= 4 and "раза" or "раз") or (count == 1 and "time" or "times")
-            assert(encountertext:find(count .. " " .. unit .. ".", 1, true), encountertext)
+        if reminders[count] then
+            assert(encountertext:find(reminders[count][lang], 1, true), encountertext)
+        elseif count > 0 then
+            assert(encountertext:find(count .. (ru and " раз." or " times."), 1, true), encountertext)
         else
             assert(not encountertext:find("\n", 1, true), encountertext)
         end
@@ -62,7 +66,21 @@ function Update()
         else
             assert(checkedOpening)
         end
-        if practice or defeat then Player.Hurt(9999) else State("DONE") end
+        if practice or defeat then
+            Player.Hurt(9999)
+            local exchange = charaLines[@expectedDeaths@ + 1]
+            if not practice and exchange then
+                assert(#deathtext == 2)
+                for i, line in ipairs(exchange[lang]) do
+                    assert(deathtext[i]:find(line, 1, true))
+                    assert(deathtext[i]:find("[voice:v_chara]", 1, true))
+                end
+            else
+                assert(deathtext == nil)
+            end
+        else
+            State("DONE")
+        end
         print("rematch dialogue verified")
     end
 end
