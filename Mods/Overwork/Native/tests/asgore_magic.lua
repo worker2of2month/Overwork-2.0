@@ -4,12 +4,12 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local swing = "ASGORE_phase1_tridentswing_2"
 possible_attacks = {swing, swing}
 local update, createBar, createText, createSprite, dialog = Update, CreateBarWithSprites, CreateText, CreateSprite, BattleDialog
-local meter, meterLabel, tutorialButton, tutorialPages, face, speaker
+local meter, meterLabel, face, speaker
 local burnFill, hateFill, impactLabel
 local menuLabels, priceLabels = {}, {}
 local prices = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100}
 local ru = GetLanguage() == "ru"
-local tutorialTitle = ru and "Туториал" or "Tutorial"
+local listHint = ru and "Z - Описание   X - Назад" or "Z - Details   X - Back"
 local extinguishTitle = ru and "Потушить себя" or "Extinguish"
 local healTitle = ru and "Лечение" or "Heal"
 local spentReason = ru and "Я уже колдовала в этот ход." or "I've already cast a spell this turn."
@@ -32,26 +32,25 @@ function CreateText(content, ...)
     if type(content) == "string" then
         local caption = content:match("^%[font:uidialog%]%[instant%](.+)$")
         if caption then menuLabels[caption] = label end
-        if caption == tutorialTitle then priceLabels = {} end
+        if caption == listHint then priceLabels = {} end
         if caption and caption:match("^%d+ HATE$") then
             priceLabels[#priceLabels + 1] = {caption = caption, text = label}
         end
         if content:find("[font:uidamagetext]", 1, true) then impactLabel = content:match("([^%]]+)$") end
     end
     if meter and not meterLabel and content == "" then meterLabel = label end
-    if type(content) == "string" and content:find(tutorialTitle, 1, true) then tutorialButton = label end
     if type(content) == "string" and content:match(ru and "Чара$" or "Chara$") then speaker = label end
     return label
 end
 function BattleDialog(pages, ...)
-    if GetCurrentState() == "ASGOREMAGIC" and type(pages) == "table" and #pages > 1 then
-        tutorialPages = pages
+    if GetCurrentState() == "ASGORESPELL" and type(pages) == "table" then
+        for _, line in ipairs(pages) do assert(line:match("^%[color:ff0000%]"), "Chara's speech color") end
     end
     return dialog(pages, ...)
 end
 function CreateSprite(name, layer, ...)
     local sprite = createSprite(name, layer, ...)
-    if name == "Mugshots/Chara/thinking" then face = sprite end
+    if name == "Mugshots/Chara/smile" then face = sprite end
     if layer == "BelowArena" and name == "UI/LastStand/hp_full" then burnFill = sprite end
     if not hateFill and layer == "BelowArena" and name == "UI/LastStand/hp_empty" then hateFill = sprite end
     return sprite
@@ -139,23 +138,38 @@ local function openItems()
     press("Confirm")
     waitFor("ITEMMENU")
 end
-local function visitTutorial()
+local function visitDescription()
     openMenu()
     press("Confirm")
-    waitFor("DIALOGRESULT")
+    waitFor("ASGORESPELL")
     press("Cancel")
     waitFor("ASGOREMAGIC")
 end
-local function selectSpell(id)
+local function inspectSpell(id)
     for i, option in ipairs(AsgoreMagicOptions()) do
         if option.id == id then
-            for _ = 1, math.floor(i / 2) do press("Down") end
-            if i % 2 == 1 then press("Right") end
+            for _ = 1, math.floor((i - 1) / 2) do press("Down") end
+            if i % 2 == 0 then press("Right") end
+            local chargeBefore = AsgoreMagicCharge()
             press("Confirm")
+            assert(GetCurrentState() == "ASGORESPELL" and AsgoreMagicCharge() == chargeBefore)
+            local description = menuLabels[option.description]
+            local title, footer = menuLabels[option.label], menuLabels[option.reason or (ru and "Z - Применить" or "Z - Cast")]
+            assert(face and face.isactive and speaker.isactive and title.isactive and footer.isactive)
+            assert(description and description.isactive and description.color32[1] == 255 and description.color32[2] == 0)
+            assert(description.absx + description.GetTextWidth() * description.xscale <= Arena.currentx + 264)
+            for _, glyph in ipairs(description.GetLetters()) do
+                assert(glyph.absy + glyph.height * description.yscale <= title.absy, "description overlaps title")
+                assert(glyph.absy >= footer.absy + footer.GetTextHeight() * footer.yscale, "description overlaps footer")
+            end
             return
         end
     end
     error("missing menu option " .. id)
+end
+local function selectSpell(id)
+    inspectSpell(id)
+    press("Confirm")
 end
 local function expectSpellLimit()
     checkHateButton(true)
@@ -165,7 +179,7 @@ local function expectSpellLimit()
         assert(option.available == false and option.reason == spentReason, "turn limit missing for " .. option.id)
         if GetCurrentState() == "ASGOREMAGIC" then
             local label = menuLabels[option.label]
-            assert(label and label.isactive and label.color32[1] < tutorialButton.color32[1],
+            assert(label and label.isactive and label.color32[1] < 255,
                    "spent spell should be dimmed: " .. option.id)
         end
     end
@@ -191,19 +205,19 @@ local function chooseExtinguish(available)
     local option = spells[6]
     assert(option.id == "extinguish" and option.label == extinguishTitle and option.cost == prices.extinguish)
     assert(option.available == available, "wrong Extinguish availability")
-    for _ = 1, 3 do press("Down") end -- Fourth row, below Tutorial in the left column.
     for _, caption in ipairs({extinguishTitle, prices.extinguish .. " HATE"}) do
         local label = menuLabels[caption]
         assert(label and label.isactive and label.alpha > 0, "missing menu label " .. caption)
     end
     local before, speeches = AsgoreMagicCharge(), speechCount
-    press("Confirm")
+    selectSpell("extinguish")
     if available then
         finishSpell("extinguish", before - prices.extinguish, speeches)
     else
-        assert(GetCurrentState() == "ASGOREMAGIC" and AsgoreMagicCharge() == before)
+        assert(GetCurrentState() == "ASGORESPELL" and AsgoreMagicCharge() == before)
         local reason = menuLabels[option.reason]
         assert(reason and reason.isactive and reason.alpha > 0, "missing refusal for Extinguish")
+        press("Cancel")
         press("Cancel")
         waitFor("ACTIONSELECT")
         checkHateButton(false, true)
@@ -217,8 +231,9 @@ local function refuseHeal(expectedReason)
     local hp, cap, before, speeches = Player.hp, Player.maxhp, AsgoreMagicCharge(), speechCount
     selectSpell("heal")
     local notice = menuLabels[expectedReason]
-    assert(GetCurrentState() == "ASGOREMAGIC" and notice and notice.isactive and notice.alpha > 0)
+    assert(GetCurrentState() == "ASGORESPELL" and notice and notice.isactive and notice.alpha > 0)
     assert(Player.hp == hp and Player.maxhp == cap and AsgoreMagicCharge() == before)
+    press("Cancel")
     press("Cancel")
     waitFor("ACTIONSELECT")
     checkHateButton(false, true)
@@ -290,7 +305,7 @@ local function surviveForCharge()
     end
     ResolveAsgoreMagicHit = resolve
     waitFor("ACTIONSELECT")
-    assert(AsgoreMagicCharge() == math.min(100, before + 2 * contacts + 5), "wrong wave or direct-hit reward")
+    assert(AsgoreMagicCharge() == math.min(100, before + 2 * contacts + 6), "wrong wave or direct-hit reward")
 end
 local function refillCharge()
     while AsgoreMagicCharge() < 100 do endWave(passTurn()) end
@@ -324,7 +339,7 @@ end
 local function finishCounter(wave, phrase)
     local monster = enemies[1]
     local step, hp, speeches = monster.landedHits + 1, monster.hp, speechCount
-    local earned = math.min(100, AsgoreMagicCharge() + 5)
+    local earned = math.min(100, AsgoreMagicCharge() + 6)
     impactLabel = nil
     wave.EndWave()
     waitFor("ENEMYDIALOGUE", "ACTIONSELECT")
@@ -362,68 +377,57 @@ local replay = coroutine.create(function()
     openMenu()
     checkMenuPrices()
     assert(AsgoreMagicCharge() == 0, "a new fight starts with zero charge")
-    assert(tutorialButton and tutorialButton.isactive and tutorialButton.alpha > 0)
     assert(not face or not face.isactive)
     local hp = Player.hp
+    assert(AsgoreMagicOptions()[7].reason == (ru and "ОЗ уже полны." or "My HP is already full."))
     IgnitePlayer()
-    press("Confirm")
-    waitFor("DIALOGRESULT")
-    assert(tutorialPages, "missing Chara tutorial")
-    assert(face and face.isactive and face.alpha > 0, "missing tutorial portrait")
-    assert(speaker and speaker.isactive and speaker.alpha > 0, "missing Chara caption")
-    local story = table.concat(tutorialPages, " ")
-    assert(story:find(ru and "Я " or "I'm Chara", 1, true), "tutorial voice")
-    local topics = ru and {"Очищени", "Брон", "Выдержк", "Насмешк", "Ответный удар", "Холодный", extinguishTitle}
-                        or {"Cleanse", "Armor", "Endure", "Taunt", "Counter", "Cold", extinguishTitle}
-    for _, topic in ipairs(topics) do assert(story:find(topic, 1, true), topic) end
-    local explainsHeal = false
-    for _, page in ipairs(tutorialPages) do
-        if page:find(healTitle, 1, true) and page:find("100 HATE", 1, true) then explainsHeal = true end
-        local sample = createText("[font:uidialog][instant]* " .. page, {0, 0}, 536)
-        assert(sample.GetTextWidth() <= 536 and sample.GetTextHeight() <= 100, page)
-        sample.Remove()
+    assert(AsgoreMagicOptions()[7].reason == (ru and "Мало заряда HATE." or "Not enough HATE."),
+           "burning alone should make Heal useful at full HP")
+    for _, option in ipairs(AsgoreMagicOptions()) do
+        inspectSpell(option.id)
+        if option.id == "cleanse" then
+            for _ = 1, 75 do frame() end
+            assert(Player.hp == hp, "reading a spell drained HP")
+        end
+        press("Cancel")
+        assert(GetCurrentState() == "ASGOREMAGIC" and not face.isactive)
+        press("Confirm")
+        assert(menuLabels[option.description].isactive, "back lost the spell selection")
+        press("Cancel")
+        press("Cancel")
+        openMenu()
     end
-    assert(explainsHeal, "Chara should explain the price of Heal")
-    for _ = 1, 75 do frame() end
-    assert(Player.hp == hp, "reading tutorial drained HP")
-    waitFor("ASGOREMAGIC")
-    press("Confirm")
-    waitFor("DIALOGRESULT")
     press("Cancel")
-    waitFor("ASGOREMAGIC")
-    selectSpell("armor")
-    assert(GetCurrentState() == "ASGOREMAGIC" and AsgoreMagicCharge() == 0)
-    press("Cancel")
-    waitFor("ACTIONSELECT")
     assert(UI.GetCurrentButton() == "HATE" and not face.isactive)
     checkHateButton(false, true)
     charge(0)
     assert(burnFill.alpha > 0 and hateFill.alpha == 0)
     local lowChargeReason = chooseExtinguish(false)
     assert(burnFill.alpha > 0, "failed cast put out the fire")
-    Inventory.UseItem(4) -- Extinguish the tutorial setup's burn.
+    Inventory.UseItem(4) -- Extinguish the spell inspection setup's burn.
     local wave = defense()
     hit(wave, "red", 33, 10)
     for _ = 1, 5 do hitWithFire(wave, 0) end
     assert(AsgoreMagicCharge() == 12, "six separate hits should give twelve charge")
     Player.hp = 45
     endWave(wave)
-    charge(17)
+    charge(18)
     assert(burnFill.alpha == 0 and hateFill.alpha > 0)
     assert(chooseExtinguish(false) ~= lowChargeReason, "no fire and low charge should give different refusals")
     wave = passTurn()
     hit(wave, "red", 33, 10)
     endWave(wave)
-    for _ = 1, 7 do endWave(passTurn()) end
-    charge(59)
+    for _ = 1, 5 do endWave(passTurn()) end
+    charge(56)
     openMenu()
     local hpBefore, maxBefore = Player.hp, Player.maxhp
     selectSpell("cleanse")
-    assert(GetCurrentState() == "ASGOREMAGIC" and AsgoreMagicCharge() == 59)
+    assert(GetCurrentState() == "ASGORESPELL" and AsgoreMagicCharge() == 56)
     assert(Player.hp == hpBefore and Player.maxhp == maxBefore and hateFill.alpha > 0)
     press("Cancel")
+    press("Cancel")
     checkHateButton(false, true)
-    -- Spend 20, then earn 21 through three hits and three completed waves.
+    -- Spend 20, then earn 24 through three hits and three completed waves.
     cast("endure")
     wave = passTurn()
     hit(wave, "red", 5, 2)
@@ -440,7 +444,7 @@ local replay = coroutine.create(function()
     assert(Player.hp == 45 and Player.maxhp == 99 and hateFill.alpha == 0,
            "cleanse should clear the entire grey bar and restore the original healing cap")
     endWave(passTurn())
-    charge(5)
+    charge(6)
 
     surviveForCharge()
     refillCharge()
@@ -457,7 +461,7 @@ local replay = coroutine.create(function()
     -- An unsuccessful cast, reading, and backing out of ITEMS leave the allowance intact.
     local beforeArmor = speechCount
     assert(chooseExtinguish(false) ~= spentReason)
-    visitTutorial()
+    visitDescription()
     press("Cancel")
     checkHateButton(false, true)
     openItems()
@@ -469,12 +473,13 @@ local replay = coroutine.create(function()
     -- The same menu visits cannot grant a second spell once Armor has been cast.
     openItems()
     press("Cancel")
-    visitTutorial()
+    visitDescription()
     expectSpellLimit()
     selectSpell("endure")
     local notice = menuLabels[spentReason]
-    assert(GetCurrentState() == "ASGOREMAGIC" and notice and notice.isactive and notice.alpha > 0)
+    assert(GetCurrentState() == "ASGORESPELL" and notice and notice.isactive and notice.alpha > 0)
     assert(AsgoreMagicCharge() == 65 and speechCount == beforeArmor, "rejected second spell should cost nothing")
+    press("Cancel")
     press("Cancel")
     openItems()
     assert(Inventory.ItemCount == beforePie)
@@ -487,7 +492,7 @@ local replay = coroutine.create(function()
     -- An erroneously applied Endure would reduce this to 3 instead of 17.
     hit(wave, "red", 17, 5)
     endWave(wave)
-    charge(72)
+    charge(73)
     cast("endure") -- Now eligible after Asgore's attack, while Armor lasts one more wave.
     wave = passTurn()
     hit(wave, "red", 3, 1)
@@ -496,31 +501,31 @@ local replay = coroutine.create(function()
     wave = passTurn()
     hit(wave, "red", 33, 10)
     endWave(wave)
-    charge(68)
+    charge(71)
 
     cast("endure")
     wave = passTurn()
     hit(wave, "red", 5, 2)
     hit(wave, "red", 33, 10)
     endWave(wave)
-    charge(57)
+    charge(61)
 
     cast("taunt")
     wave = passTurn("ASGORE_phase1_trident")
     hit(wave, "1hit", 3, 2)
     hit(wave, "1hit", 5, 4)
     endWave(wave)
-    charge(46)
+    charge(51)
     -- Earn enough for all three Counter cases while keeping the red hit survivable.
-    for _ = 1, 4 do endWave(passTurn()) end
+    for _ = 1, 3 do endWave(passTurn()) end
     wave = passTurn()
-    for _ = 1, 10 do hitWithFire(wave) end
+    for _ = 1, 8 do hitWithFire(wave) end
     endWave(wave)
     charge(91)
     chooseExtinguish(true)
     endWave(passTurn())
     endWave(passTurn())
-    charge(86)
+    charge(88)
 
     local counters = {
         {afterFight = 1, phrase = ru and "ненавижу" or "hate"},
@@ -539,7 +544,7 @@ local replay = coroutine.create(function()
             endWave(wave)
             assert(enemies[1].landedHits == test.afterFight and enemies[1].hp == hp and speechCount == speeches,
                    "interrupted counter should return control without a strike or extra dialogue")
-            assert(AsgoreMagicCharge() == beforeEnd + 5)
+            assert(AsgoreMagicCharge() == beforeEnd + 6)
         else
             finishCounter(wave, test.phrase)
             if not test.miss then
@@ -552,24 +557,24 @@ local replay = coroutine.create(function()
                 local afterItem = defense()
                 assert(Inventory.ItemCount == items - 1 and AsgoreMagicCharge() == before)
                 endWave(afterItem)
-                assert(enemies[1].landedHits == step and AsgoreMagicCharge() == before + 5,
+                assert(enemies[1].landedHits == step and AsgoreMagicCharge() == before + 6,
                        "using an item should start exactly one ordinary attack")
             end
         end
     end
-    charge(18)
+    charge(24)
     -- After an interrupted counter the player can also choose an ordinary FIGHT.
     SetAction("FIGHT")
     endWave(fight(true))
     assert(enemies[1].landedHits == 4, "a timed-out normal FIGHT should not advance the story")
-    charge(23)
+    charge(30)
     wave = passTurn()
     hitWithFire(wave)
     local afterContact = Player.hp
     for _ = 1, 61 do frame() end
-    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 25, "burn added a second hit reward")
+    assert(Player.hp == afterContact - 1 and AsgoreMagicCharge() == 32, "burn added a second hit reward")
     endWave(wave)
-    charge(30)
+    charge(38)
     assert(burnFill.alpha > 0 and hateFill.alpha > 0, "both overlays should be visible before casting")
     local burningHP, reducedMax, hateEdge = Player.hp, Player.maxhp, hateFill.x
     chooseExtinguish(true)
@@ -584,10 +589,10 @@ local replay = coroutine.create(function()
     assert(Player.hp == burningHP - 2 and Player.maxhp == reducedMax - 1, "next fireball should reduce the cap and ignite")
     assert(burnFill.alpha > 0 and hateFill.alpha > 0)
     endWave(wave)
-    charge(22)
+    charge(31)
 
     -- Reach the exact price boundary with normal wave completions and one fireball.
-    for _ = 1, 14 do endWave(passTurn()) end
+    for _ = 1, 10 do endWave(passTurn()) end
     wave = passTurn()
     Player.Heal(999)
     hitWithFire(wave)
@@ -605,18 +610,17 @@ local replay = coroutine.create(function()
     charge(100)
     Player.Heal(999)
     assert(Player.hp == Player.maxhp)
-    refuseHeal(ru and "ОЗ уже полны." or "My HP is already full.")
-
-    -- Wound the soul on the same turn to prove that the full-health refusal was free.
-    local capBeforeHeal, edgeBeforeHeal = Player.maxhp, hateFill.x
-    Player.hp = 1
+    assert(AsgoreMagicOptions()[7].available, "a reduced maximum alone should allow Heal")
+    IgnitePlayer()
     cast("heal")
     charge(0)
-    assert(Player.hp == capBeforeHeal and Player.maxhp == capBeforeHeal and hateFill.x == edgeBeforeHeal
-           and hateFill.alpha > 0, "Heal should refill available HP and preserve the lost maximum")
+    assert(Player.hp == 99 and Player.maxhp == 99 and hateFill.alpha == 0 and burnFill.alpha == 0,
+           "Heal should restore current and max HP and extinguish burning")
+    for _ = 1, 65 do frame() end
+    assert(Player.hp == 99, "burn resumed after Heal")
     endWave(fight(true))
     for _ = 1, 3 do endWave(passTurn()) end
-    charge(20)
+    charge(24)
 
     -- Casting and then landing strike 20 must preserve the scripted phase opener.
     enemies[1].landedHits = 19
@@ -627,7 +631,7 @@ local replay = coroutine.create(function()
     wave = passTurn("ASGORE_phase1_ricochet")
     assert(asgoreTauntedWave, "Taunt should apply to the next eligible attack")
     endWave(wave)
-    print("HATE menu, tutorial, meter and seven spells verified", GetLanguage())
+    print("HATE menu, descriptions, meter and seven spells verified", GetLanguage())
     State("DONE")
 end)
 

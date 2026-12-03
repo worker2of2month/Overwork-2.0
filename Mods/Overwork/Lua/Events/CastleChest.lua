@@ -1,4 +1,4 @@
-local stock = {"Torn Notebook", "Burnt Pan", "Cloudy Glasses", "Stained Apron", "Cold", "Cold"}
+local stock = {"Torn Notebook", "Burnt Pan", "Cloudy Glasses", "Stained Apron", "Snowman Piece", "Legendary Hero"}
 local stockKey = "Overwork.CastleChest.Stocked"
 
 function EventPage0()

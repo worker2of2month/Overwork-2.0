@@ -7,7 +7,7 @@ local seen, final, lastWave = {}, {}, nil
 local firstDeck, deckSize, previousName = {}, 0, nil
 local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
-               ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true, ASGORE_phase1_tridentswing_2=true}
+               ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true}
 local speeches, heard = {}, {}
 local seenStatuses = {}
 local heardBattleVoice = false
@@ -107,7 +107,7 @@ function Update()
                 assert((tired[name] == true) == (monster.landedHits >= 20), "wrong deck on hit " .. monster.landedHits)
                 if monster.landedHits == 20 then assert(name == "ASGORE_phase1_drag") end
                 if tired[name] then
-                    if monster.landedHits <= 26 then assert(not seen[name], "repeated an opening phase 1.5 attack") end
+                    if monster.landedHits <= 25 then assert(not seen[name], "repeated an opening phase 1.5 attack") end
                     local expected = monster.landedHits == 20 and 1 or (seen[name] and 4 or 3)
                     assert(attackTier == expected, "wrong tired difficulty on hit " .. monster.landedHits)
                 else

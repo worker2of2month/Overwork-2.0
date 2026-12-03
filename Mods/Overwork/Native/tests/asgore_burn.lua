@@ -13,7 +13,7 @@ function EncounterStarting()
     end
     start()
     CreateSprite = create
-    assert(Inventory.GetItem(4) == "Cold")
+    assert(Inventory.GetItem(4) == "Snowman Piece")
     assert(mask and fill and fill.alpha == 0)
     assert(snowflake and snowflake.alpha == 0, "Cold indicator visible before using the item, or missing")
     Player.hp = 50
@@ -122,12 +122,12 @@ local replay = coroutine.create(function()
     Input.Confirm = 1
     frame()
     assert(GetCurrentState() == "DIALOGRESULT" and Inventory.ItemCount == 7)
-    assert(Inventory.GetItem(4) == "Snowman Piece" and Player.hp == 59 and Player.maxhp == 94)
+    assert(Inventory.GetItem(4) == "Snowman Piece" and Player.hp == 84 and Player.maxhp == 94)
     checkSnowflake()
     checkBar(0)
 
     wave = defense()
-    assert(Player.hp == 59)
+    assert(Player.hp == 84)
     UI.Hide(true)
     frame()
     assert(snowflake.alpha == 0, "Cold indicator visible while HP is hidden")
@@ -136,7 +136,7 @@ local replay = coroutine.create(function()
     checkSnowflake()
     local protectedHit = hit(wave, "spark", 1, 0)
     while Time.time - protectedHit < 1.2 do
-        assert(Player.hp == 58)
+        assert(Player.hp == 83)
         checkSnowflake()
         checkBar(0)
         frame()
@@ -165,12 +165,19 @@ local replay = coroutine.create(function()
     Player.hp = 3
     local lowHit = hit(wave)
     checkBar(2)
-    while Time.time - lowHit < 3 do
-        assert(Player.hp == math.max(1, 2 - math.floor(Time.time - lowHit + 1e-9)))
-        if Player.hp == 1 then checkBar(0) end
+    while Time.time - lowHit + 1e-9 < 1 do
+        assert(Player.hp == 2)
         frame()
     end
+    assert(Player.hp == 1)
+    checkBar(0)
     Player.Heal(99)
+    local healedHP = Player.hp
+    while Time.time - lowHit < 3 do
+        assert(Player.hp == healedHP, "burn resumed after healing from 1 HP")
+        checkBar(0)
+        frame()
+    end
     hit(wave, "stream", 4, 3)
     hit(wave, "stream", 0, 0) -- Overlapping flames during recovery count as one contact.
     while Player.isHurting do frame() end

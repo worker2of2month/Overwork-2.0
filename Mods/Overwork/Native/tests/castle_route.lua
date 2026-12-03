@@ -13,10 +13,10 @@ local function driveChest()
         local keys
         if restored then
             assert(Player.GetWeapon() == "Burnt Pan" and Player.GetArmor() == "Cloudy Glasses")
-            -- Deposit a Cold and retrieve the pie previously stored in this box.
+            -- Deposit a Snowman Piece and retrieve the pie previously stored in this box.
             keys = {"Confirm", "Right", "Down", "Down", "Down", "Confirm", "Cancel"}
         else
-            -- Deposit the first three foods, then withdraw a pan, glasses and another Cold.
+            -- Deposit the first three foods, then withdraw a pan, glasses and a Snowman Piece.
             keys = {"Confirm", "Confirm", "Confirm", "Right", "Down", "Confirm", "Confirm", "Down", "Confirm", "Cancel"}
         end
         local route, start = runtime.Input, Time.frameCount
@@ -43,6 +43,7 @@ local function driveChest()
         end
     end
     local chest = Event.GetPosition("CastleChest")
+    assert(chest[1] > 120 and chest[1] < 480, "expected the chest between the entrance and the first pillar")
     runtime.Input = setmetatable({}, {__index = function(_, key)
         local x = Event.GetPosition("Player")[1]
         if key == "Confirm" then return not ready and x >= chest[1] - 1 and Time.frameCount % 8 == 0 and 1 or 0 end

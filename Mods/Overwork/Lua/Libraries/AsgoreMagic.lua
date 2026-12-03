@@ -1,5 +1,5 @@
 local maximumCharge = 100
-local chargePerPhase = 5
+local chargePerPhase = 6
 local chargePerHit = 2
 local armorDuration = 2
 local costs = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100}
@@ -18,7 +18,9 @@ return function(initialMaxHP)
         if id == "extinguish" and not burning then return false, "notBurning" end
         if id == "taunt" and not canTaunt then return false, "wave" end
         if id == "cleanse" and Player.maxhp >= initialMaxHP then return false, "maxhp" end
-        if id == "heal" and Player.hp >= Player.maxhp then return false, "fullHP" end
+        if id == "heal" and Player.hp >= Player.maxhp and Player.maxhp >= initialMaxHP and not burning then
+            return false, "fullHP"
+        end
         if (id == "counter" and magic.counter) or (id == "armor" and magic.armorPhases > 0) or
            (id == "endure" and magic.endure) or (id == "taunt" and magic.tauntPending) then
             return false, "active"
@@ -35,7 +37,8 @@ return function(initialMaxHP)
         if id == "cleanse" then
             Player.SetMaxHPShift(initialMaxHP, 0, true, false, false)
         elseif id == "heal" then
-            Player.Heal(Player.maxhp - Player.hp)
+            if Player.maxhp < initialMaxHP then Player.SetMaxHPShift(initialMaxHP, 0, true, false, false) end
+            if Player.hp < Player.maxhp then Player.Heal(Player.maxhp - Player.hp) end
         elseif id == "armor" then
             magic.armorPhases = armorDuration
         elseif id == "taunt" then

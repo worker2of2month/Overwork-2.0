@@ -1,6 +1,5 @@
 local P = require "TiredPatterns"
 local damage = require "AsgoreDamage"
-local effects = require "TridentEffects"
 P.arena(216, 144)
 local rocks, dust, side, checkedPass
 local fires = {}
@@ -11,18 +10,37 @@ local rest = ({1.02, 1.02, 0.95, 0.90, 0.84})[tier]
 local sweeps = ({1, 2, 2, 3, 3})[tier]
 local endSweep = sweepAt + (sweeps - 1) * (duration + rest) + duration
 
--- Eye positions on the bowed head, relative to its centred anchor.
-local head = Encounter.GetVar("asgoreHead")
-local eyes = {}
-for i, x in ipairs({55, 79}) do
-    local glint = effects.create("asgore_phase1/attack/normal_eyeflash2", "BelowArena")
-    glint.SetParent(head)
-    glint.SetAnchor(0.5, 0.5)
-    glint.MoveTo(x, 52)
-    glint.Scale(0.65, 0.65)
-    glint.color = P.gold
-    glint.alpha = 0
-    eyes[i] = glint
+local windup, downstroke, hold, recovery = 0.65, 0.18, 0.14, 0.30
+local blade, target
+local held = Encounter.GetVar("asgoreSpear")
+
+local function strike(t, prev, impact, lane)
+    local age = t - impact
+    if age < -windup then return end
+    if age >= hold + recovery then
+        if prev - impact < hold + recovery then
+            blade.sprite.alpha = 0
+            blade.SetVar("type", false)
+            target.sprite.alpha = 0
+            Encounter.Call("SetAsgoreTiredMotion")
+        end
+        return
+    end
+    target.MoveTo(lane * 48, -18)
+    target.sprite.alpha = age < 0 and 0.9 or 0
+    local turn = P.ease((age + windup) / (windup - downstroke)) * (1 - P.ease((age - hold - 0.13) / (recovery - 0.13)))
+    local thrust = P.ease((age + downstroke) / downstroke) * (1 - P.ease((age - hold) / 0.13))
+    Encounter.Call("SetAsgoreArenaThrust", {target.absx, target.absy, turn, thrust})
+    -- The overlay continues the hand-held sprite past the arena rim. Collision samples its opaque pixels.
+    blade.MoveToAbs(held.absx, held.absy)
+    blade.sprite.rotation = held.rotation
+    blade.sprite.alpha = 1
+    blade.SetVar("type", age >= -downstroke and age < hold and "trident" or false)
+    if prev < impact - downstroke and t >= impact - downstroke then Audio.PlaySound("spearswing", 0.58) end
+    if prev < impact and t >= impact then
+        Audio.PlaySound("hammerhit", 0.78)
+        Misc.ShakeScreen(6, 3, true)
+    end
 end
 
 local function begin(round)
@@ -53,8 +71,11 @@ local function begin(round)
         local y = (i - 10) * 8
         fires[i] = P.flame(-125 * side, y, 0.65, "front")
     end
-    Audio.PlaySound("hammerhit", 0.65)
-    Misc.ShakeScreen(5, 2, false)
+    target = P.piece(P.art .. "strike_mark", 0, 0)
+    target.sprite.alpha = 0
+    blade = P.piece("asgore_phase1/trident", 0, 0)
+    blade.ppcollision = true
+    blade.sprite.alpha = 0
 end
 
 local function shelterRock(x, y, direction)
@@ -126,16 +147,18 @@ local function tick(round, t, prev)
         p.sprite.alpha = sweep and (shelterRock(front, y, direction) and 0 or 1) or
             (t >= launch - 0.85 and 0.58 or 0)
     end
-    local lift = P.ease(t / 0.45) * (1 - P.ease((t - 0.45) / 0.20))
-    local sweepArm = P.ease((t - launch + 0.85) / 0.85) * (1 - P.ease((t - launch) / duration))
-    for _, eye in ipairs(eyes) do eye.alpha = sweepArm * head.alpha end
-    P.pose(-10 * lift + 6 * direction * sweepArm, 8 * direction * sweepArm, 9 * lift - 5 * sweepArm)
+    if t >= launch - windup then
+        strike(t, prev, launch, direction)
+    else
+        strike(t, prev, rocks[1].at, -side)
+    end
 end
 
 -- Keep the same cover boundary for the visible flame front and its contact.
 function OnHit(p)
-    if p.GetVar("type") == "heavy" then P.hit(p)
-    elseif p.GetVar("type") == "front" and p.sprite.alpha == 1 and not shelterRock(Player.x, Player.y, p.GetVar("direction")) then
+    local kind = p.GetVar("type")
+    if kind == "heavy" or kind == "trident" then P.hit(p)
+    elseif kind == "front" and p.sprite.alpha == 1 and not shelterRock(Player.x, Player.y, p.GetVar("direction")) then
         damage("stream")
     end
 end
@@ -143,5 +166,5 @@ end
 Update = P.play(3, endSweep + 0.48, begin, tick)
 function EndingWave()
     P.clear()
-    effects.clear()
+    Encounter.Call("SetAsgoreTiredMotion")
 end

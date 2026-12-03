@@ -9,30 +9,17 @@ local ru = {
         endure = "Я выдержу один удар красного трезубца.",
         taunt = "Я улыбаюсь. Его взгляд падает на трезубец.",
         extinguish = "Я сбила пламя.",
-        heal = "Я восстановила %g ОЗ."
+        heal = "Я снова в полном здравии. Огонь погас."
     },
-    tutorial = function(m, coldHealAmount, burnTicksPerHit, maxHPLoss)
-        return {
-            ("Видишь шкалу HATE справа? Я трачу этот заряд на заклинания. Больше %d очков мне не накопить."):format(m.capacity),
-            "За ход я могу колдовать только раз. После этого я могу ударить или использовать предмет.",
-            ("Когда Азгор попадает в меня, мой заряд растёт на %d. В конце его хода я получаю ещё %d."):format(m.hitGain, m.phaseGain),
-            ("От удара трезубцем я теряю %d ОЗ из максимума, а от красного удара — %d."):format(maxHPLoss.trident, maxHPLoss.red),
-            ('За %d HATE "Очищение" вернёт весь потерянный максимум ОЗ. Потом я смогу вылечиться едой.'):format(m.costs.cleanse),
-            ('"Лечение" стоит %d HATE. Я восстановлю ОЗ до своего максимума. Чёрная полоса останется.'):format(m.costs.heal),
-            ("Огненный шар или искра отнимают %d от моего максимума ОЗ. Струя огня отнимает %d."):format(maxHPLoss.fire, maxHPLoss.stream),
-            ("От каждого огненного удара ещё %d ОЗ горят оранжевым. Теряю по 1 в секунду. Последнее ОЗ останется."):format(burnTicksPerHit),
-            ('Можно выбрать "Потушить себя" за %d HATE. Огонь погаснет, но я могу загореться снова.'):format(m.costs.extinguish),
-            ('"Холодный" потушит огонь и вернёт до %d ОЗ. Чёрная полоса останется.'):format(coldHealAmount),
-            "На ход я защищена от ожогов и потери максимума ОЗ от огня. Попадания всё ещё ранят.",
-            '"Брони" хватит на два хода Азгора. Пока я под защитой, его удары вдвое слабее.',
-            'С "Выдержкой" первый удар красным трезубцем на следующем ходу снимет 5 ОЗ вместо 33.',
-            'Я выбираю "Насмешку", и Азгор бросает трезубец. Я раньше вижу замах, а первый удар вдвое слабее.',
-            'Я готовлю "Ответный удар" и могу тут же выбрать FIGHT.',
-            "Если за свой ход Азгор ни разу меня не заденет, я сама ударю снова. Иначе я зря потрачу заряд.",
-            "Даже если я промахнусь, ответный удар засчитается. Азгор договорит, и ход снова мой.",
-            "Пока мы говорим, огонь меня не жжёт. Нажми X, когда захочешь вернуться к заклинаниям."
-        }
-    end
+    descriptions = {
+        cleanse = "Я верну весь потерянный максимум ОЗ.\nЧтобы заполнить шкалу, мне понадобится лечение.",
+        counter = "Если я увернусь от всех ударов на следующем ходу\nАзгора, то сразу атакую ещё раз.",
+        armor = "Два хода Азгора я получаю вдвое меньше урона.\nТрезубец всё ещё может снизить мой максимум ОЗ.",
+        endure = "В следующую атаку первый удар красным трезубцем\nнанесёт мне 5 урона вместо 33.",
+        taunt = "Я вынужу Азгора бросить трезубец. Увижу замах\nраньше, а первый удар трезубцем будет вдвое слабее.",
+        extinguish = "Я потушу огонь на себе. Следующее попадание\nогнём может снова меня поджечь.",
+        heal = "Я верну потерянный максимум ОЗ, полностью\nвылечусь и потушу огонь на себе."
+    }
 }
 
 local en = {
@@ -46,29 +33,17 @@ local en = {
         endure = "I can take one hit from the red trident.",
         taunt = "I smile. His eyes drop to the trident.",
         extinguish = "I put the fire out.",
-        heal = "I recovered %g HP."
+        heal = "I'm back at full strength. The fire is out."
     },
-    tutorial = function(m, coldHealAmount, burnTicksPerHit, maxHPLoss)
-        return {
-            "I'm Chara. My HATE gauge is on the right. The fire can wait while we talk.",
-            "I can cast one spell each turn. After that, I can still attack or use an item.",
-            ("I get %d charge for surviving a wave and %d whenever a shot hits me. I can hold %d."):format(m.phaseGain, m.hitGain, m.capacity),
-            ("A trident hit takes %d off my max HP. A red strike takes %d."):format(maxHPLoss.trident, maxHPLoss.red),
-            ("For %d HATE, Cleanse restores all my lost max HP. Then I can use food to heal."):format(m.costs.cleanse),
-            ("Heal costs %d HATE. It refills my HP up to my current maximum. The black part stays."):format(m.costs.heal),
-            ("A fireball or spark takes %d off my max HP. A stream of fire takes %d."):format(maxHPLoss.fire, maxHPLoss.stream),
-            ("Each fire hit adds %d HP to the orange part of my bar. I lose one HP per second and keep my last HP."):format(burnTicksPerHit),
-            ("I can spend %d HATE on Extinguish to put the fire out. I can still catch fire again."):format(m.costs.extinguish),
-            ("Cold puts the fire out and heals up to %d HP."):format(coldHealAmount),
-            "For one turn, fire can't burn me or reduce my max HP. Getting hit still hurts.",
-            "Armor halves the damage I take from hits for two attacks. The trident can still take my max HP.",
-            "With Endure, the first red trident that hits me next wave deals 5 base damage instead of 33.",
-            "I Taunt him into a throw. I see it coming sooner. The first trident hit deals half damage.",
-            "I can ready a Counter and still FIGHT. If I dodge every shot, I strike again.",
-            "Even if my first swing misses, my Counter counts. Once Asgore has had his say, it's my turn.",
-            "If a shot hits me, I lose the Counter and the charge I spent."
-        }
-    end
+    descriptions = {
+        cleanse = "I'll restore all my lost max HP. I'll still need\nto heal to fill that space.",
+        counter = "If I dodge every hit on Asgore's next turn,\nI'll get an extra strike.",
+        armor = "I'll take half damage for two enemy turns.\nThe trident can still reduce my max HP.",
+        endure = "On the next wave, the first red trident to hit\nme deals 5 damage instead of 33.",
+        taunt = "I'll bait a trident throw. I'll see it coming\nsooner and take half damage from its first hit.",
+        extinguish = "I'll put the fire out. Another fire hit\ncan set me alight again.",
+        heal = "I'll restore all my lost max HP, heal to full,\nand put the fire out."
+    }
 }
 
 return {ru = ru, en = en}

@@ -157,17 +157,20 @@ local function endingPose(elapsed)
 end
 
 local memories = {
-    {x = 72, y = 349, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
-    {x = 474, y = 343, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
-    {x = 510, y = 340, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
+    -- Match the standing silhouettes, keeping one scale through each character's collapse.
+    {x = 72, y = 349, scale = 1, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
+    {x = 474, y = 343, scale = 1, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
+    {x = 510, y = 340, scale = 0.9, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
+    {x = 136, y = 343, scale = 0.875, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
     -- Sans battle cels from Dazz and asym's sheet, The Spriters Resource asset 76017.
-    {x = 88, y = 329, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
+    {x = 88, y = 343, scale = 0.75, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
                                 {1.02, "SansClutch"}, {1.54, "SansSpent"}}}
 }
 local memorySprite, kneelingSprite
 -- Cues in the 16.692 s intro. The final 3.37 s cover the last line and the tears.
-local fallDuration, firstMemoryAt, memoryDuration = 0.42, 0.70, 2.90
-local riseAt = firstMemoryAt + #memories * memoryDuration + 0.24
+local fallDuration, firstMemoryAt, montageDuration = 0.42, 0.70, 11.60
+local memoryDuration = montageDuration / #memories
+local riseAt = firstMemoryAt + montageDuration + 0.24
 local riseDuration = 0.78
 
 local function removeMemory()
@@ -184,7 +187,8 @@ local function updateMemory(elapsed)
         removeMemory()
         return
     end
-    local age = elapsed - index * memoryDuration
+    -- Frame and dissolve cues share a 2.90 s timeline, fitted to this memory's slot.
+    local age = (elapsed - index * memoryDuration) * 2.90 / memoryDuration
     local name = folder .. "monsters/" .. celAt(memory.frames, age)[2]
     if not memorySprite or memorySprite.spritename ~= name then
         if memorySprite then
@@ -196,6 +200,7 @@ local function updateMemory(elapsed)
             memorySprite.shader.Set("Asgore", "memory")
         end
         memorySprite.shader.SetTexture("spritePixels", name)
+        memorySprite.Scale(memory.scale, memory.scale)
         memorySprite.MoveTo(memory.x, memory.y)
     end
     memorySprite.alpha = math.min(1, age / 0.25)
@@ -425,7 +430,7 @@ end
 
 -- Pose the existing full-size weapon about the point between the two palms.
 -- Hands are its children; the forearms follow half of each palm's travel.
-local tiredMotion
+local tiredMotion, arenaThrust
 local freeHandCel
 function SetAsgoreFreeHand(cel)
     if cel == freeHandCel then return end
@@ -441,6 +446,16 @@ function SetAsgoreFreeHand(cel)
 end
 
 function SetAsgoreTiredMotion(angle, reach, lift, opacity)
+    if arenaThrust then
+        arenaThrust = nil
+        asgoreSpear.rotation = 0
+        asgoreSpear.MoveTo(0, 0)
+        for _, limb in ipairs({asgoreLeftHand, asgoreRightHand, asgoreLeftUpperArm, asgoreRightUpperArm,
+                               asgoreLeftForearm, asgoreRightForearm}) do
+            limb.rotation = 0
+            limb.MoveTo(0, 0)
+        end
+    end
     if angle then
         tiredMotion = {angle = angle, reach = reach, lift = lift, opacity = opacity}
     elseif tiredMotion then
@@ -539,6 +554,38 @@ local function braceArm(upper, forearm, sx, sy, ex, ey, wx, wy, targetX, targetY
     local elbowTurn = math.atan(targetY - elbowY, targetX - elbowX) - math.atan(wy - ey, wx - ex)
     placeLimb(upper, sx, sy, sx, sy + asgoreTorso.y, shoulderTurn)
     placeLimb(forearm, ex, ey, elbowX, elbowY, elbowTurn)
+end
+
+-- Point the held blade at the arena mark, sliding the shaft through both hands.
+-- The grip at (40,0) and centre prong at (-141,104) share the body canvas.
+local bladeLength = math.sqrt(181^2 + 104^2)
+local bladeX, bladeY = -181 / bladeLength, 104 / bladeLength
+function SetAsgoreArenaThrust(targetX, targetY, turn, thrust)
+    arenaThrust = true
+    local gripX, gripY = 40 + 22 * turn, (15 - 19 * thrust) * turn
+    local dx = targetX - asgoreTorso.absx - gripX
+    local dy = targetY - asgoreTorso.absy - gripY
+    local rotation = math.atan(dy, dx) - math.atan(bladeY, bladeX)
+    rotation = ((rotation + math.pi) % (2 * math.pi) - math.pi) * turn
+    local c, s = math.cos(rotation), math.sin(rotation)
+    local reach = bladeLength + (109 - bladeLength) * turn + (math.sqrt(dx*dx + dy*dy) - 109) * thrust
+    local slide = reach - bladeLength
+    local x = gripX - 40 * c + slide * (bladeX*c - bladeY*s)
+    local y = gripY - 40 * s + slide * (bladeX*s + bladeY*c)
+    asgoreSpear.rotation = math.deg(rotation)
+    asgoreSpear.MoveTo(x, y)
+
+    -- Narrow the idle grip for the overhead stroke. Keep the wrists attached as the shaft advances.
+    local front = -slide - 60 * turn
+    local back = -slide + 56 * turn
+    asgoreLeftHand.MoveTo(bladeX * front, bladeY * front)
+    asgoreRightHand.MoveTo(bladeX * back, bladeY * back)
+    local lx, ly = -31 + bladeX * front, 31 + bladeY * front
+    local rx, ry = 115 + bladeX * back, -35 + bladeY * back
+    braceArm(asgoreLeftUpperArm, asgoreLeftForearm, 8, 28, -11, 13, -31, 31,
+             x + lx*c - ly*s, y + lx*s + ly*c)
+    braceArm(asgoreRightUpperArm, asgoreRightForearm, 123, 28, 131, -13, 115, -35,
+             x + rx*c - ry*s, y + rx*s + ry*c)
 end
 
 local function poseWeapon(grip)

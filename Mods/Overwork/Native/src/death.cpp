@@ -114,7 +114,7 @@ void openText(lua_State *L,Death &d) {
              "I took it for a star.\nOh. It's you.", "Я приняла её за звезду.\nА это ты."}
         };
         const auto& exchange=exchanges[GetRandomValue(0,static_cast<int>(std::size(exchanges))-1)];
-        const std::string style="[font:uidialog][color:ffffff][voice:v_chara][waitall:2]";
+        const std::string style="[font:uidialog][color:ff0000][voice:v_chara][waitall:2]";
         d.pages=std::vector<std::string>{
             style+uiText("Chara\n","Чара\n")+uiText(exchange.openingEn,exchange.openingRu),
             style+uiText(exchange.replyEn,exchange.replyRu)};

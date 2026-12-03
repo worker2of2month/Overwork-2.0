@@ -78,7 +78,10 @@ function Update()
     end
     if wave.scriptname == "ASGORE_phase1_bellows" and math.abs(Player.y - baseY) > 10 then observed.wind = true end
     if wave.scriptname == "ASGORE_phase1_cavein" then
-        if tier >= 4 then
+        if tier == 1 and Time.wave < 1 then
+            -- Take the opening thrust at its mark, before the first slab can land.
+            Player.MoveTo(-48, -14)
+        elseif tier >= 4 then
             -- Leave the middle rock after the first front crosses us but before it exits.
             -- Use the intact right rock for the return, then try the spent middle rock again.
             if Time.wave >= (tier == 4 and 2.86 or 2.71) and Time.wave < leaveCoverAt[tier] then
@@ -114,6 +117,7 @@ function DefenseEnding()
         assert((maxX - minX > 20) == (tier >= 3), "missing lateral shove on the stronger breaths")
         assert(math.abs(lastX - startX) < 0.1, "the second palm must bring the arena back")
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
+        if tier == 1 then assert(observed.trident, "the trident failed to hit the soul inside the arena") end
         assert(observed.front, "the wave failed to hit an exposed soul")
         if tier >= 4 then assert(observed.reusedCoverHit, "the spent rock blocked the third sweep") end
     end

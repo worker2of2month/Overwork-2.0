@@ -190,7 +190,7 @@ if(BUILD_TESTING)
     foreach(lang IN ITEMS en ru)
         add_test(NAME asgore_magic_${lang} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_magic.lua"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
-        set_tests_properties(asgore_magic_${lang} PROPERTIES PASS_REGULAR_EXPRESSION "HATE menu, tutorial, meter and seven spells verified[ \t]+${lang}")
+        set_tests_properties(asgore_magic_${lang} PROPERTIES PASS_REGULAR_EXPRESSION "HATE menu, descriptions, meter and seven spells verified[ \t]+${lang}")
     endforeach()
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_magic_ru")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_magic_ru/settings.ini"

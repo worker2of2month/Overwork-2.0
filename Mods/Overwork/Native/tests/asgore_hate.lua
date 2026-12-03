@@ -138,9 +138,11 @@ local replay = coroutine.create(function()
     checkBar(true)
     wave.EndWave()
     waitFor("ACTIONSELECT")
-    local cold = "Cold"
-    assert(Inventory.GetItem(3) == cold)
-    Inventory.UseItem(3)
+    local attack = Player.atk
+    Player.hp = 31
+    assert(Inventory.GetItem(6) == "Legendary Hero")
+    Inventory.UseItem(6)
+    assert(Player.atk == attack + 4)
     health(71, 76)
     assert(Inventory.ItemCount == 6)
     frame()
@@ -151,9 +153,9 @@ local replay = coroutine.create(function()
     for _ = 1, 65 do frame(); health(70, 76); checkBar(false) end
     wave.EndWave()
     waitFor("ACTIONSELECT")
-    -- With no fire and three HP of headroom, Cold restores exactly three.
-    Inventory.AddItem(cold, 1)
-    assert(Inventory.ItemCount == 7 and Inventory.GetItem(1) == cold)
+    -- With no fire and three HP of headroom, a Snowman Piece restores exactly three.
+    Inventory.AddItem("Snowman Piece", 1)
+    assert(Inventory.ItemCount == 7 and Inventory.GetItem(1) == "Snowman Piece")
     Player.hp = 73
     Inventory.UseItem(1)
     health(76, 76)

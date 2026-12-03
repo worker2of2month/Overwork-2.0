@@ -1,62 +1,62 @@
 -- Russian / English pairs. Each group starts at the given number of landed hits.
 return {
     openings = {
-        {"Едкий запах заполняет комнату.", "An acrid smell fills the room."},
-        {"Колокол умолк. У двери ещё слышен слабый звон.", "The bell has stopped. A faint ring lingers by the door."},
-        {"Азгор смотрит мимо тебя в пустой коридор.", "Asgore looks past you into the empty hall."},
-        {"Дверь тихо закрылась. Слышно, как потрескивает фитиль.", "The door closes softly. You can hear the candlewick sputter."}
+        {"Азгор ждёт твоего хода.", "Asgore waits for you to move."},
+        {"Звон колокола стих. Вы снова вдвоём.", "The bell falls silent. It's just the two of you again."},
+        {"Ты снова стоишь перед Азгором.", "Once again, you stand before Asgore."},
+        {"На этот раз Азгор первым поднимает взгляд.", "This time Asgore looks up first."}
     },
     phases = {
         {from = 0, lines = {
-            {"Со среднего зубца трезубца срывается синяя искра.", "A blue spark falls from the middle tine."},
-            {"Под сапогом Азгора хрустит песчинка.", "A grain of sand crunches under Asgore's boot."},
-            {"Сквозняк тянет дым в твою сторону.", "A draft carries the smoke your way."},
-            {"Азгор отводит полу плаща от огня.", "Asgore draws the hem of his cloak away from the fire."},
-            {"Между плитами пробился золотой цветок.", "A golden flower grows between two tiles."},
-            {"У двери пахнет сырой землёй. Должно быть, рядом сад.", "Damp earth scents the doorway. There must be a garden nearby."},
-            {"Тень трезубца дотягивается до твоих ног.", "The trident's shadow reaches your feet."},
-            {"Азгор упирает древко в старую выемку в полу.", "Asgore rests the shaft in a worn notch in the floor."},
-            {"Одна из свечей горит синим у самого фитиля.", "One candle burns blue at the wick."},
-            {"В швах между плитами собирается зола.", "Ash gathers in the seams between the tiles."}
+            {"Ты следишь за трезубцем.", "You keep your eyes on the trident."},
+            {"Азгор молчит. Ты слышишь своё дыхание.", "Asgore is quiet. You can hear yourself breathe."},
+            {"После атаки у тебя колотится сердце.", "Your heart is racing after the attack."},
+            {"Плащ Азгора слегка колышется.", "Asgore's cloak sways."},
+            {"Азгор держит трезубец обеими руками.", "Asgore holds his trident in both hands."},
+            {"У тебя есть секунда перевести дух.", "You have a second to catch your breath."},
+            {"Ты смотришь Азгору в глаза.", "You look Asgore in the eye."},
+            {"Ты ждёшь, когда Азгор двинется.", "You wait for Asgore to move."},
+            {"Под плащом едва видно его руки.", "You can barely see his hands beneath his cloak."},
+            {"Ты медленно выдыхаешь.", "You let out a slow breath."}
         }},
         {from = 7, lines = {
-            {"Азгор раскрывает ладонь. На ней остался след от древка.", "Asgore opens his palm. The shaft has left a mark."},
-            {"Король чуть отступает, чтобы не задеть цветок.", "The king steps back a little to spare the flower."},
-            {"Из-под двери тянется тонкая полоска света.", "A thin strip of light slips under the door."},
-            {"В паузах между словами слышно далёкое капанье.", "In the gaps between words you hear a distant drip."},
-            {"Азгор смотрит на тебя поверх трезубца.", "Asgore looks at you over the prongs of his trident."},
-            {"На дверной ручке блестит натёртая ладонями медь.", "The copper door handle gleams where hands have worn it smooth."},
-            {"Эхо повторяет последнее слово Азгора.", "An echo carries Asgore's last word back to you."},
-            {"Азгор чуть наклоняет голову, словно ждёт ответа.", "Asgore tilts his head a little, waiting for an answer."}
+            {"Ты узнаёшь этот взгляд.", "You know that look."},
+            {"Азгор крепче сжимает трезубец.", "Asgore tightens his grip on the trident."},
+            {"Теперь ты успеваешь разглядеть его лицо.", "Now you have time to study his face."},
+            {"Ты всё ещё слышишь в голове его вопрос.", "His question is still on your mind."},
+            {"Азгор смотрит на тебя поверх трезубца.", "Asgore looks at you over his trident."},
+            {"У тебя дрожат руки после удара.", "Your hands are shaking after the blow."},
+            {"Ты пытаешься угадать следующий удар.", "You try to read his next strike."},
+            {"Азгор чуть наклоняет голову, словно ждёт ответа.", "Asgore tilts his head as if waiting for an answer."}
         }},
         {from = 14, lines = {
-            {"Азгор проводит большим пальцем по ободку кольца.", "Asgore runs his thumb along the rim of his ring."},
-            {"В стекле за его плечом двоится огонёк свечи.", "A candle flame doubles in the glass behind his shoulder."},
-            {"Шесть сосудов. На одной из крышек лежит пыль.", "Six vessels. Dust rests on one of the lids."},
-            {"Азгор оборачивается на тихий звон стекла.", "Asgore turns at the soft chime of glass."},
+            {"Азгор сбивается на полуслове.", "Asgore breaks off mid-sentence."},
+            {"Ты вспоминаешь, что он сказал о детях.", "You remember what he said about the children."},
+            {"Азгор ненадолго отводит взгляд.", "Asgore looks away for a moment."},
+            {"Ты ждёшь, что он ещё что-нибудь скажет.", "You wait for him to say something more."},
             {"Король начинает что-то говорить и смыкает губы.", "The king starts to speak, then closes his mouth."},
-            {"На миг рука Азгора заслоняет сосуды от твоего взгляда.", "For a moment Asgore's hand hides the vessels from view."},
-            {"По стеклу ползёт отражение уголька.", "An ember's reflection creeps across the glass."},
-            {"Азгор машинально стряхивает пылинку с рукава.", "Without looking, Asgore brushes dust from his sleeve."}
+            {"Ты уже различаешь усталость в его голосе.", "You can hear the strain in his voice now."},
+            {"Тебе всё труднее смотреть Азгору в глаза.", "It's getting harder to meet Asgore's eyes."},
+            {"Азгор умолкает. Теперь твой ход.", "Asgore falls silent. It's your turn."}
         }},
         {from = 20, lines = {
-            {"Азгор набирает воздух в два коротких вдоха.", "It takes Asgore two short breaths to fill his lungs."},
-            {"Древко скрипит под тяжестью его руки.", "The shaft creaks under the weight of his hand."},
-            {"Азгор пытается расправить плечи. Плащ снова оседает.", "Asgore tries to square his shoulders. His cloak sags again."},
-            {"Край трезубца оставляет на камне белую черту.", "The edge of the trident leaves a white line on the stone."},
-            {"Тяжёлое дыхание заглушает потрескивание фитиля.", "Heavy breathing drowns out the sputtering wick."},
-            {"Азгор перехватывает древко пониже.", "Asgore shifts his grip lower on the shaft."},
-            {"С края плаща срывается один лепесток.", "A single petal slips from the edge of his cloak."},
-            {"Король бережёт дыхание. В зале слышны твои шаги.", "The king saves his breath. You can hear your own footsteps."}
+            {"Азгор тяжело дышит.", "Asgore is breathing hard."},
+            {"Теперь Азгору трудно поднять трезубец.", "Now Asgore struggles to lift his trident."},
+            {"На вдохе плечи Азгора вздрагивают.", "Asgore's shoulders tremble as he breathes in."},
+            {"Азгор опускает голову.", "Asgore lowers his head."},
+            {"Ты слышишь каждый его вдох.", "You can hear each breath he takes."},
+            {"Азгор обеими руками держится за трезубец.", "Asgore clings to the trident with both hands."},
+            {"Азгору нужно время, чтобы отдышаться.", "Asgore needs a moment to catch his breath."},
+            {"Король бережёт дыхание.", "The king saves his breath."}
         }},
         {from = 26, lines = {
-            {"В подсвечнике остался короткий огарок.", "A stub of candle burns low in its holder."},
-            {"Там, где Азгор держит древко, дерево отполировано до блеска.", "The wood shines where Asgore grips the shaft."},
-            {"Свет от Барьера ложится поперёк пола.", "Light from the barrier falls across the floor."},
+            {"Ты тоже устал.", "You're tired too."},
+            {"Даже сейчас Азгор держит трезубец.", "Even now, Asgore holds on to his trident."},
+            {"Азгор с трудом выпрямляется.", "Asgore struggles to stand straight."},
             {"Азгор приподнимает подбородок. Взгляд у него ясный.", "Asgore lifts his chin. His eyes are clear."},
-            {"Ты слышишь, как звено цепочки задевает медальон.", "You hear a link of chain tap against the locket."},
-            {"Пальцы Азгора медленно смыкаются на древке.", "Asgore's fingers slowly close around the shaft."},
-            {"Азгор ждёт. Между вами оседает пепел.", "Asgore waits. Ash settles between you."}
+            {"В этот раз ты даёшь ему отдышаться.", "This time you let him catch his breath."},
+            {"Его руки дрожат от усталости.", "His hands shake with exhaustion."},
+            {"Азгор ждёт. Решение за тобой.", "Asgore waits. It's up to you."}
         }}
     }
 }

@@ -1,77 +1,144 @@
 local P = require "TiredPatterns"
 P.arena(224, 152)
-local stamps
+
 local tier = P.tier
-local delay = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
-local stampCount = ({2, 3, 3, 4, 5})[tier]
-local function stamp(side, lane, reach, vertical)
-    local edge = vertical and 76 or 112
-    local along = side * (edge - reach / 2)
-    local teeth = {}
-    for i = -1, 1 do
-        local across = lane + i * 35
-        local prong = P.prong(vertical and across or along, vertical and along or across,
-                              reach, 12, vertical and -side * 90 or (side == 1 and 180 or 0))
-        teeth[#teeth + 1] = prong
-    end
-    if vertical then teeth[#teeth + 1] = P.bar(lane, side * (edge-4), 79, 7, P.gold)
-    else teeth[#teeth + 1] = P.bar(side * (edge-4), lane, 7, 79, P.gold) end
-    teeth.rivets = {}
-    for i = -1, 1 do
-        local rivet = P.detail(teeth[4], P.fireFrames[1])
-        rivet.MoveTo(vertical and i * 35 or 0, vertical and 0 or i * 35)
-        rivet.SetAnimation(P.fireFrames, 0.08)
-        rivet.Scale(0.53, 0.53)
-        rivet.alpha = 0
-        teeth.rivets[#teeth.rivets + 1] = rivet
-    end
-    for _, p in ipairs(teeth) do p.sprite.alpha = 0 end
-    return teeth
-end
-local function begin(round)
-    local side = round % 2 == 1 and 1 or -1
-    local y = math.max(-34, math.min(34, Player.y))
-    local reach = ({145, 170, 179, 185, 190})[tier]
-    stamps = {stamp(side, y, reach), stamp(-side, -y, reach)}
-    if P.repeatAttack then
-        stamps[3] = stamp(-side, math.max(-62, math.min(62, Player.x)), 136, true)
-    end
-    if tier >= 4 then stamps[4] = stamp(side, -math.max(-62, math.min(62, Player.x)), 140, true) end
-    if tier == 5 then stamps[5] = stamp(side, -y, reach) end
-    Audio.PlaySound("trident_pickup", 0.65)
-end
-local function tick(round, t, prev)
-    for i, teeth in ipairs(stamps) do
-        local offset = (i - 1) * (delay + 0.35)
-        local age = t - offset
-        if tier >= 3 and stamps[i + 2] and age >= 2 * (delay + 0.35) then
-            if not teeth.cooled then
-                teeth.cooled = true
-                for _, p in ipairs(teeth) do p.SetVar("type", false); p.sprite.alpha = 0 end
-                for _, rivet in ipairs(teeth.rivets) do rivet.alpha = 0 end
-            end
-        elseif age >= 0 then
-            local hot = age >= delay
-            if hot and prev < offset + delay then
-                Audio.PlaySound("hammerhit", 0.7)
-                for j, p in ipairs(teeth) do
-                    if j <= 3 then p.sprite.SetAnimation(P.prongFrames, 0.10 + j * 0.013)
-                    else p.sprite.color = P.white end
-                    p.SetVar("type", "stream")
-                end
-            end
-            local glow = hot and 0.91 + 0.09 * math.cos(age * 19) or 0.46 + 0.48 * P.ease(age / delay)
-            for _, p in ipairs(teeth) do p.sprite.alpha = glow end
-            for _, rivet in ipairs(teeth.rivets) do
-                rivet.alpha = hot and glow or 0.45 * glow
-            end
-        end
-    end
-    local age = t - math.min(#stamps - 1, math.floor(t / (delay + 0.35))) * (delay + 0.35)
-    local swing = P.ease(age / delay) * (1 - P.ease((age - delay) / 0.32))
-    local side = round % 2 == 0 and -1 or 1
-    P.pose(side * swing * 11, side * swing * 10, -5 * swing)
+local windup = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
+local reach = ({145, 170, 179, 185, 190})[tier]
+local volleyCount = ({2, 3, 4, 4, 5})[tier]
+local burn = ({0.68, 0.75, 0.82, 0.88, 0.92})[tier]
+local spacing = 35
+local returnBeat = burn + ({0.42, 0.38, 0.32, 0.28, 0.25})[tier]
+local crossBeat = ({1.35, 1.18, 1.05, 0.84, 0.76})[tier]
+local ignition = {P.art.."jet_ignite0", P.art.."jet_ignite1", P.art.."jet_ignite2"}
+local flames = {}
+for i = 0, 5 do flames[i+1] = P.art.."jet"..i end
+local volleys
+
+local function mount(image, side, vertical, across, depth)
+    local along = side * ((vertical and 76 or 112) - depth)
+    local p = P.piece(P.art..image, vertical and across or along, vertical and along or across)
+    p.sprite.SetPivot(0, 0.5)
+    p.sprite.rotation = vertical and -side*90 or (side == 1 and 180 or 0)
+    return p
 end
 
-Update = P.play(3, stampCount * (delay + 0.35) + 0.80, begin, tick)
+local function aim(volley)
+    if volley.replyTo then
+        -- The two return jets go through the gaps shown by the first three.
+        volley.side = -volley.replyTo.side
+        volley.lane = volley.replyTo.lane
+        return
+    end
+    local along = volley.vertical and Player.y or Player.x
+    local across = volley.vertical and Player.x or Player.y
+    if math.abs(along) > 5 then volley.side = along > 0 and 1 or -1 end
+    local limit = (volley.vertical and 112 or 76) - spacing - 7
+    -- At the rim, put the outside nozzle on the soul and keep the others inside.
+    if across > limit then across = across-spacing
+    elseif across < -limit then across = across+spacing end
+    volley.lane = math.max(-limit, math.min(limit, across))
+end
+
+local function openPorts(volley)
+    aim(volley)
+    volley.ports = {}
+    local scale = (volley.reach - 11) / 160
+    local count = volley.replyTo and 2 or 3
+    for i = 1, count do
+        local lane = volley.lane + (i-(count+1)/2)*spacing
+        local function piece(image, depth) return mount(image, volley.side, volley.vertical, lane, depth) end
+        local guide = piece("jet_guide", 11)
+        guide.sprite.Scale(scale, 1)
+        local jet = piece("jet_ignite0", 11)
+        jet.sprite.Scale(scale, 1)
+        jet.ppcollision = true
+        jet.sprite.alpha = 0
+        local nozzle = piece("jet_nozzle", 0)
+        volley.ports[i] = {guide = guide, jet = jet, nozzle = nozzle}
+    end
+    Audio.PlaySound("trident_pickup", 0.4)
+end
+
+local function begin(round)
+    volleys = {}
+    local vertical = round % 2 == 0
+    local at = 0
+    for i = 1, volleyCount, 2 do
+        local length = vertical and 136 or reach
+        local lead = {at=at, side=round % 2 == 1 and 1 or -1, vertical=vertical, reach=length}
+        volleys[i] = lead
+        if i < volleyCount then
+            volleys[i+1] = {at=at+returnBeat, vertical=vertical, reach=length, replyTo=lead}
+        end
+        vertical = not vertical
+        at = at + returnBeat + crossBeat
+    end
+end
+
+local function jetFrame(age, index)
+    local edge = math.min(age, burn-age)
+    if edge < 0.15 then return ignition[math.min(3, 1 + math.floor(edge / 0.05))] end
+    return flames[1 + (math.floor((age-0.15)/0.07) + 2*index) % #flames]
+end
+
+local function updateVolley(volley, age)
+    if volley.finished or age < 0 then return end
+    if not volley.ports then openPorts(volley) end
+    local fired = age - windup
+    if fired >= burn then
+        local cooled = P.ease((fired-burn)/0.18)
+        for _, port in ipairs(volley.ports) do
+            if port.jet.isactive then
+                port.jet.Remove()
+                port.guide.Remove()
+            end
+            port.nozzle.sprite.alpha = 1-cooled
+            if cooled >= 1 then port.nozzle.Remove() end
+        end
+        volley.finished = cooled >= 1
+        return
+    end
+    local lighting = fired >= 0 and not volley.firing
+    if lighting then
+        Audio.PlaySound("bwoar", 0.56)
+        volley.firing = true
+    end
+    for i, port in ipairs(volley.ports) do
+        if volley.firing then
+            local frame = jetFrame(fired, i)
+            if frame ~= port.frame then
+                port.jet.sprite.Set(frame)
+                port.frame = frame
+            end
+            if lighting then
+                port.guide.sprite.alpha = 0
+                port.jet.sprite.Scale((volley.reach-11)/160, 1)
+                port.jet.sprite.alpha = 1
+                port.jet.SetVar("type", "stream")
+            end
+        else
+            local heat = P.ease(age/windup)
+            port.guide.sprite.alpha = 0.42 + heat*0.52
+            port.nozzle.sprite.alpha = 0.55 + 0.45*P.ease(age/0.14)
+            -- A pilot flame catches inside the mouth before the full jet launches.
+            port.jet.sprite.alpha = heat
+            port.jet.sprite.Scale((volley.reach-11)/160 * (0.28 + 0.72*heat), 0.55 + 0.45*heat)
+        end
+    end
+end
+
+local function tick(round, t)
+    local cue = volleys[1]
+    for _, volley in ipairs(volleys) do
+        if t < volley.at then break end
+        updateVolley(volley, t-volley.at)
+        cue = volley
+    end
+    local age = t - cue.at
+    local swing = P.ease(age/windup) * (1-P.ease((age-windup)/0.32))
+    P.pose(cue.side*swing*11, cue.side*swing*10, -5*swing)
+end
+
+local lastCue = math.floor(volleyCount/2)*returnBeat + math.floor((volleyCount-1)/2)*crossBeat
+Update = P.play(3, lastCue + windup + burn + 0.36, begin, tick)
 EndingWave, OnHit = P.clear, P.hit

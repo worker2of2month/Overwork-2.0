@@ -3,10 +3,10 @@
 return {
     {
         intro = {
-            {"Колокол ударил,\nи ты оглянулся на дверь.", "When the bell rang,\nyou looked back at the door."},
+            {"Колокол ещё звенел,\nа ты уже смотрел на меня.", "The bell was still ringing,\nbut you were already looking at me."},
             {"Тори тоже так делала.\nДаже когда мы никого не ждали.", "Tori used to do that.\nEven when we weren't expecting anyone."},
             {"Я чуть было не сказал ей...", "I nearly turned to tell her..."},
-            {"Прости. Входи, дитя.", "Forgive me. Come in, child."}
+            {"Прости, дитя. Я задумался.", "Forgive me, child. My mind wandered."}
         },
         afterDefeat = {
             {"Ты прикрыл грудь рукой. Я тебя напугал, дитя?"},
@@ -27,7 +27,7 @@ return {
     {
         intro = {
             {"Кого-то мне напомнили твои шаги.", "Your footsteps put me in mind of someone."},
-            {"А у двери стало тихо.", "Then it went quiet at the door."},
+            {"Потом ты остановился.", "Then you stopped."},
             {"Я успел загадать,\nчто ты повернёшь назад.", "I had time to wish\nyou'd turn back."},
             {"Вот и ты.", "There you are."}
         },
@@ -38,8 +38,8 @@ return {
         lastStand = {"Как думаешь, дитя... он нашёл свои туфли?", "Do you think that child found those shoes?"},
         speech = {
             [0] = {"На миг я услышал, как капает воск со свечи.", "For a moment I could hear wax dripping from the candle."},
-            [1] = {"Я оставил дверь открытой. Ты ведь заметил?", "I left the door open. Did you notice?"},
-            [3] = {"Ты глядишь в просвет между мной и стеной. Да, там можно пройти.", "You're eyeing the gap by the wall. Yes, you could fit through."},
+            [1] = {"Я надеялся, ты всё ещё раздумываешь.", "I hoped you were still making up your mind."},
+            [3] = {"Ты так смотришь на меня... Будто знаешь, что я скажу.", "That look... As if you already know what I'm going to say."},
             [12] = {"Отведи остриё, дитя. Дай мне разглядеть твоё лицо.", "Turn the blade aside, child. Let me see your face."},
             [29] = {
                 {"Уже светает. Где-то ребёнок шарит под кроватью в поисках туфель.", "Я могу дать ему ещё минуту. Значит, дам."},
@@ -49,10 +49,10 @@ return {
     },
     {
         intro = {
-            {"Я смазал петли на этой двери.", "I oiled the hinges on that door."},
-            {"Она теперь открывается бесшумно.", "It opens without a sound now."},
-            {"А я уже смотрел на дверь,\nкогда ты вошёл.", "Yet I was looking at the door\nbefore it opened."},
-            {"Даже пламя свечи не дрогнуло.", "Even the candle flame held still."}
+            {"Ты так тихо подошёл.", "You came up so quietly."},
+            {"Я даже шагов не услышал.", "I didn't even hear your footsteps."},
+            {"Просто поднял голову.\nА ты уже здесь.", "I just looked up,\nand there you were."},
+            {"Будто я тебя ждал.", "Almost as if I'd been waiting for you."}
         },
         afterDefeat = {
             {"Ты цел, дитя?.. Прости. Сам не знаю, почему спросил."},

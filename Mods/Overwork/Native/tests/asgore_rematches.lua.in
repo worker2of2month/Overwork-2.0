@@ -2,8 +2,8 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local previous, defeat, practice = @previous@, @defeat@, @practice@
 local stage = math.min(previous, 3) + 1
 local ru = GetLanguage() == "ru"
-local intros = ru and {"Раньше", "оглянулся", "шаги", "петли"} or {"evenings", "looked back", "footsteps", "hinges"}
-local openings = ru and {"Человек", "речь", "открытой", "Имя"} or {"Human", "speech", "door open", "tip of my tongue"}
+local intros = ru and {"Раньше", "Колокол", "шаги", "тихо"} or {"evenings", "bell", "footsteps", "quietly"}
+local openings = ru and {"Человек", "речь", "надеялся", "Имя"} or {"Human", "speech", "hoped", "tip of my tongue"}
 local losses = ru and {"", "прикрыл", "левее", "Ты цел"} or {"", "covered", "to your left", "Are you hurt"}
 local create, update, beginSpeech = CreateText, Update, EnemyDialogueStarting
 local page, finishedPage = 0, 0
@@ -43,6 +43,14 @@ function Update()
     local enemy = enemies[1]
     if not practice and GetCurrentState() == "ACTIONSELECT" and not acted then
         assert(finishedPage == 4)
+        local count = GetAlMightyGlobal("Overwork.Asgore.Deaths") or 0
+        assert(count == @expectedDeaths@, "incorrect death count: " .. count)
+        if count > 0 then
+            local unit = ru and (count >= 2 and count <= 4 and "раза" or "раз") or (count == 1 and "time" or "times")
+            assert(encountertext:find(count .. " " .. unit .. ".", 1, true), encountertext)
+        else
+            assert(not encountertext:find("\n", 1, true), encountertext)
+        end
         acted = true
         enemy.Call("HandleAttack", 1)
         State("ENEMYDIALOGUE")

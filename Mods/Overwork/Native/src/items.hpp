@@ -25,9 +25,6 @@ inline constexpr Item catalogue[] = {
     {"Bandage", 0, 0, 5, 10, nullptr,
         "It has already been used\rseveral times.", "You re-applied the bandage.[w:10]\nStill kind of gooey.",
         "Бинт", "Его уже не раз использовали.", "Ты снова наложил бинт.[w:10]\nВсё ещё липкий."},
-    {"Cold", 0, 0, 0, 20, nullptr,
-        "Puts out Asgore's fire. For one turn, his flames can't burn you or reduce your max HP.", "You used Cold.",
-        "Холодный", "Гасит пламя Азгора. На ход защищает от ожогов и потери максимума ОЗ от огня.", "Ты использовал Холодный."},
     {"Monster Candy", 0, 0, 5, 10, "MnstrCndy",
         "Has a distinct, non-licorice\rflavor.", "You ate the Monster Candy.[w:10]\nVery un-licorice-like.",
         "Конфета монстров", "У неё отчётливый вкус. И точно не лакричный.", "Ты съел конфету монстров.[w:10]\nНа лакрицу совсем не похоже.", "Конфета"},
@@ -44,8 +41,8 @@ inline constexpr Item catalogue[] = {
         "Heals Some HP. An acquired taste.", "You ate the Snail Pie.[w:10]\nYour HP was maxed out.",
         "Улиточный пирог", "Лечит сколько-то ОЗ. Вкус на любителя.", "Ты съел улиточный пирог.[w:10]\nОЗ полностью восстановлены.", "Улит. пирог"},
     {"Snowman Piece", 0, 0, 300, 45, "SnowPiece",
-        "Please take this to the ends\rof the earth.", "You ate the Snowman Piece.",
-        "Кусочек снеговика", "Отнеси его на край света, пожалуйста.", "Ты съел кусочек снеговика.", "Снеговик"},
+        "Puts out Asgore's fire. Prevents burns and max HP loss from fire for one turn.", "You ate the Snowman Piece.",
+        "Кусочек снеговика", "Гасит пламя Азгора. На ход защищает от ожогов и потери максимума ОЗ от огня.", "Ты съел кусочек снеговика.", "Снеговик"},
     {"Nice Cream", 0, 0, 15, 15, "NiceCream",
         "Instead of a joke, the wrapper\rsays something nice.", nullptr,
         "Доброе мороженое", "На обёртке вместо шутки написано что-то доброе.", nullptr, "Мороженое"},
@@ -98,8 +95,8 @@ inline constexpr Item catalogue[] = {
         "A hamburger made of edible\rglitter and sequins.", "You ate the Glamburger.",
         "Гламбургер", "Гамбургер со съедобными блёстками.", "Ты съел гламбургер."},
     {"Legendary Hero", 0, 0, 300, 40, "Leg.Hero",
-        "Sandwich shaped like a sword.\rIncreases ATTACK when eaten.", "[sound:LegHero]You ate the Legendary Hero.",
-        "Легендарный герой", "Бутерброд в форме меча. Повышает атаку, если его съесть.", "[sound:LegHero]Ты съел легендарного героя.", "Лег. герой"},
+        "Raises ATTACK. Puts out Asgore's fire and prevents burns and max HP loss from fire for one turn.", "[sound:LegHero]You ate the Legendary Hero.",
+        "Легендарный герой", "Повышает атаку и гасит пламя Азгора. На ход защищает от ожогов и потери максимума ОЗ от огня.", "[sound:LegHero]Ты съел легендарного героя.", "Лег. герой"},
     {"Steak in the Shape of Mettaton's Face", 0, 0, 500, 60, "FaceSteak",
         "Huge steak in the shape of\rMettaton's face.You don't feel\rlike it's made of real meat...", "You ate the Face Steak.",
         "Стейк в форме лица Меттатона", "Огромный стейк в форме лица Меттатона. Мясо кажется ненастоящим.", "Ты съел стейк в форме лица.", "Стейк МТТ"},
@@ -167,6 +164,10 @@ inline constexpr Item catalogue[] = {
         "You can feel it beating.", nullptr,
         "Тот медальон", "Ты чувствуешь, как он бьётся.", nullptr}
 };
+
+inline void migrateSavedItemName(std::string& name) {
+    if(name=="Cold" || name=="Холодный") name="Snowman Piece";
+}
 
 inline const Item *item(const char *name) {
     for (const auto &entry : catalogue)

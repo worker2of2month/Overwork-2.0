@@ -5,6 +5,17 @@ end
 local statusText = require "Libraries/AsgoreStatusText"
 local currentLanguage = language()
 local currentStatus, statusPool, statusIndex
+local deaths = 0
+local deathsKey = "Overwork.Asgore.Deaths"
+local function withDeathReminder(line)
+    if deaths == 0 then return line end
+    local lastDigit = deaths % 10
+    local few = lastDigit >= 2 and lastDigit <= 4 and (deaths % 100 < 12 or deaths % 100 > 14)
+    return {
+        line[1] .. ("\nТы уже погиб здесь %d %s."):format(deaths, few and "раза" or "раз"),
+        line[2] .. ("\nYou've died here %d %s."):format(deaths, deaths == 1 and "time" or "times")
+    }
+end
 local function showStatus(line)
     currentStatus = line
     encountertext = "[font:uidialog]" .. line[currentLanguage == "ru" and 1 or 2]
@@ -54,12 +65,14 @@ local function advanceStatus()
         if hits < phase.from then break end
         pool = phase.lines
     end
-    if pool ~= statusPool then
+    local newPhase = pool ~= statusPool
+    if newPhase then
         statusPool = pool
         statusIndex = (attemptNumber or 1) - 1
     end
     statusIndex = statusIndex % #pool + 1
-    showStatus(pool[statusIndex])
+    local line = pool[statusIndex]
+    showStatus(newPhase and pool ~= statusText.phases[1].lines and withDeathReminder(line) or line)
 end
 
 local function refreshActionMenu()
@@ -86,9 +99,10 @@ local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentsh
 local finale = "ASGORE_phase1_final"
 local finalCue = "AsgoreFinalCue"
 local finalActive, finalScene
-practice_attacks = {finale}
+-- Keep the blue-soul wave available in practice until phase 2.
+practice_attacks = {finale, "ASGORE_phase1_tridentswing_2"}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
-                       "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein", "ASGORE_phase1_tridentswing_2"}
+                       "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein"}
 local tiredDeck = false
 local tiredAttack = {}
 local maxTier = 5
@@ -141,7 +155,6 @@ local burnTicksLeft = 0
 local nextBurnTick, burnMask, burnFill, hateMask, hateFill
 local coldProtection = false
 local coldIcon
-local coldHealAmount = Inventory.GetItemRecovery("Cold")
 
 local function extinguishPlayer()
     burnTicksLeft = 0
@@ -158,34 +171,34 @@ function AsgoreMagicCharge()
     return magic.charge
 end
 
+local function isCharaReason(reason)
+    return reason == "turn" or reason == "notBurning" or reason == "fullHP"
+end
+
 function AsgoreMagicOptions()
     local options, words = {}, magicText[language()]
     for _, id in ipairs({"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}) do
         local available, reason = magic.canCast(id, canTaunt(), nextBurnTick ~= nil)
         options[#options + 1] = {
             id = id, label = words.names[id], cost = magic.costs[id],
-            available = available, reason = words.reasons[reason]
+            description = words.descriptions[id], available = available, reason = words.reasons[reason],
+            charaSpeaking = isCharaReason(reason)
         }
     end
     return options, magic.castThisTurn and words.reasons.turn or nil
 end
 
-function AsgoreTutorialPages()
-    return magicText[language()].tutorial(magic, coldHealAmount, burnTicksPerHit, maxHPLoss)
-end
-
 function UseAsgoreMagic(id)
-    local maxBefore, hpBefore = Player.maxhp, Player.hp
+    local maxBefore = Player.maxhp
     local words = magicText[language()]
     local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil)
-    if not ok then return false, words.reasons[reason] end
+    if not ok then return false, words.reasons[reason], isCharaReason(reason) end
     if UI.hatebtn then UI.hatebtn.shader.Set("Asgore", "spent_hate") end
-    if id == "extinguish" then extinguishPlayer() end
+    if id == "extinguish" or id == "heal" then extinguishPlayer() end
     spellMessage = true
     local line = words.cast[id]
     if id == "cleanse" then line = line:format(Player.maxhp - maxBefore) end
-    if id == "heal" then line = line:format(Player.hp - hpBefore) end
-    BattleDialog({line})
+    BattleDialog({"[color:ff0000]" .. line})
     return true
 end
 
@@ -208,14 +221,18 @@ function AddAsgoreHate(recovery, kind, damageFraction)
 end
 
 function IgnitePlayer()
-    if coldProtection then return end
+    if coldProtection or Player.hp <= 1 then return end
     burnTicksLeft = burnTicksLeft + burnTicksPerHit
     if not nextBurnTick then nextBurnTick = Time.time + 1 end
 end
 
 local function updateBurn()
     if not nextBurnTick then return end
-    if magicMenu.isReadingTutorial() then
+    if Player.hp <= 1 then
+        extinguishPlayer()
+        return
+    end
+    if GetCurrentState() == "ASGORESPELL" then
         nextBurnTick = nextBurnTick + Time.dt
         return
     end
@@ -225,8 +242,8 @@ local function updateBurn()
         local ticks = math.min(burnTicksLeft, 1 + math.floor(elapsed))
         burnTicksLeft = burnTicksLeft - ticks
         nextBurnTick = nextBurnTick + ticks
-        if Player.hp > 1 then Player.hp = math.max(1, Player.hp - ticks) end
-        if burnTicksLeft == 0 then extinguishPlayer() end
+        Player.hp = math.max(1, Player.hp - ticks)
+        if Player.hp == 1 or burnTicksLeft == 0 then extinguishPlayer() end
     end
 end
 
@@ -380,7 +397,7 @@ function Update()
         end
         return
     end
-    magicMenu.update()
+    magicMenu.update(nextBurnTick ~= nil)
     if missSplit and not missSplit.update() then finishMissSplit() end
     if counterResolved and GetCurrentState() == "ASGORECOUNTER" and not missSplit and not IsAsgoreGuarding() then
         State("ENEMYDIALOGUE")
@@ -410,6 +427,7 @@ end
 function ShowHateButton()
     if UI.hatebtn then return end
     CreateState("ASGOREMAGIC")
+    CreateState("ASGORESPELL")
     UI.ReplaceButton("MERCY", "HATE", "UI/LastStand/hate_", magicMenu.open)
 end
 
@@ -420,7 +438,11 @@ local function setBattleButtons()
 end
 
 function BeforeDeath()
-    if attemptNumber then SetAlMightyGlobal(defeatKey, attemptNumber) end
+    if attemptNumber then
+        deaths = deaths + 1
+        SetAlMightyGlobal(deathsKey, deaths)
+        SetAlMightyGlobal(defeatKey, attemptNumber)
+    end
 end
 
 function SaveAsgorePhaseCheckpoint(counterTurn)
@@ -501,6 +523,10 @@ function EncounterStarting()
     closedPose = CreateSprite("asgore_phase1/closed_cloak", "BelowArena")
     closedPose.MoveTo(asgoreFeet.x, asgoreFeet.y)
     local retryOpening, counterTurn = false, false
+    if resumeAsgoreCheckpoint or #possible_attacks ~= 1 then
+        -- Older saves record only the most recent defeat.
+        deaths = GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
+    end
     if resumeAsgoreCheckpoint then
         local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending
         attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge,
@@ -541,7 +567,7 @@ function EncounterStarting()
         local previousAttempts = GetAlMightyGlobal(attemptKey) or 0
         attemptNumber = previousAttempts + 1
         SetAlMightyGlobal(attemptKey, attemptNumber)
-        showStatus(statusText.openings[math.min(attemptNumber, #statusText.openings)])
+        showStatus(withDeathReminder(statusText.openings[math.min(attemptNumber, #statusText.openings)]))
         local rematches = require("Libraries/AsgoreRematches")
         rematch = rematches[math.min(previousAttempts, #rematches)]
         if rematch then
@@ -703,18 +729,12 @@ function HandleSpare()
 end
 
 function HandleItem(item, slot)
-    if item == "COLD" then
+    if item == "SNOWMAN PIECE" or item == "LEGENDARY HERO" then
         extinguishPlayer()
         setColdProtection(true)
-        -- The normal consumable handler heals and removes this slot after HandleItem.
-        local healed = math.min(coldHealAmount, Player.maxhp - Player.hp)
-        local ru = language() == "ru"
-        local message = ru and "ОЗ уже полны." or "Your HP is already full."
-        if healed > 0 then
-            message = (ru and "Восстановлено %g ОЗ." or "You recovered %g HP."):format(healed)
+        if item == "LEGENDARY HERO" then
+            Player.atk = Player.atk + 4
         end
-        BattleDialog({message .. "\n" .. (ru and "На ход ты защищён от ожогов\nи потери максимума ОЗ от огня." or
-            "For one turn, fire can't burn you\nor reduce your max HP.")})
     elseif item == "INSTANT NOODLES" then
         -- Serious-mode noodles are eaten dry. Consume this slot before the stock cooking sequence.
         Inventory.RemoveItem(slot)
@@ -728,7 +748,5 @@ function HandleItem(item, slot)
             BattleDialog({"They're better dry.\n" .. (full and "Your HP was maxed out." or
                 "You recovered " .. (Player.hp - before) .. " HP!")})
         end
-    elseif item == "LEGENDARY HERO" then
-        Player.atk = Player.atk + 4
     end
 end

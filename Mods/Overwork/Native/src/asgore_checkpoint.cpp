@@ -1,5 +1,6 @@
 #include "asgore_checkpoint.hpp"
 #include "profile.hpp"
+#include "items.hpp"
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -35,7 +36,7 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
     for(int i=0;i<count;++i) {
         std::string item;
         if(!(in>>std::quoted(item)) || item.empty()) return {};
-        if(item=="Холодный") item="Cold"; // Earlier Russian saves stored the display name.
+        utpr::migrateSavedItemName(item);
         p.items.push_back(item);
     }
     in>>std::ws;

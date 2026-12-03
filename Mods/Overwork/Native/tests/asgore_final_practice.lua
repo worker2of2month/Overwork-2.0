@@ -3,7 +3,8 @@ local update, transition, beginSpeech = Update, EnteringState, EnemyDialogueStar
 local speech, step, frames, lastWave = 0, 0, 0, nil
 local create, memory, kneeling = CreateSprite, nil, nil
 local memoryCels = {"Tori1", "Tori2", "Tori3", "Tori4", "Tori5", "Papaya", "Papaya2", "Papaya3", "Papaya4",
-                    "MTT1", "MTT2", "MTT3", "SansReady", "SansHit", "SansWounded", "SansClutch", "SansSpent"}
+                    "MTT1", "MTT2", "MTT3", "Und1", "Und2", "Und3", "Und4", "Und5",
+                    "SansReady", "SansHit", "SansWounded", "SansClutch", "SansSpent"}
 local introStart, introDuration
 local cel, standingY, floorY, cryingFrames = 0, nil, nil, 0
 local sawLowering = false

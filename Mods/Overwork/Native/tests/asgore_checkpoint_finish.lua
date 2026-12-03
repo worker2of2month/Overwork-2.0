@@ -7,12 +7,12 @@ function DefenseEnding()
         -- Clear the fire accumulated throughout the replay and equip distinct gear.
         local dialog = BattleDialog
         BattleDialog = function() end
-        Inventory.SetInventory({"Cold", "Toy Knife", "Faded Ribbon"})
+        Inventory.SetInventory({"Snowman Piece", "Toy Knife", "Faded Ribbon"})
         for _ = 1, 3 do Inventory.UseItem(1) end
         BattleDialog = dialog
         Inventory.SetInventory({"Snowman Piece", "Legendary Hero", "Snowman Piece"})
     end
-    finishWave() -- Cold's protection expires at the end of this wave.
+    finishWave() -- Fire protection expires at the end of this wave.
 end
 
 function EncounterStarting()

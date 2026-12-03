@@ -2245,6 +2245,7 @@ std::vector<const Item*> readBag(std::istream &in,size_t capacity) {
     std::vector<const Item*> items;
     for(size_t i=0;i<n;i++) {
         std::string name;in>>std::quoted(name);
+        utpr::migrateSavedItemName(name);
         auto *entry=item(name.c_str());
         if(!entry) throw std::runtime_error("unknown saved item: "+name);
         items.push_back(entry);
