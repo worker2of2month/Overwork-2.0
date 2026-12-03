@@ -3,6 +3,8 @@ local path = "asgore_phase2/"
 local pattern = Encounter.phaseTwoPattern or "roots"
 local spell = Encounter.phaseTwoSpell
 local breach, anchor, chain = spell == "breach", spell == "anchor", spell == "chain"
+local scorch = spell == "scorch"
+local rootsClearedUntil = -1
 local taunted, stagger = Encounter.asgoreTauntedWave, Encounter.phaseTwoStagger
 local objects, clock, nextCue = {}, 0, 0
 local pi = math.pi
@@ -81,22 +83,28 @@ local function rootLines(horizontal, aim)
     Audio.PlaySound("Warning", 0.30)
 end
 
-local function spearWindup(delay)
+-- The king finishes the gesture even when Chain Break disperses the projectile.
+local spearBeats = {}
+local function spearBeat(at, action, style, seconds)
+    spearBeats[#spearBeats+1] = {at=at, action=action, style=style, seconds=seconds or 0}
+end
+local function spearWindup(delay, style)
     if taunted then delay = delay + 0.40; taunted = false end
     if stagger then delay = delay + 0.48; stagger = false end
-    Encounter.Call("PhaseTwoSpear", {"windup", delay})
+    Encounter.Call("PhaseTwoSpear", {"windup", delay, style})
+    spearBeat(clock+delay, "release", style)
     return delay
 end
 
 local function spears(lanes, horizontal, dir, delay)
-    delay = spearWindup(delay)
+    local style = horizontal and (dir > 0 and "thrustRight" or "thrustLeft") or "drive"
+    delay = spearWindup(delay, style)
     for i, lane in ipairs(lanes) do
         line(lane, horizontal, delay)
         local x, y = horizontal and -dir * 149 or lane, horizontal and lane or 86
         local o = shot("strikes/lance", x, y, horizontal and dir * 300 or 0,
                        horizontal and 0 or -248, delay, horizontal and 1.10 or 0.80, "trident")
         o.p.sprite.rotation = horizontal and (dir > 0 and 270 or 90) or 180
-        o.release = i == 1
     end
     Audio.PlaySound("Warning_2", 0.31)
 end
@@ -107,7 +115,8 @@ local function diagonal(dir)
     local slope = Player.y > 0 and -0.46 or 0.46
     slope = slope * dir
     local intercept = Player.y - Player.x * slope
-    local warning = spearWindup(reprise and 0.62 or 0.76)
+    local style = dir > 0 and "cutRight" or "cutLeft"
+    local warning = spearWindup(reprise and 0.62 or 0.76, style)
     local passes = reprise and not breach and 2 or 1
     for pass = 1, passes do
         local b = intercept + (pass-1) * (Player.y > 0 and -32 or 32)
@@ -120,7 +129,10 @@ local function diagonal(dir)
         local x, vx = -158*dir, 295*dir
         local lance = shot("strikes/lance", x, b+x*slope, vx, vx*slope, delay, 1.12, "trident")
         lance.p.sprite.rotation = math.deg(math.atan(vx*slope, vx)) - 90
-        lance.release = pass == 1
+        if pass > 1 then
+            spearBeat(clock+delay-0.18, "repeat", style, 0.18)
+            spearBeat(clock+delay, "release", style)
+        end
     end
     Audio.PlaySound("Warning_2", 0.31)
 end
@@ -344,10 +356,10 @@ end
 -- Stop the downward thrust at its impact point. Keep the shaft there so the
 -- partner can follow it even if Chain dispersed the damaging part of the cast.
 local function plant(x, hold)
-    local delay = spearWindup(0.92)
+    local delay = spearWindup(0.92, "drive")
     line(x, false, delay)
     local o = shot("strikes/lance", x, 88, 0, -235, delay, 0.58, "trident")
-    o.p.sprite.rotation, o.release = 180, true
+    o.p.sprite.rotation = 180
     wait(delay + 0.58)
     local stake = place(path.."strikes/planted", x, -71, 0, hold)
     stake.p.sprite.SetPivot(0.5, 0)
@@ -415,13 +427,34 @@ local function returning(x, y, heading)
 end
 
 local fireFrames = {path.."strikes/ember0", path.."strikes/ember1", path.."strikes/ember2"}
+local function emberFan(side)
+    -- Lock the aim during the fist animation. Each spark marks one outgoing path.
+    local x,y=side*126,58
+    local aim=math.atan(Player.y-y,Player.x-x)
+    cue("fist",0.75)
+    for i=-2,2 do
+        local angle=aim+i*0.25
+        local dx,dy=math.cos(angle),math.sin(angle)
+        local mark=place(fireFrames[1],x+dx*25,y+dy*25,0,0.75)
+        mark.pulse=true
+    end
+    Audio.PlaySound("Warning_2",0.32)
+    wait(0.75)
+    cue("open",0.65)
+    for i=-2,2 do
+        local angle=aim+i*0.25
+        local ember=shot("strikes/ember0",x,y,155*math.cos(angle),155*math.sin(angle),0,1.82,"fire")
+        ember.p.sprite.SetAnimation(fireFrames,0.12)
+    end
+    Audio.PlaySound("toss",0.32)
+end
 local function fall(o, t)
     o.p.MoveTo(o.x, o.y - 235 * t * t)
 end
 
 local function scatterFire(o)
     for dir = -1, 1, 2 do
-        local ember = shot("strikes/ember0", o.x, -65, dir*125, 31, 0, 1.42)
+        local ember = shot("strikes/ember0", o.x, -65, dir*125, 31, 0, 1.42, "fire")
         ember.p.sprite.SetAnimation(fireFrames, 0.12)
     end
     Audio.PlaySound("blink", 0.23)
@@ -456,7 +489,7 @@ local function hangingFire(lanes)
         for _, o in ipairs(group) do
             if o.p.isactive then
                 -- These are the same projectiles that were held above the field.
-                o.motion, o.danger, o.live = fall, "root", false
+                o.motion, o.danger, o.live = fall, "fire", false
                 o.start, o.duration = clock, math.sqrt((o.y+65)/235)
             end
         end
@@ -472,7 +505,7 @@ local moves = {
     diagonal = diagonal, crossfire = crossfire,
     ring = ring, halo = halo, hedge = hedge, bloom = bloom, returning = returning, bud = bud,
     mark = saveMark, recall = recall, footprint = footprint, vents = vents, fire = hangingFire,
-    scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach
+    scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan
 }
 local attack = coroutine.create(function()
     local kingFirst = Encounter.phaseTwoTarget == "flower"
@@ -500,6 +533,15 @@ function Update()
         if coroutine.status(attack) == "dead" then EndWave(); return end
         nextCue = clock + delay
     end
+    local index = 1
+    while index <= #spearBeats do
+        local beat = spearBeats[index]
+        if clock >= beat.at then
+            if beat.action=="release" then Audio.PlaySound("spearswing",0.34) end
+            Encounter.Call("PhaseTwoSpear",{beat.action,beat.seconds,beat.style})
+            table.remove(spearBeats,index)
+        else index=index+1 end
+    end
     for i = #objects, 1, -1 do
         local o = objects[i]
         local t = clock - o.start
@@ -512,10 +554,6 @@ function Update()
                 o.live = true
                 if o.liveArt then o.p.sprite.Set(o.liveArt) end
                 if o.danger then o.p.SetVar("danger", o.danger) end
-                if o.release then
-                    Audio.PlaySound("spearswing", 0.34)
-                    Encounter.Call("PhaseTwoSpear", {"release", 0})
-                end
                 o.p.sprite.alpha = 1
             end
             if o.motion then o.motion(o, t) end
@@ -529,6 +567,26 @@ end
 function OnHit(projectile)
     local danger = projectile.GetVar("danger")
     if not danger or Player.isHurting or Player.debugInvincible then return end
+    if danger == "root" and clock < rootsClearedUntil then return end
+    if danger == "root" and scorch then
+        scorch=false
+        rootsClearedUntil=clock+0.20
+        for i=#objects,1,-1 do
+            local o=objects[i]
+            if o.danger=="root" and (o.p==projectile or
+                (o.p.x-Player.x)^2+(o.p.y-Player.y)^2<=38^2) then
+                o.p.Remove()
+                table.remove(objects,i)
+            end
+        end
+        for i=0,5 do
+            local angle=i*pi/3
+            local ash=place(fireFrames[1],Player.x,Player.y,0,0.22,linear)
+            ash.vx,ash.vy=125*math.cos(angle),125*math.sin(angle)
+        end
+        Audio.PlaySound("blink",0.42)
+        return
+    end
     if chain then
         chain = false
         clear(true)
@@ -537,10 +595,16 @@ function OnHit(projectile)
         return
     end
     local spearHit = danger == "trident"
-    local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or "root", 10, spearHit})
+    local fireHit = danger == "fire"
+    local base = fireHit and 6 or 10
+    local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
+    local before = Player.hp
     Player.Hurt(amount, 0.85, false, true)
     if spearHit and Player.isHurting then
-        Encounter.Call("AddAsgoreHate", {0.85, "trident", amount / 10})
+        Encounter.Call("AddAsgoreHate", {0.85, "trident", amount / base})
+    elseif fireHit and Player.isHurting and Player.hp < before then
+        Encounter.Call("IgnitePlayer")
+        Encounter.Call("AddAsgoreHate", {0.85, "fire", amount / base})
     end
 end
 

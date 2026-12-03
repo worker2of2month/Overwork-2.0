@@ -156,6 +156,9 @@ local function inspectSpell(id)
             local description = menuLabels[option.description]
             local title, footer = menuLabels[option.label], menuLabels[option.reason or (ru and "Z - Применить" or "Z - Cast")]
             assert(face and face.isactive and speaker.isactive and title.isactive and footer.isactive)
+            assert(face.absy >= Arena.currenty and face.absy + face.height * face.yscale <= Arena.currenty + Arena.currentheight,
+                   "HATE portrait covers the battle scene")
+            assert(face.absx + face.width * face.xscale < description.absx, "portrait overlaps spell text")
             assert(description and description.isactive and description.color32[1] == 255 and description.color32[2] == 0)
             assert(description.absx + description.GetTextWidth() * description.xscale <= Arena.currentx + 264)
             for _, glyph in ipairs(description.GetLetters()) do
@@ -224,8 +227,15 @@ local function chooseExtinguish(available)
     end
     return option.reason
 end
-local function refuseHeal(expectedReason)
+local function checkHealRow(suffix)
+    local title = menuLabels[healTitle .. (suffix or "")]
+    local price = menuLabels["100 HATE"]
+    assert(title and title.isactive and price.isactive, "missing Heal countdown or price in spell list")
+    assert(title.absx + title.GetTextWidth() * title.xscale < price.absx, "Heal countdown overlaps price")
+end
+local function refuseHeal(expectedReason, suffix)
     openMenu()
+    checkHealRow(suffix)
     local heal = AsgoreMagicOptions()[7]
     assert(heal.id == "heal" and not heal.available and heal.reason == expectedReason)
     local hp, cap, before, speeches = Player.hp, Player.maxhp, AsgoreMagicCharge(), speechCount
@@ -617,7 +627,31 @@ local replay = coroutine.create(function()
            "Heal should restore current and max HP and extinguish burning")
     for _ = 1, 65 do frame() end
     assert(Player.hp == 99, "burn resumed after Heal")
-    endWave(fight(true))
+    openMenu()
+    checkHealRow(ru and " (5 ходов)" or " (5 turns)")
+    press("Cancel")
+    SetAction("FIGHT")
+    wave = fight(true)
+    -- Restore enough charge to isolate the cooldown from Heal's price.
+    for _ = 1, 50 do ResolveAsgoreMagicHit("fire", 1, false) end
+    Player.maxhp, Player.hp = 95, 50
+    endWave(wave)
+    for remaining = 4, 1, -1 do
+        charge(100)
+        local reason = (ru and "Ходов до лечения: %d." or "Turns until Heal: %d."):format(remaining)
+        local suffixes = ru and {" (1 ход)", " (2 хода)", " (3 хода)", " (4 хода)"}
+                            or {" (1 turn)", " (2 turns)", " (3 turns)", " (4 turns)"}
+        refuseHeal(reason, suffixes[remaining])
+        local ok, message = UseAsgoreMagic("heal")
+        assert(not ok and message == reason and AsgoreMagicCharge() == 100)
+        endWave(passTurn())
+    end
+    openMenu()
+    checkHealRow()
+    press("Cancel")
+    cast("heal")
+    assert(Player.hp == 99 and Player.maxhp == 99)
+    endWave(passTurn())
     endWave(passTurn())
     charge(20)
 
@@ -630,6 +664,7 @@ local replay = coroutine.create(function()
     wave = passTurn("ASGORE_phase1_ricochet")
     assert(asgoreTauntedWave, "Taunt should apply to the next eligible attack")
     endWave(wave)
+    assert(select(13, LoadAsgoreCheckpoint()) == 3, "the checkpoint should restore Heal's remaining turns")
     print("HATE menu, descriptions, meter and seven spells verified", GetLanguage())
     State("DONE")
 end)

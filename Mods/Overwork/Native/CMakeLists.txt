@@ -214,7 +214,7 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_rounds PROPERTIES PASS_REGULAR_EXPRESSION "survived the phase 1 deck through FIGHT")
     add_test(NAME asgore_progression COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_progression.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 65000)
-    set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "30 strikes, tears and three-furrow finale verified")
+    set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "40 strikes, tears and three-furrow finale verified")
     add_test(NAME asgore_rematches COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
     add_test(NAME asgore_sixroots COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua"

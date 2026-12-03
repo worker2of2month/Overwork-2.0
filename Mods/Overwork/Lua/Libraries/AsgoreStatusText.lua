@@ -97,6 +97,15 @@ return {
             {"В этот раз ты даёшь ему отдышаться.", "This time you let him catch his breath."},
             {"Его руки дрожат от усталости.", "His hands shake with exhaustion."},
             {"Азгор ждёт. Решение за тобой.", "Asgore waits. It's up to you."}
+        }},
+        {from = 33, lines = {
+            {"На плитах у твоих ног чернеют подпалины.", "Scorch marks blacken the tiles at your feet."},
+            {"С древка осыпается каменная крошка.", "Grit falls from the shaft of the trident."},
+            {"Ты слышишь звон своей цепочки.", "You hear your chain rattle."},
+            {"Зубец трезубца высекает искру из плиты.", "A tine strikes a spark off the floor."},
+            {"Азгор стирает с лица пыль рукавом.", "Asgore wipes the dust from his face with his sleeve."},
+            {"Между вами оседает пепел.", "Ash settles between you."},
+            {"Азгор разжимает пальцы и снова берётся за древко.", "Asgore loosens his grip, then takes hold again."}
         }}
     }
 }

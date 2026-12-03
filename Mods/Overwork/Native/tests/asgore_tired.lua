@@ -169,6 +169,7 @@ function DefenseEnding()
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
         if tier == 1 then assert(observed.trident, "the trident failed to hit the soul inside the arena") end
         if tier == 5 then assert(observed.hitInCover, "the column missed a soul standing still in shelter") end
+        assert((observed.fire == true) == (tier >= 4), "shelter ember on the wrong tier or missing its hit")
         assert(observed.front, "the wave failed to hit an exposed soul")
         if tier >= 4 then assert(observed.reusedCoverHit, "the spent rock blocked the third sweep") end
     end

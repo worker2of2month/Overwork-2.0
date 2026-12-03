@@ -7,6 +7,10 @@ local faceLanguage
 local paused, locale
 local wasAtFullHP, wasBurning
 local charaRed = {255, 0, 0}
+local turnUnits = {
+    ru = {"ход", "хода", "хода", "хода", "ходов"},
+    en = {"turn", "turns", "turns", "turns", "turns"}
+}
 
 local function label(content, x, y, maxWidth, scale, color)
     local t = CreateText("[font:uidialog][instant]" .. content, {x, y}, 1200, "Top")
@@ -23,20 +27,18 @@ local function clearMenu()
     visuals = {}
 end
 
-local function showFace()
+local function showFace(left, top)
     local lang = GetLanguage()
     if portrait and faceLanguage == lang then return end
-    local left = math.floor(Arena.currentx - 262)
-    local above = math.floor(Arena.currenty + Arena.currentheight + 12)
     if not portrait then
         portrait = CreateSprite("Mugshots/Chara/smile", "Top")
         portrait.SetPivot(0, 0)
         portrait.Scale(0.5, 0.5)
-        portrait.MoveTo(left, above + 12)
+        portrait.MoveTo(left, top - 69)
     else
         speaker.Remove()
     end
-    speaker = label(lang == "ru" and "Чара" or "Chara", left, above, 70, 0.9, charaRed)
+    speaker = label(lang == "ru" and "Чара" or "Chara", left, top - 83, 70, 0.67, charaRed)
     speaker.x = left + math.floor((70 - speaker.GetTextWidth() * speaker.xscale) / 2)
     faceLanguage = lang
 end
@@ -60,11 +62,12 @@ local function drawMenu(details)
     local hintColor = {206, 203, 208}
     if details then
         local spell = options[selection]
-        showFace()
-        visuals[1] = label(spell.label, left, top, 373, 1, {255, 255, 255})
+        showFace(left, top)
+        local copy = left + 85
+        visuals[1] = label(spell.label, copy, top, 305, 1, {255, 255, 255})
         visuals[2] = label(spell.cost .. " HATE", left + 407, top, 118, 0.9, hintColor)
-        visuals[3] = label(spell.description, left, top - 36, 523, 0.85, charaRed)
-        visuals[4] = label(spell.reason or (ru and "Z - Применить" or "Z - Cast"), left, top - 96, 402, 0.8,
+        visuals[3] = label(spell.description, copy, top - 36, 438, 0.85, charaRed)
+        visuals[4] = label(spell.reason or (ru and "Z - Применить" or "Z - Cast"), copy, top - 96, 322, 0.8,
                            spell.charaSpeaking and charaRed or hintColor)
         visuals[5] = label(ru and "X - Назад" or "X - Back", left + 418, top - 96, 105, 0.75, hintColor)
         return
@@ -90,7 +93,12 @@ local function drawMenu(details)
             heart.MoveTo(x + 5, y + 9)
             visuals[#visuals + 1] = heart
         end
-        visuals[#visuals + 1] = label(option.label, x + 23, y, 154, 1, color)
+        local name = option.label
+        if option.cooldown and option.cooldown > 0 then
+            local unit = turnUnits[ru and "ru" or "en"][option.cooldown]
+            name = ("%s (%d %s)"):format(name, option.cooldown, unit)
+        end
+        visuals[#visuals + 1] = label(name, x + 23, y, 154, 1, color)
         visuals[#visuals + 1] = label(option.cost .. " HATE", x + 198, y + 3, 62, 0.72, color)
     end
 end

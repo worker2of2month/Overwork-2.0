@@ -114,6 +114,26 @@ local names = {roots=true,ring=true,echo=true,hedge=true,bloom=true,afterimage=t
 local finished, reachedMenu = false, false
 local bodyCandidates, body, bloom, activeDodge = {}, nil, nil, nil
 local blocked, buried, intendedTarget = 0, 0, nil
+local lore = require("Libraries/AsgoreStatusText").sixSouls
+local lastStatusRound, lastStatusLine
+local spear = PhaseTwoSpear
+local attackPoses = {}
+function PhaseTwoSpear(action, seconds, style)
+    spear(action, seconds, style)
+    if action == "release" then
+        assert(body and body.spritename == "asgore_phase2/attacks/"..style.."7",
+               "Asgore did not strike on the projectile's release")
+    end
+end
+local function watchOffense()
+    local style, frame = body.spritename:match("^asgore_phase2/attacks/(%a+)(%d+)$")
+    if style then
+        local seen = attackPoses[style] or {}
+        attackPoses[style] = seen
+        seen[tonumber(frame)] = true
+    end
+end
+
 local function kingIdle(name)
     return name == "asgore_phase2/poses/013" or name:match("^asgore_phase2/idle/king")
 end
@@ -166,7 +186,15 @@ local function watchDefensePose()
         end
     else
         if bloom.spritename:match("^asgore_phase2/burrow/") then defense.dug = true end
+        if not defense.contact and bloom.alpha == 0 then defense.hidden = true end
+        if defense.hidden and not defense.contact then
+            assert(bloom.alpha == 0, "Flowey reappeared during the player's swing")
+        end
+        if defense.contact and bloom.spritename == "asgore_phase2/burrow/peek" and bloom.alpha > 0 then
+            defense.emerged = true
+        end
         if defense.contact and flowerIdle(bloom.spritename) and bloom.alpha == 1 and bloom.absy == defense.ground then
+            assert(defense.emerged, "Flowey snapped from underground straight into idle")
             buried, activeDodge = buried + 1, nil
         end
     end
@@ -179,6 +207,18 @@ function PhaseTwoDefenseImpact(target)
     if target == "king" then
         assert(defense.braced and body.spritename == "asgore_phase2/guard/brace",
                "the player blade reached Asgore before his trident was braced")
+        -- The last blade cel is 26x110. Its bottom two opaque pixels sit
+        -- 2.5 px left and 9.5 px below the native slash anchor.
+        local enemy = enemies[1]
+        local anchor = enemy.monstersprite
+        local x = anchor.absx + (0.5-anchor.xpivot)*anchor.width*anchor.xscale + enemy.__utprSliceX - 2.5
+        local y = anchor.absy + (0.5-anchor.ypivot)*anchor.height*anchor.yscale + enemy.__utprSliceY - 9.5
+        local column = math.floor((x-body.absx)/body.xscale + body.xpivot*body.width)
+        local row = math.floor((body.absy-y)/body.yscale + (1-body.ypivot)*body.height)
+        -- The exposed shaft slopes from row 121.5 at column 80 to 127.9 at 110.
+        local shaftRow = 121.5 + (column - 80) * (6.4/30)
+        assert(column >= 76 and column <= 110 and math.abs(row-shaftRow) <= 1.6,
+               "the native blade tip missed the shaft in the brace sprite")
     else
         local flowerTop = bloom.absy + (1 - bloom.ypivot) * bloom.height * math.abs(bloom.yscale)
         assert(defense.dug and (bloom.alpha == 0 or flowerTop <= defense.ground),
@@ -212,6 +252,22 @@ local function checkActors()
         count = count + 1
     end
     assert(count == 6, "all six captive SOULs must remain visible")
+end
+
+local function checkMenuStatus()
+    if phaseTwoRound == lastStatusRound then return end
+    local group = lore[1]
+    for _, candidate in ipairs(lore) do
+        if candidate.from <= phaseTwoHits then group = candidate end
+    end
+    local language = GetLanguage() == "ru" and 1 or 2
+    local found = false
+    for _, line in ipairs(group.lines) do
+        if encountertext == "[font:uidialog]" .. line[language] then found = true; break end
+    end
+    assert(found, "the menu did not show a localized lore line for this stage of the fight")
+    assert(encountertext ~= lastStatusLine, "the same status line was shown on consecutive turns")
+    lastStatusRound, lastStatusLine = phaseTwoRound, encountertext
 end
 
 local function recordWave()
@@ -311,6 +367,7 @@ local function checkSuspendedFire()
         if not geometry.opened then
             assert(p.isactive and p.y==group.y and not p.GetVar("danger"), "a hanging ember moved or burned early")
         elseif not group.falling and p.isactive and p.GetVar("danger") and p.y<group.y-3 then
+            assert(p.GetVar("danger")=="fire","released flames must cause fire damage")
             group.falling=true
             geometry.fallingBatches=geometry.fallingBatches+1
         end
@@ -451,9 +508,11 @@ function Update()
     local state = GetCurrentState()
     if state == "DEFENDING" then
         observeDefense()
+        watchOffense()
         if pattern=="vents" then checkSuspendedFire() end
     else recordWave() end
     if reachedMenu and (state == "ATTACKING" or state == "ACTIONSELECT" or state == "DEFENDING") then checkActors() end
+    if reachedMenu and state == "ACTIONSELECT" then checkMenuStatus() end
     watchDefensePose()
     if coroutine.status(replay) ~= "dead" then
         local ok, err = coroutine.resume(replay)
@@ -480,6 +539,10 @@ function EnteringState(next, old)
     for name in pairs(names) do
         if route~="flowey" then assert(signatures.king[name], "missing the king-target version of " .. name) end
         if route~="asgore" then assert(signatures.flower[name], "missing the flower-target version of " .. name) end
+    end
+    for _, style in ipairs({"thrustLeft", "thrustRight", "cutLeft", "cutRight", "drive"}) do
+        local seen = attackPoses[style] or {}
+        assert(seen[6] and seen[8] and seen[16], "missing windup, extension or recovery for "..style)
     end
     for i=1,2 do assert(enemies[i].hp == initialHP[i]) end
     if dodgePlayer then

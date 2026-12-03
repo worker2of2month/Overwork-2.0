@@ -1,5 +1,6 @@
 local P = require "TiredPatterns"
-local frames = {P.art.."billow0", P.art.."billow1", P.art.."billow2", P.art.."billow3"}
+local ember = "asgore_phase2/strikes/ember"
+local frames = {ember.."0", ember.."1", ember.."2"}
 
 -- Each puff carries its own animated collision silhouette from the crack to the crest.
 return function(x, floorY, crestY, direction, tall, index)
@@ -12,7 +13,7 @@ return function(x, floorY, crestY, direction, tall, index)
         puffs[i] = {
             release=(i-1)*.075, flight=(tall and .32 or .26) + .014*((index+i)%3),
             drift=direction*spread, curl=((index+i)%2 == 0 and 1 or -1)*6,
-            scale=tall and (1.11-.08*(i-1)) or .86
+            scale=tall and (2.4-.17*(i-1)) or 1.85
         }
     end
     return function(t)

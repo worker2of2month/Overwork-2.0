@@ -1,6 +1,13 @@
 local frames = require "Animations/asgore_rescue_frames"
 local root = "asgore_phase2/"
 local fireOpacity = 0.58
+local guardSlash = {"UI/Battle/spr_slice_o_0", "UI/Battle/spr_slice_o_1", "UI/Battle/spr_slice_o_2"}
+-- World coordinates of the exposed shaft between the two gauntlets in guard/brace.
+local blockX, blockY = 349, 368
+-- One heavy breath spans 48 cels; two waves travel through the cape in that time.
+local breathCelTime = 0.075
+local stemFrames = {"flower","idle/flowerRight","idle/flowerTip","idle/flowerRight",
+                    "flower","idle/flowerLeft","idle/flowerDip","idle/flowerLeft"}
 local words = {
     ru = {
         flower="Флауи", king="Азгор",
@@ -35,12 +42,13 @@ return function(saveCheckpoint)
     local body, fx, flower, hall, capsules = nil, nil, nil, nil, {}
     local glassX = {24,67,110,616,573,530}
     local glassY = 298
-    local fire, grip, sweep, soilMask
-    local dirt = {}
+    local fire, soilMask, soil
+    local dirt, glint = {}, {}
     local exposure = 0
-    local windupStart, windupLength, releaseAt, flowerAt
-    local dodgeAt, dodgeTarget, stepSide = nil, nil, -1
+    local preparation, swing, flowerAt
+    local dodgeAt, dodgeTarget, impactAt
     local cast, castAt, castDuration
+    local idleStarted
     local soilAt, soilFrom, soilTo, soilDuration = nil, 0, 0, 0
     local dirtAt
     local saved = false
@@ -61,6 +69,10 @@ return function(saveCheckpoint)
     end
     local function showFlower(x,y,scale)
         if not flower then
+            soil=sprite(root.."burrow/soil")
+            soil.Scale(2,2)
+            soil.MoveTo(x,228)
+            soil.alpha=0
             soilMask=sprite("px")
             soilMask.Scale(100,96)
             soilMask.MoveTo(x,228+48)
@@ -125,16 +137,15 @@ return function(saveCheckpoint)
             mote.alpha=0
             dirt[i]=mote
         end
-        sweep=sprite(root.."strikes/reap0")
-        sweep.SetPivot(0,1)
-        sweep.Scale(2,2)
-        sweep.MoveTo(326,394)
-        sweep.alpha=0
-        grip=sprite(root.."spark")
-        grip.MoveTo(484,390)
-        grip.alpha=0
+        for i=1,2 do
+            local ray=CreateSprite("px","Top")
+            ray.MoveTo(blockX,blockY)
+            ray.color32=i==1 and {255,255,255} or {255,225,147}
+            ray.alpha=0
+            glint[i]=ray
+        end
         Arena.Show()
-        NewAudio.PlayMusic("src","ASGORE_phase1_final",true,NewAudio.GetVolume("src"))
+        NewAudio.PlayMusic("src","ASGORE_phase2",true,NewAudio.GetVolume("src"))
         UI.Hide(false)
         Player.sprite.alpha=1
         OpenPhaseTwoMenu()
@@ -159,10 +170,40 @@ return function(saveCheckpoint)
         Audio.PlaySound("asgore_soul_rescue",0.86)
         State("ASGORESOULS")
     end
+    local function clearDefense()
+        if dodgeTarget=="king" then
+            Player.ResetAttackAnim()
+            enemies[1].Call("SetSliceAnimOffset",{0,0})
+        end
+        dodgeAt,dodgeTarget,impactAt=nil,nil,nil
+        for _,ray in ipairs(glint) do ray.alpha=0 end
+    end
     function scene.dodge(target)
+        clearDefense()
         dodgeAt,dodgeTarget=Time.time,target
-        if target=="king" then stepSide=-stepSide end
-        Audio.PlaySound(target=="king" and "toss" or "blink",0.36)
+        if target=="king" then
+            local enemy=enemies[1]
+            local anchor=enemy.monstersprite
+            local cx=anchor.absx+(0.5-anchor.xpivot)*anchor.width*anchor.xscale
+            local cy=anchor.absy+(0.5-anchor.ypivot)*anchor.height*anchor.yscale
+            enemy.Call("SetSliceAnimOffset",{blockX-cx,blockY+10-cy})
+            Player.SetAttackAnim(guardSlash,0.075)
+            body.Set(root.."guard/raise1")
+            Audio.PlaySound("toss",0.32)
+        else
+            dirtAt=Time.time
+            Audio.PlaySound("blink",0.32)
+        end
+    end
+    function scene.impact(target)
+        if dodgeTarget~=target or impactAt then return end
+        impactAt=Time.time
+        if target=="king" then
+            body.Set(root.."guard/recoil")
+            Audio.PlaySound("hammerhit",0.62)
+        else
+            dirtAt=impactAt+0.20
+        end
     end
     local function ease(t)
         t=math.max(0,math.min(1,t))
@@ -188,27 +229,30 @@ return function(saveCheckpoint)
         elseif action=="fist" then
             tint("king")
             cast,castAt,castDuration=action,now,math.max(0.14,math.min(0.42,(seconds or 2)*0.22))
+            preparation,swing=nil,nil
             body.Set(root.."casting/lift0")
-            grip.alpha,sweep.alpha=0,0
+            body.MoveTo(173,232)
         elseif action=="open" then
             tint("king")
             cast,castAt,castDuration=action,now,math.max(0.46,math.min(0.86,seconds or 0.72))
+            preparation,swing=nil,nil
             body.Set(root.."casting/unfold")
-            grip.alpha,sweep.alpha=0,0
+            body.MoveTo(173,232)
         elseif action=="burrow" or action=="surface" then
             tint("flower")
             soilFrom=soilDepth(now)
             soilTo=action=="burrow" and 1 or 0
             soilAt,soilDuration,dirtAt=now,math.max(0.12,math.min(0.65,seconds or 0.32)),now
         elseif action=="reset" then
-            cast,windupStart,releaseAt,dodgeAt,dodgeTarget,dirtAt,soilAt=nil,nil,nil,nil,nil,nil,nil
+            clearDefense()
+            cast,preparation,swing,dirtAt,soilAt=nil,nil,nil,nil,nil
             soilFrom,soilTo=0,0
             tint(nil)
-            body.Set(tile("poses",14))
+            if not idleStarted then body.Set(tile("poses",14)) end
             body.MoveTo(173,232)
             flower.Set(root.."flower")
             flower.MoveToAbs(170,228)
-            grip.alpha,sweep.alpha=0,0
+            flower.alpha,soil.alpha=1,0
             for _,mote in ipairs(dirt) do mote.alpha=0 end
         end
     end
@@ -224,16 +268,51 @@ return function(saveCheckpoint)
         if t<1 then return "lower"..math.min(3,math.floor((t-0.47)*4/0.53)) end
         cast=nil
     end
-    local function dodgeOffset(now)
-        local t=dodgeAt and now-dodgeAt or 1
-        local out=dodgeAt and ease(t/0.16)*(1-ease((t-0.42)/0.38)) or 0
+    local function guardCel(now)
+        if dodgeTarget~="king" then return end
+        if not impactAt then
+            local t=now-dodgeAt
+            if t<0.042 then return "raise1" end
+            if t<0.09 then return "raise2" end
+            if t<0.15 then return "catch" end
+            return "brace"
+        end
+        local t=now-impactAt
+        local size=math.max(0,1-t/0.10)
+        for i,ray in ipairs(glint) do
+            local length=math.max(2,pixel((i==1 and 18 or 12)*size))
+            ray.Scale(i==1 and length or 2,i==1 and 2 or length)
+            ray.alpha=size>0 and 1 or 0
+        end
+        if t<0.08 then return "recoil" end
+        if t<0.16 then return "recover" end
+        if t<0.24 then return "brace" end
+        if t<0.31 then return "catch" end
+        if t<0.39 then return "raise2" end
+        if t<0.48 then return "raise1" end
+        clearDefense()
+    end
+    local function updateFlower(now)
         local depth=soilDepth(now)
         local burst=dirtAt and now-dirtAt or 1
-        if dodgeAt and dodgeTarget=="flower" then
-            depth=math.max(depth,out)
-            burst=math.min(burst,t<0.44 and t or t-0.44)
+        local emerging=soilTo==0
+        if dodgeTarget=="flower" then
+            local t=now-dodgeAt
+            emerging=impactAt and now-impactAt>=0.20
+            local duck=ease(t/0.13)
+            if emerging then duck=1-ease((now-impactAt-0.20)/0.38) end
+            depth=math.max(depth,duck)
+            if emerging and duck==0 then clearDefense() end
         end
-        flower.MoveToAbs(170,228-pixel(84*depth))
+        local cycle=elapsed%3.2
+        local face=stemFrames[1+math.floor(cycle/0.4)]
+        if cycle>=0.58 and cycle<0.68 then face="idle/flowerBlink" end
+        if depth>0 then face=emerging and "burrow/peek" or "burrow/tuck" end
+        local name=root..face
+        if flower.spritename~=name then flower.Set(name) end
+        flower.MoveToAbs(170,228-pixel(96*depth))
+        flower.alpha=depth>=0.99 and 0 or 1
+        soil.alpha=depth>0.08 and 1 or 0
         for i,mote in ipairs(dirt) do
             local age=burst-(i%3)*0.024
             if age>=0 and age<0.24 then
@@ -242,24 +321,50 @@ return function(saveCheckpoint)
                 mote.alpha=1
             else mote.alpha=0 end
         end
-        if dodgeAt and t>=0.80 then dodgeAt=nil end
-        if dodgeAt and dodgeTarget=="king" then
-            return stepSide*pixel(48*out),pixel(5*math.sin(math.pi*out))
-        end
-        return 0,0
     end
-    function scene.spear(action,seconds)
-        if action=="windup" then windupStart,windupLength=Time.time,seconds
-        else releaseAt,windupStart=Time.time,nil end
+    function scene.spear(action,seconds,style)
+        if stage~="battle" then return end
+        local now=Time.time
+        cast=nil
+        if action=="release" then
+            swing={style=style, at=now}
+            body.Set(root.."attacks/"..style.."7")
+            body.MoveTo(61,232)
+            if preparation and preparation.style==style and now+Time.dt >= preparation.at+preparation.duration then
+                preparation=nil
+            end
+        else
+            preparation={style=style, at=now, duration=seconds, reprise=action=="repeat"}
+        end
+    end
+    local function strikeCel(now)
+        if swing then
+            local age=now-swing.at
+            if age<0.63 and (not preparation or age<0.145) then
+                local frame=math.min(19,7+math.floor(age/0.048))
+                return root.."attacks/"..swing.style..frame
+            end
+            swing=nil
+        end
+        if preparation then
+            local t=math.min(1,(now-preparation.at)/preparation.duration)
+            local frame=math.min(6,math.floor(t*8))
+            if preparation.reprise then
+                -- Draw the weapon back along the arc of the first cut.
+                frame=math.max(6,10-math.floor(t*5))
+            end
+            return root.."attacks/"..preparation.style..frame
+        end
     end
     function scene.finishDefense()
+        idleStarted=nil
         scene.cue("reset")
         UI.Hide(true)
         stage, elapsed, page = "ending", 0, 1
         endCaption()
         for _,mote in ipairs(dirt) do mote.Remove() end
-        grip.Remove()
-        sweep.Remove()
+        for _,ray in ipairs(glint) do ray.Remove() end
+        soil.Remove()
         Arena.Hide()
         Player.sprite.alpha=0
         NewAudio.Stop("src")
@@ -341,30 +446,24 @@ return function(saveCheckpoint)
             end
             if elapsed >= 0.85 then openFight() end
         elseif stage == "battle" then
-            local breathing = math.floor(elapsed*1.6)%4 == 2
             local now=Time.time
-            local pose,dx=breathing and 15 or 14,0
-            local gesture=castCel(now)
-            grip.alpha,sweep.alpha=0,0
-            if not gesture and windupStart then
-                local t=math.min(1,(now-windupStart)/windupLength)
-                pose,dx=t<0.44 and 13 or 12,t<0.44 and -2 or -12
-                grip.Scale(t<0.66 and 1 or 2,t<0.66 and 1 or 2)
-                grip.MoveTo(484,t<0.44 and 388 or 384)
-                grip.alpha=0.40+0.6*t
-            elseif not gesture and releaseAt and now-releaseAt<0.26 then
-                pose,dx=13,now-releaseAt<0.09 and 5 or 1
-                local name=root.."strikes/reap"..math.min(4,math.floor((now-releaseAt)*20))
-                if sweep.spritename~=name then sweep.Set(name) end
-                sweep.alpha=1
+            local guard=guardCel(now)
+            local gesture=not guard and castCel(now)
+            local strike=not guard and not gesture and strikeCel(now)
+            local celName = guard and root.."guard/"..guard or gesture and root.."casting/"..gesture
+                            or strike
+            if celName then
+                idleStarted=nil
+            else
+                idleStarted=idleStarted or now
+                local frame=math.floor((now-idleStarted)/breathCelTime)
+                -- Lower the hand onto the planted shaft before joining the exhale at cel 27.
+                celName=frame<4 and root.."idle/kingSettle"..frame or root.."idle/king"..((27+frame-4)%48)
             end
-            local step, lift = dodgeOffset(now)
-            if step~=0 then pose=13 end
-            local celName = gesture and root.."casting/"..gesture or tile("poses",pose)
             if body.spritename~=celName then body.Set(celName) end
-            body.MoveTo(173+dx+step,232+lift)
-            local face=root..(elapsed%3.1 < 0.12 and "flower_blink" or "flower")
-            if flower.spritename~=face then flower.Set(face) end
+            -- The attack canvas adds 56 native pixels at the left for the extended weapon.
+            body.MoveTo(strike and 61 or 173,232)
+            updateFlower(now)
         end
     end
     return scene

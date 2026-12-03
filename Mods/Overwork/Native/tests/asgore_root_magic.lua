@@ -57,7 +57,7 @@ local function cast(index, page)
     page = page or 2
     assert(not UI.hatebtn.shader.isactive)
     local spells, _, pages = AsgoreMagicOptions(page)
-    assert(#spells == (page == 2 and 3 or 7) and pages == 2 and spells[index].available)
+    assert(#spells == 7 and pages == 2 and spells[index].available)
     local before = AsgoreMagicCharge()
     SetAction("HATE")
     press("Confirm")
@@ -125,13 +125,14 @@ local function defend(spell, testHit, bonus)
     local startHP = Player.hp
     if testHit then
         local probe = wave.CreateProjectile("px",0,0)
-        probe.SetVar("danger","root")
+        probe.SetVar("danger",testHit=="fire" and "fire" or "root")
         actualHit(probe)
-        if spell == "chain" then
+        if spell == "chain" or spell == "scorch" then
             assert(Player.hp == startHP and not Player.isHurting, "first contact escaped the shield")
+            if spell=="scorch" then for i=1,14 do frame() end end
             actualHit(probe)
         end
-        assert(Player.hp == startHP-10 and Player.isHurting, "unshielded contact did not hurt")
+        assert(Player.hp == startHP-(testHit=="fire" and 6 or 10) and Player.isHurting, "unshielded contact did not hurt")
         probe.Remove()
     end
     -- Count only income from the wave and Counter at its end; the preceding
@@ -186,6 +187,25 @@ local replay = coroutine.create(function()
     cast(3); defend("chain")     -- An unused shield lasts one defense.
     defend(nil,true)
     while phaseTwoRound<=12 do defend(nil) end
+    local cap=Player.maxhp
+    defend(nil,"fire")
+    assert(Player.maxhp==cap-1 and AsgoreMagicOptions(2)[4].available,"fire did not leave a burn")
+    local hp=Player.hp
+    for i=1,140 do frame() end
+    assert(Player.hp==hp,"phase two burn expired while choosing a spell")
+    cast(4); defend(nil)
+    assert(Player.hp==hp and not AsgoreMagicOptions(2)[4].available)
+    cap=Player.maxhp
+    cast(5); defend("rime","fire")
+    assert(Player.maxhp==cap and not AsgoreMagicOptions(2)[4].available,"rime allowed a new burn")
+    cast(6); defend("scorch",true)
+    defend(nil,"fire")
+    hp=Player.hp
+    defend(nil)
+    assert(Player.hp==hp-2 and not AsgoreMagicOptions(2)[4].available,"untreated burn did not tick twice")
+    hp=Player.hp
+    cast(7); defend("sap")
+    assert(Player.hp==math.min(Player.maxhp,hp+12),"sap did not heal after the defense")
     assert(ringOpenings.breach > ringOpenings.plain + math.rad(25),
            "Breach did not expand the navigable angle of the real ring")
     print(("ring gap for %s: %.0f to %.0f degrees"):format(

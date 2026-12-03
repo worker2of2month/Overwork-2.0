@@ -133,7 +133,7 @@ function EnemyDialogueStarting()
     beginSpeech()
     speech = speech + 1
     local monster = enemies[1]
-    assert(monster.landedHits == 30 and monster.exhausted)
+    assert(monster.landedHits == 40 and monster.exhausted)
     assert(#monster.currentdialogue == (speech == 1 and 5 or 1))
     if speech == 1 then
         standingY, floorY = asgoreTorso.absy, asgoreFeet.absy
@@ -180,6 +180,12 @@ function Update()
         end
         assert(speech == 1 and #Wave == 0 and asgoreFeet.absy == floorY)
         assert(kneeling and kneeling.isactive and kneeling.alpha == 1 and asgoreFeet.alpha == 0)
+        if name:match("^Und%d+$") then
+            local width = memory.width * memory.xscale
+            local left = memory.absx - width * memory.xpivot
+            local asgoreLeft = kneeling.absx - kneeling.width * kneeling.xscale * kneeling.xpivot
+            assert(left >= 0 and left + width <= asgoreLeft, name .. " is clipped or covered by Asgore")
+        end
         assert(kneeling.absy == floorY - asgoreFeet.height / 2 + 6, "knees are off the floor")
         assert(asgoreTorso.absy < standingY - 30 and asgoreHead.spritename:match("/bowed$"))
     end

@@ -3,6 +3,7 @@ local function language()
 end
 
 local statusText = require "Libraries/AsgoreStatusText"
+local phases = require "Libraries/AsgorePhases"
 local currentLanguage = language()
 local currentStatus, statusPool, statusIndex
 local deaths = 0
@@ -116,6 +117,8 @@ practice_attacks = {finale, "ASGORE_phase1_tridentswing_2"}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
                        "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein"}
 local tiredDeck = false
+local tiredCycle = 0
+local reprises = {"ASGORE_phase1_furrows", "ASGORE_phase1_crown"}
 local tiredAttack = {}
 local maxTier = 5
 possible_attacks = {"ASGORE_phase1_tridentswing", "ASGORE_phase1_furrows", "ASGORE_phase1_crown", "ASGORE_phase1_trident", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail", "ASGORE_phase1_tridentshadow"}
@@ -133,10 +136,16 @@ local function shuffleDeck()
         local j = math.random(i)
         deck[i], deck[j] = deck[j], deck[i]
     end
+    if tiredDeck then
+        tiredCycle = tiredCycle + 1
+        if tiredCycle >= 2 then
+            deck[#deck + 1] = reprises[1 + (tiredCycle - 2) % #reprises]
+        end
+    end
 end
 
 local function drawAttack(hits)
-    if hits == 19 and lastAttack then
+    if hits == phases.exhaustedAt - 1 and lastAttack then
         -- Close with a different dodge skill when the deck still offers one.
         for i = #deck, 1, -1 do
             if timingAttack[deck[i]] ~= timingAttack[lastAttack] then return table.remove(deck, i) end
@@ -164,19 +173,25 @@ local minimumMaxHP = 1
 local initialMaxHP
 local burnTicksPerHit = 2
 local burnTicksLeft = 0
+-- Phase-two embers smoulder until the next defense, leaving a turn to put them out.
+local pendingBurn = 0
 local nextBurnTick, burnMask, burnFill, hateMask, hateFill
 local coldProtection = false
 local coldIcon
 
 local function extinguishPlayer()
-    burnTicksLeft = 0
+    burnTicksLeft, pendingBurn = 0, 0
     nextBurnTick = nil
     burnFill.alpha = 0
 end
 
+local function isBurning()
+    return pendingBurn > 0 or burnTicksLeft > 0
+end
+
 local function canTaunt()
     if phaseTwo then return phaseTwoInMenu end
-    return #possible_attacks > 1 and not finalScene and enemies[1].landedHits < 30
+    return #possible_attacks > 1 and not finalScene and enemies[1].landedHits < phases.finaleAt
        and (not enemies[1].exhausted or tiredDeck)
 end
 
@@ -188,14 +203,20 @@ local function isCharaReason(reason)
     return reason == "turn" or reason == "notBurning" or reason == "fullHP"
 end
 
+local function spellReason(words, reason)
+    if reason == "healCooldown" then return words.reasons.healCooldown:format(magic.healCooldown) end
+    return words.reasons[reason]
+end
+
 function AsgoreMagicOptions(page)
     local options, words = {}, magicText[language()]
     for _, id in ipairs(magic.pages[page or 1] or {}) do
-        local available, reason = magic.canCast(id, canTaunt(), nextBurnTick ~= nil, phaseTwoPattern)
+        local available, reason = magic.canCast(id, canTaunt(), isBurning(), phaseTwoPattern)
         options[#options + 1] = {
             id = id, label = words.names[id], cost = magic.costs[id],
+            cooldown = id == "heal" and magic.healCooldown or nil,
             description = phaseTwo and words.rootDescriptions[id] or words.descriptions[id],
-            available = available, reason = words.reasons[reason],
+            available = available, reason = spellReason(words, reason),
             charaSpeaking = isCharaReason(reason)
         }
     end
@@ -205,10 +226,11 @@ end
 function UseAsgoreMagic(id)
     local maxBefore = Player.maxhp
     local words = magicText[language()]
-    local ok, reason = magic.cast(id, canTaunt(), nextBurnTick ~= nil, phaseTwoPattern)
-    if not ok then return false, words.reasons[reason], isCharaReason(reason) end
+    local ok, reason = magic.cast(id, canTaunt(), isBurning(), phaseTwoPattern)
+    if not ok then return false, spellReason(words, reason), isCharaReason(reason) end
     if UI.hatebtn then UI.hatebtn.shader.Set("Asgore", "spent_hate") end
     if id == "extinguish" or id == "heal" then extinguishPlayer() end
+    if id == "rime" then coldProtection = true end
     spellMessage = true
     local line = phaseTwo and words.phaseTwoCast[id] or words.cast[id]
     if id == "cleanse" then line = line:format(Player.maxhp - maxBefore) end
@@ -236,16 +258,21 @@ end
 
 function IgnitePlayer()
     if coldProtection or Player.hp <= 1 then return end
+    if phaseTwo then
+        pendingBurn = burnTicksPerHit
+        return
+    end
     burnTicksLeft = burnTicksLeft + burnTicksPerHit
     if not nextBurnTick then nextBurnTick = Time.time + 1 end
 end
 
 local function updateBurn()
-    if not nextBurnTick then return end
+    if not isBurning() then return end
     if Player.hp <= 1 or Player.debugInvincible then
         extinguishPlayer()
         return
     end
+    if not nextBurnTick then return end
     if GetCurrentState() == "ASGORESPELL" then
         nextBurnTick = nextBurnTick + Time.dt
         return
@@ -257,7 +284,8 @@ local function updateBurn()
         burnTicksLeft = burnTicksLeft - ticks
         nextBurnTick = nextBurnTick + ticks
         Player.hp = math.max(1, Player.hp - ticks)
-        if Player.hp == 1 or burnTicksLeft == 0 then extinguishPlayer() end
+        if Player.hp == 1 then extinguishPlayer()
+        elseif burnTicksLeft == 0 then nextBurnTick = nil end
     end
 end
 
@@ -306,7 +334,7 @@ local function updateStatusBar()
     local width = bar.width * bar.xscale
     local health = math.min(Player.hp, Player.maxhp)
     local healthEnd = hpBoundary(health)
-    local safeHealth = math.max(1, Player.hp - burnTicksLeft)
+    local safeHealth = math.max(1, Player.hp - burnTicksLeft - pendingBurn)
     local safeEnd = healthEnd
     if safeHealth < health then
         -- Even a single remaining tick needs one visible column on the 46px bar.
@@ -395,7 +423,7 @@ local function beginSecondPhase(resume)
     phaseTwo = require("Animations/asgore_phase_two")(function()
         if phaseTwoPractice or debugBattle or not attemptNumber then return false end
         SaveAsgoreCheckpoint(attemptNumber,true,0,0,false,magic.charge,magic.armorPhases,
-                             magic.counter,magic.endure,magic.tauntPending,false,true)
+                             magic.counter,magic.endure,magic.tauntPending,false,true,magic.healCooldown)
         return true
     end)
     phaseTwo.start(resume)
@@ -431,7 +459,7 @@ function OpenPhaseTwoMenu()
         enemy.Call("MoveTo",position)
     end
     enemies[1].Call("SetBubbleOffset",{-136,5})
-    enemies[1].Call("SetDamageUIOffset",{0,40})
+    enemies[1].Call("SetDamageUIOffset",{-123,40})
     setBattleButtons()
     backpink.alpha=0
     UI.background.alpha=0
@@ -451,11 +479,15 @@ function PhaseTwoDodge(target)
     phaseTwoHits=phaseTwoHits+1
     phaseTwoStagger=Player.lasthitmultiplier>=2.2
     phaseTwo.dodge(target)
-    PhaseTwoSignal(target=="king" and "sidestep" or "burrow")
+    PhaseTwoSignal(target=="king" and "block" or "burrow")
 end
 
-function PhaseTwoSpear(stage, seconds)
-    phaseTwo.spear(stage,seconds)
+function PhaseTwoDefenseImpact(target)
+    phaseTwo.impact(target)
+end
+
+function PhaseTwoSpear(stage, seconds, style)
+    phaseTwo.spear(stage,seconds,style)
 end
 
 function PhaseTwoCue(action, seconds)
@@ -476,7 +508,7 @@ function Update()
             updateBurn()
             updateStatusBar()
             updateChargeBar(magic.charge)
-            magicMenu.update(nextBurnTick ~= nil)
+            magicMenu.update(isBurning())
         end
         phaseTwo.update(lang)
         return
@@ -506,7 +538,7 @@ function Update()
         end
         return
     end
-    magicMenu.update(nextBurnTick ~= nil)
+    magicMenu.update(isBurning())
     if missSplit and not missSplit.update() then finishMissSplit() end
     if counterResolved and GetCurrentState() == "ASGORECOUNTER" and not missSplit and not IsAsgoreGuarding() then
         State("ENEMYDIALOGUE")
@@ -519,7 +551,7 @@ function Update()
     if missSplit then return end
     if exhausted and closedPose then revealBattlePose() end
     local hits = enemies[1].landedHits
-    if hits == 30 and not finalActive then
+    if hits == phases.finaleAt and not finalActive then
         local state = GetCurrentState()
         local skip = Input.Menu == 1 and (state == "ENEMYDIALOGUE" or state == "ASGOREBOW")
         if skip or (finalScene and not Audio.isPlaying) then startFinalAttack() end
@@ -568,7 +600,7 @@ function SaveAsgorePhaseCheckpoint(counterTurn)
     if not attemptNumber or debugBattle or not SaveAsgoreCheckpoint then return end
     local burnSeconds = nextBurnTick and math.max(0, nextBurnTick - Time.time + burnTicksLeft - 1) or 0
     SaveAsgoreCheckpoint(attemptNumber, UI.hatebtn ~= nil, 0, burnSeconds, false, magic.charge,
-                         magic.armorPhases, magic.counter, magic.endure, magic.tauntPending, counterTurn)
+                         magic.armorPhases, magic.counter, magic.endure, magic.tauntPending, counterTurn, false, magic.healCooldown)
 end
 
 function EncounterStarting()
@@ -577,12 +609,12 @@ function EncounterStarting()
     -- The 318px hitbox is wider than the visible face. Leave room for the 237px balloon.
     enemies[1].Call("SetBubbleOffset", {-96, 0})
     if #possible_attacks == 1 and possible_attacks[1] == finale then
-        enemies[1].landedHits = 30
+        enemies[1].landedHits = phases.finaleAt
         enemies[1].exhausted = true
         enemies[1].Call("BeginFinalDialogue")
     else
         if #possible_attacks == 1 and tiredAttack[possible_attacks[1]] then
-            enemies[1].landedHits = 20
+            enemies[1].landedHits = phases.exhaustedAt
             enemies[1].exhausted = true
         end
         shuffleDeck()
@@ -652,12 +684,13 @@ function EncounterStarting()
         deaths = GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
     end
     if resumeAsgoreCheckpoint then
-        local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending
+        local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending, healCooldown
         attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge,
-            armorPhases, counter, endure, tauntPending, counterTurn, resumePhaseTwo = LoadAsgoreCheckpoint()
+            armorPhases, counter, endure, tauntPending, counterTurn, resumePhaseTwo, healCooldown = LoadAsgoreCheckpoint()
         if resumePhaseTwo then magic.enterPhaseTwo() end
         if not retryOpening then
             magic.charge = math.min(magic.capacity, charge or 0)
+            magic.healCooldown = healCooldown or 0
             magic.armorPhases, magic.counter = armorPhases or 0, counter or false
             magic.endure, magic.tauntPending = endure or false, tauntPending or false
         end
@@ -680,7 +713,7 @@ function EncounterStarting()
             if rematch then enemies[1].rematchSpeech = rematch.speech end
         end
         setBattleButtons()
-        enemies[1].landedHits = 20
+        enemies[1].landedHits = phases.exhaustedAt
         enemies[1].exhausted = true
         revealBattlePose()
         bowStarted = true
@@ -731,7 +764,7 @@ end
 function EnemyDialogueStarting()
     if phaseTwo then return end
     revealBattlePose()
-    if enemies[1].landedHits == 30 and not finalScene and not NewAudio.Exists(finalCue) then
+    if enemies[1].landedHits == phases.finaleAt and not finalScene and not NewAudio.Exists(finalCue) then
         showIntroHint()
         -- Decode the long battle theme during the speech so the musical handoff needs no disk read.
         NewAudio.CreateChannel(finalCue)
@@ -744,8 +777,13 @@ function EnemyDialogueEnding()
     if phaseTwo then
         phaseTwoInMenu=false
         if phaseTwoHits>=hitGoal then
+            extinguishPlayer()
             phaseTwo.finishDefense()
             return
+        end
+        if pendingBurn > 0 then
+            burnTicksLeft, pendingBurn = burnTicksLeft + pendingBurn, 0
+            nextBurnTick = Time.time + 1
         end
         phaseTwoSpell=magic.rootSpell
         nextwaves={"ASGORE_phase2_sixroots"}
@@ -756,12 +794,12 @@ function EnemyDialogueEnding()
     finishMissSplit()
     if counterResolved then
         counterResolved = false
-        if enemies[1].landedHits < 30 then
+        if enemies[1].landedHits < phases.finaleAt then
             chooseAfterCounter()
             return
         end
     end
-    if enemies[1].landedHits == 30 then
+    if enemies[1].landedHits == phases.finaleAt then
         if not finalScene then
             NewAudio.PlayMusic("src", "ASGORE_phase1_final_intro", false, NewAudio.GetVolume("src"))
             finalScene = "memories"
@@ -802,8 +840,11 @@ function EnemyDialogueEnding()
     end
     lastAttack = name
     if tiredDeck then
-        local tier = openingTiredPhase and 1 or (seenTired[name] and 4 or 3)
-        seenTired[name] = true
+        local tier = 2 + tiredCycle
+        if tiredAttack[name] then
+            seenTired[name] = (seenTired[name] or 0) + 1
+            tier = openingTiredPhase and 1 or (2 + seenTired[name])
+        end
         prepareWave(name, tier)
     else
         prepareWave(name, math.max(1, math.ceil(hits / 3)))
@@ -842,6 +883,7 @@ end
 function DefenseEnding() --This built-in function fires after the defense round ends
     if phaseTwo then
         local completed=#Wave>0
+        if not completed then extinguishPlayer() end
         magic.endPhase(completed)
         phaseTwoSpell=nil
         setColdProtection(false)
@@ -874,7 +916,7 @@ function DefenseEnding() --This built-in function fires after the defense round 
         updateOutro = require("Animations/asgore_outro")(#possible_attacks~=1)
         State("ASGOREOUTRO")
     end
-    if counterEarned and enemies[1].landedHits < 30 then
+    if counterEarned and enemies[1].landedHits < phases.finaleAt then
         State("ASGORECOUNTER")
         enemies[1].Call("LandAsgoreCounter")
     elseif not finalActive and GetCurrentState() == "ACTIONSELECT" then

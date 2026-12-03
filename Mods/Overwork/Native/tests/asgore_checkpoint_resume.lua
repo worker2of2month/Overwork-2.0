@@ -71,7 +71,7 @@ end
 function EnteringState(next, old)
     transition(next, old)
     if next == "DONE" and finishAfterResume then
-        assert(enemies[1].landedHits == 30 and sawFinale and sawOutro)
+        assert(enemies[1].landedHits == 40 and sawFinale and sawOutro)
         print("completed the finale from the phase 1.5 checkpoint")
     end
 end

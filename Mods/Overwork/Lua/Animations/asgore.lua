@@ -161,7 +161,7 @@ local memories = {
     {x = 72, y = 349, scale = 1, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
     {x = 474, y = 343, scale = 1, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
     {x = 510, y = 340, scale = 0.9, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
-    {x = 136, y = 343, scale = 0.875, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
+    {x = 88, y = 343, scale = 0.875, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
     -- Sans battle cels from Dazz and asym's sheet, The Spriters Resource asset 76017.
     {x = 88, y = 343, scale = 0.75, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
                                 {1.02, "SansClutch"}, {1.54, "SansSpent"}}}

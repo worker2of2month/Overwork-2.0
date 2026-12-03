@@ -1,13 +1,13 @@
 local armorDuration = 2
 local baseSpells = {"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}
-local rootSpells = {"breach", "anchor", "chain"}
-local rootCosts = {breach = 35, anchor = 25, chain = 110}
+local rootSpells = {"breach", "anchor", "chain", "extinguish", "rime", "scorch", "sap"}
+local rootCosts = {breach = 35, anchor = 25, chain = 110, rime = 40, scorch = 45, sap = 35}
 
 return function(initialMaxHP)
     local magic = {
         charge = 0, capacity = 100, phaseGain = 10, hitGain = 2,
         costs = {cleanse = 60, counter = 30, armor = 35, endure = 20, taunt = 20, extinguish = 15, heal = 100},
-        pages = {baseSpells}, armorPhases = 0,
+        pages = {baseSpells}, armorPhases = 0, healCooldown = 0,
         counter = false, endure = false, tauntPending = false, castThisTurn = false
     }
     local inPhase, tauntedFirstHit = false, false
@@ -21,6 +21,7 @@ return function(initialMaxHP)
     function magic.canCast(id, canTaunt, burning, pattern)
         if not magic.costs[id] then return false, "unknown" end
         if magic.castThisTurn then return false, "turn" end
+        if id == "heal" and magic.healCooldown > 0 then return false, "healCooldown" end
         if id == "anchor" and pattern ~= "echo" and pattern ~= "afterimage" then return false, "noEcho" end
         if id == "extinguish" and not burning then return false, "notBurning" end
         if id == "taunt" and not canTaunt then return false, "wave" end
@@ -46,6 +47,7 @@ return function(initialMaxHP)
         elseif id == "cleanse" then
             Player.SetMaxHPShift(initialMaxHP, 0, true, false, false)
         elseif id == "heal" then
+            magic.healCooldown = 5
             if Player.maxhp < initialMaxHP then Player.SetMaxHPShift(initialMaxHP, 0, true, false, false) end
             if Player.hp < Player.maxhp then Player.Heal(Player.maxhp - Player.hp) end
         elseif id == "armor" then
@@ -87,6 +89,10 @@ return function(initialMaxHP)
         magic.castThisTurn = false
         local counter = completed and magic.counter
         if completed then
+            if magic.rootSpell == "sap" and Player.hp > 0 and Player.hp < Player.maxhp then
+                Player.Heal(math.min(12, Player.maxhp - Player.hp))
+            end
+            magic.healCooldown = math.max(0, magic.healCooldown - 1)
             local bonus = counter and magic.pages[2] and 45 or 0
             magic.charge = math.min(magic.capacity, magic.charge + magic.phaseGain + bonus)
         end

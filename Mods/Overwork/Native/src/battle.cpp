@@ -1524,6 +1524,8 @@ static int saveAsgoreCheckpoint(lua_State* L) {
     luaL_argcheck(L,charge>=0 && charge<=std::numeric_limits<int>::max(),6,"charge out of range");
     const lua_Integer armorPhases=luaL_optinteger(L,7,0);
     luaL_argcheck(L,armorPhases>=0 && armorPhases<=std::numeric_limits<int>::max(),7,"armor duration out of range");
+    const lua_Integer healCooldown=luaL_optinteger(L,13,0);
+    luaL_argcheck(L,healCooldown>=0 && healCooldown<=5,13,"heal cooldown out of range");
     try {
         const auto& s=state(L);
         AsgoreCheckpoint save;
@@ -1536,6 +1538,7 @@ static int saveAsgoreCheckpoint(lua_State* L) {
             save.tauntPending=lua_toboolean(L,10)!=0;
             save.counterTurn=lua_toboolean(L,11)!=0;
             save.phaseTwo=lua_toboolean(L,12)!=0;
+            save.healCooldown=static_cast<int>(healCooldown);
         }
         auto& p=save.player;
         p.level=s.lv; p.hp=s.hp; p.maxhp=s.maxhp; p.name=s.name;
@@ -1565,7 +1568,8 @@ static int loadAsgoreCheckpoint(lua_State* L) {
         lua_pushboolean(L,save->tauntPending);
         lua_pushboolean(L,save->counterTurn);
         lua_pushboolean(L,save->phaseTwo);
-        return 12;
+        lua_pushinteger(L,save->healCooldown);
+        return 13;
     } catch(const std::exception& e) { lua_pushstring(L,e.what()); }
     return lua_error(L);
 }

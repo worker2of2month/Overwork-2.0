@@ -50,7 +50,11 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
             if(!(in>>field>>save.armorPhases>>save.counter>>save.endure>>save.tauntPending) ||
                field!="effects" || save.armorPhases<0) return {};
             in>>std::ws;
-            if(!in.eof()) return {};
+            if(!in.eof()) {
+                if(!(in>>save.healCooldown) || save.healCooldown<0 || save.healCooldown>5) return {};
+                in>>std::ws;
+                if(!in.eof()) return {};
+            }
         }
     }
     return save;
@@ -71,9 +75,13 @@ void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
        <<p.items.size()<<'\n';
     for(const auto& item:p.items) out<<std::quoted(item)<<'\n';
     if(!save.opening) {
-        const bool active=save.armorPhases>0 || save.counter || save.endure || save.tauntPending;
+        const bool active=save.armorPhases>0 || save.counter || save.endure || save.tauntPending || save.healCooldown>0;
         if(save.charge>0 || active) out<<"charge "<<save.charge<<'\n';
-        if(active) out<<"effects "<<save.armorPhases<<' '<<save.counter<<' '<<save.endure<<' '<<save.tauntPending<<'\n';
+        if(active) {
+            out<<"effects "<<save.armorPhases<<' '<<save.counter<<' '<<save.endure<<' '<<save.tauntPending;
+            if(save.healCooldown>0) out<<' '<<save.healCooldown;
+            out<<'\n';
+        }
     }
     writeProfileFile(checkpointPath(),out.str());
 }

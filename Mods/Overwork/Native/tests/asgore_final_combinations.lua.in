@@ -24,7 +24,7 @@ local firstVent, lastVent = {}, {}
 local samples = {
     a_torielflameL0 = "ring", firebullet0 = "ember",
     ["asgore_phase1/attack/forge/prong_warning"] = "brand",
-    ["asgore_phase1/attack/forge/billow0"] = "billow",
+    ["asgore_phase2/strikes/ember0"] = "plume",
     ["asgore_phase1/attack/forge/basalt"] = "slab",
     ["asgore_phase1/attack/forge/gust"] = "wind"
 }
@@ -68,7 +68,7 @@ function Update()
             local kind = p.GetVar("type")
             if kind == "blast" then observed["floor:blast"] = true end
             if kind == "lava_fireball" then observed.fireballHit = true end
-            if kind == "stream" and p.sprite.spritename:match("/billow%d$") and Player.y > 75 then
+            if kind == "stream" and p.sprite.spritename:match("/strikes/ember%d$") and Player.y > 75 then
                 observed.ventHit = true
             end
             hit(p)
@@ -81,7 +81,7 @@ function Update()
                 local a = math.atan(Player.y-y, Player.x-x)
                 watched[#watched+1] = {p=p, name="lava", at=warnedAt, x=x, y=y, dx=math.cos(a), dy=math.sin(a)}
             elseif samples[image] then
-                if samples[image] == "billow" then assert(y < -75, "a puff appeared away from its vent") end
+                if samples[image] == "plume" then assert(y < -75, "a flame appeared away from its vent") end
                 watched[#watched+1] = {p=p, name=samples[image]}
             end
             return p
@@ -139,7 +139,7 @@ function Update()
             local kind = shot.p.GetVar("type")
             observed[shot.name .. ":" .. kind] = true
             if shot.name == "ember" and kind == "fire" and Time.wave > 33 then observed.lateTrail = true end
-            if (shot.name == "brand" or shot.name == "billow") and kind == "stream" and Time.wave > 44 then
+            if (shot.name == "brand" or shot.name == "plume") and kind == "stream" and Time.wave > 44 then
                 local slam = shot.name == "brand" and 1 or 2
                 if not shot.erupted then
                     shot.erupted = true

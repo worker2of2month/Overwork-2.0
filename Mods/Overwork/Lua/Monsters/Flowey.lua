@@ -16,6 +16,10 @@ function BeforeDamageCalculation()
     Encounter.Call("PhaseTwoDodge","flower")
 end
 
+function BeforeDamageValues(value)
+    if value == 0 then Encounter.Call("PhaseTwoDefenseImpact","flower") end
+end
+
 function HandleAttack()
     currentdialogue={}
 end

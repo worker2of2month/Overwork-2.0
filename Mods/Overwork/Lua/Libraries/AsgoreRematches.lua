@@ -18,7 +18,7 @@ return {
             [1] = {"Я приготовил речь. Странно... Будто я её уже произнёс.", "I had a speech ready. Strange... I feel as if I've said it."},
             [3] = {"Ты смотришь на мои руки. Барьер у меня за спиной, дитя.", "You're watching my hands. The barrier is behind me, child."},
             [12] = {"Отведи оружие в сторону, дитя... Хоть немного.", "Turn your weapon aside, child... Just a little."},
-            [29] = {
+            [39] = {
                 {"Если бы мы встретились в саду, я бы позвал тебя на чай.", "Как же я хотел бы встретить тебя там."},
                 {"Had we met in the garden, I'd have asked you in for tea.", "I wish we'd met there."}
             }
@@ -41,7 +41,7 @@ return {
             [1] = {"Я надеялся, ты всё ещё раздумываешь.", "I hoped you were still making up your mind."},
             [3] = {"Ты так смотришь на меня... Будто знаешь, что я скажу.", "That look... As if you already know what I'm going to say."},
             [12] = {"Отведи остриё, дитя. Дай мне разглядеть твоё лицо.", "Turn the blade aside, child. Let me see your face."},
-            [29] = {
+            [39] = {
                 {"Уже светает. Где-то ребёнок шарит под кроватью в поисках туфель.", "Я могу дать ему ещё минуту. Значит, дам."},
                 {"It's nearly dawn. A child is feeling under the bed for shoes.", "I can give that child another minute. So I will."}
             }
@@ -64,7 +64,7 @@ return {
             [1] = {"Как тебя...[w:6] Прости, дитя. Имя вертелось на языке.", "Your name is...[w:6] Forgive me, child. It was on the tip of my tongue."},
             [3] = {"За Барьером прошла ночь. А здесь всё ещё горит та свеча.", "Beyond the barrier a night has passed. Our candle is still lit."},
             [12] = {"Отведи клинок на ширину ладони. Я пойму.", "Move your blade aside a hand's breadth. I'll understand."},
-            [29] = {
+            [39] = {
                 {"Видишь полоску света у моих ног? Вот и утро.", "Я обещал им солнце, дитя.", "Как же мне хочется, чтобы и ты его увидел."},
                 {"See that strip of light at my feet? Morning already.", "I promised them the sun, child.", "How I wish you could see it too."}
             }

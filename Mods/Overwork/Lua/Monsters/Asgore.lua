@@ -1,4 +1,5 @@
 -- A basic monster script skeleton you can copy and modify for your own creations.
+local phases = require "Libraries/AsgorePhases"
 local function russian()
     return GetLanguage and GetLanguage() == "ru"
 end
@@ -7,8 +8,8 @@ function RefreshLanguage()
     if phaseTwoActive then
         name = russian() and "Азгор" or "Asgore"
         commands = {}
-        defensemisstext = russian() and "МИМО" or "MISS"
-        noattackmisstext = defensemisstext
+        defensemisstext = russian() and "БЛОК" or "BLOCKED"
+        noattackmisstext = russian() and "МИМО" or "MISS"
         check = russian() and "За спиной Азгора горят шесть душ." or "Six SOULs shine behind Asgore."
         return
     end
@@ -83,7 +84,17 @@ local lines = {
     [26] = {"Пусть так и будет. Эта война останется под горой.", "Let it stay that way. This war ends under the mountain."},
     [27] = {"Этот медальон...[w:6] У моего сына был такой же.", "That locket...[w:6] My son had one just like it."},
     [28] = {"А ты о ком думаешь, когда берёшь его в руку?", "Who do you think of when you hold it in your hand?"},
-    [29] = {
+    [29] = {"Я помню, как застёгивал эту цепочку.", "I remember doing up that clasp."},
+    [30] = {"Он стоял так смирно, пока я возился с ней.", "He stood so still while I fumbled with it."},
+    [31] = {"А потом бегом к зеркалу. Хотел увидеть сам.", "Then he ran to the mirror. He wanted to see for himself."},
+    [32] = {"Помню даже след его босой лапы на плитке.", "I even remember his bare paw print on the tile."},
+    [33] = {"У дверей тебя ждёт такая же пыль.", "There's dust just like that by the door."},
+    [34] = {"В ней видны твои следы. Только в одну сторону.", "I can see your footprints in it. All going one way."},
+    [35] = {"Ещё можно повернуть обратно.", "There's still time to turn around."},
+    [36] = {"Я слышу, как звенит у тебя цепочка.", "I can hear that little chain of yours."},
+    [37] = {"Убери её под ворот. Целее будет.", "Tuck it under your collar. It'll be safer there."},
+    [38] = {"Вот я и снова говорю с тобой как отец.", "There I go, talking to you like a father again."},
+    [39] = {
         {"Теперь я вижу, сколько в тебе решимости.",
          "Будь весь мир против тебя, ты бы всё равно сделал ещё шаг.",
          "И всё-таки... Отступи, дитя. Даю слово, я тебя отпущу."},
@@ -133,6 +144,10 @@ end
 
 function BeforeDamageValues(value)
     resolvedDamage = value
+    if phaseTwoActive then
+        if value == 0 then Encounter.Call("PhaseTwoDefenseImpact","king") end
+        return
+    end
     if guarding and value == 0 then
         previousMissText = defensemisstext
         defensemisstext = "BLOCKED"
@@ -156,7 +171,7 @@ function BeginFinalDialogue()
 end
 
 function LandAsgoreCounter()
-    if counterStrike or landedHits >= 30 then return end
+    if counterStrike or landedHits >= phases.finaleAt then return end
     counterStrike = true
     Player.ForceAttack(1)
 end
@@ -169,9 +184,9 @@ function HandleAttack(attackstatus)
         return
     end
     if not timedOut then
-        landedHits = math.min(30, landedHits + 1)
-        exhausted = landedHits >= 20
-        if landedHits == 20 and Encounter.SaveAsgorePhaseCheckpoint then
+        landedHits = math.min(phases.finaleAt, landedHits + 1)
+        exhausted = landedHits >= phases.exhaustedAt
+        if landedHits == phases.exhaustedAt and Encounter.SaveAsgorePhaseCheckpoint then
             Encounter.Call("SaveAsgorePhaseCheckpoint", {counterStrike})
         end
     end
@@ -183,7 +198,7 @@ function HandleAttack(attackstatus)
     end
     guarding = false
     local turn = timedOut and 0 or landedHits
-    if turn == 30 then
+    if turn == phases.finaleAt then
         BeginFinalDialogue()
     else
         local entry = (turn == 1 and openingAfterDefeat) or (rematchSpeech and rematchSpeech[turn]) or lines[turn]
