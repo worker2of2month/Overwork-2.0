@@ -450,6 +450,7 @@ end
 
 local function beginSecondPhase(resume, hits, round)
     phaseTwoHits, phaseTwoRound = hits or 0, round or 1
+    phaseTwoFinalDefense = false
     phaseTwoSoulsActive = phaseTwoHits >= soulThreshold
     phaseTwoSoulStartRound = phaseTwoSoulsActive and phaseTwoRound or nil
     magic.enterPhaseTwo()
@@ -931,6 +932,17 @@ function EnemyDialogueStarting()
     end
 end
 
+local function startSecondDefense()
+    if pendingBurn > 0 then
+        burnTicksLeft, pendingBurn = burnTicksLeft + pendingBurn, 0
+        nextBurnTick = Time.time + 1
+    end
+    phaseTwoSpell=magic.rootSpell
+    nextwaves={"ASGORE_phase2_sixroots"}
+    wavetimer=math.huge
+    asgoreTauntedWave=magic.startPhase(nextwaves[1])
+end
+
 function EnemyDialogueEnding()
     if phaseTwo then
         if phaseTwoReply then
@@ -938,7 +950,13 @@ function EnemyDialogueEnding()
             return
         end
         phaseTwoInMenu=false
-        if phaseTwoHits>=hitGoal and (not phaseThreeBattle or phaseTwoRound > hitGoal) then
+        if not phaseThreeBattle and phaseTwoHits>=hitGoal then
+            phaseTwoFinalDefense, phaseTwoSoulsActive, phaseTwoRepeat = true, true, true
+            phaseTwoPattern, phaseTwoCounter, phaseTwoStagger = "finale", false, false
+            startSecondDefense()
+            return
+        end
+        if phaseThreeBattle and phaseTwoHits>=hitGoal and phaseTwoRound > hitGoal then
             extinguishPlayer()
             phaseTwo.finishDefense()
             return
@@ -950,14 +968,7 @@ function EnemyDialogueEnding()
             State("ACTIONSELECT")
             return
         end
-        if pendingBurn > 0 then
-            burnTicksLeft, pendingBurn = burnTicksLeft + pendingBurn, 0
-            nextBurnTick = Time.time + 1
-        end
-        phaseTwoSpell=magic.rootSpell
-        nextwaves={"ASGORE_phase2_sixroots"}
-        wavetimer=math.huge
-        asgoreTauntedWave=magic.startPhase(nextwaves[1])
+        startSecondDefense()
         return
     end
     finishMissSplit()
@@ -1060,6 +1071,17 @@ function DefenseEnding() --This built-in function fires after the defense round 
         phaseTwoSpell=nil
         setColdProtection(false)
         if completed then phaseTwoRound=phaseTwoRound+1 end
+        if phaseTwoFinalDefense then
+            if completed then
+                phaseTwoFinalDefense = false
+                extinguishPlayer()
+                phaseTwo.finishDefense()
+            else
+                startSecondDefense()
+                State("DEFENDING")
+            end
+            return
+        end
         if phaseThreeBattle and phaseTwoHits >= hitGoal and phaseTwoRound > hitGoal then
             extinguishPlayer()
             phaseTwo.finishDefense()

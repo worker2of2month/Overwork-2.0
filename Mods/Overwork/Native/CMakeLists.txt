@@ -259,12 +259,15 @@ if(BUILD_TESTING)
     add_test(NAME asgore_opening_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_opening_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 80000)
     set_tests_properties(asgore_opening_nohit PROPERTIES PASS_REGULAR_EXPRESSION "all 52 opening routes took zero damage")
+    add_test(NAME asgore_afterimage_orbit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_afterimage_orbit.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 3600)
+    set_tests_properties(asgore_afterimage_orbit PROPERTIES PASS_REGULAR_EXPRESSION "orbit defeated by Afterimage")
     add_test(NAME asgore_duets_nohit COMMAND UTPRmaster battle "${CMAKE_CURRENT_BINARY_DIR}/asgore_duets_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 45000)
-    set_tests_properties(asgore_duets_nohit PROPERTIES PASS_REGULAR_EXPRESSION "verified 26 late duet routes without damage")
+    set_tests_properties(asgore_duets_nohit PROPERTIES PASS_REGULAR_EXPRESSION "verified 28 late duet routes without damage")
     add_test(NAME asgore_phase_two_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_phase_two_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 50000)
-    set_tests_properties(asgore_phase_two_nohit PROPERTIES PASS_REGULAR_EXPRESSION "25 hits and 24 defenses without taking damage")
+    set_tests_properties(asgore_phase_two_nohit PROPERTIES PASS_REGULAR_EXPRESSION "25 hits and 25 defenses without taking damage")
     add_test(NAME asgore_barrier_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_barrier_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
     set_tests_properties(asgore_barrier_nohit PROPERTIES PASS_REGULAR_EXPRESSION "seven barrier defenses and soul absorption completed without taking damage")

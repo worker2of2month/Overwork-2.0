@@ -17,7 +17,10 @@ function CreateText(content, ...)
     if meter and not meterLabel and content == "" then meterLabel = text end
     if type(content) == "string" then
         local title = content:match("^%[font:uidialog%]%[instant%](.+)$")
-        if title then menuLabels[title] = text end
+        if title then
+            local spellName = title:match("^(.-) %(%d+ [^%)]+%)$")
+            menuLabels[spellName or title] = text
+        end
     end
     return text
 end
@@ -43,8 +46,8 @@ local function press(key)
     frame()
     frame()
 end
-local function waitFor(state)
-    local deadline = Time.frameCount + 1500
+local function waitFor(state, frames)
+    local deadline = Time.frameCount + (frames or 1500)
     while GetCurrentState() ~= state do
         assert(Time.frameCount < deadline, "waiting for "..state.." in "..GetCurrentState())
         if GetCurrentState() == "DIALOGRESULT" or GetCurrentState() == "ENEMYDIALOGUE" then
@@ -140,7 +143,7 @@ local function defend(spell, testHit, expectCounter)
             if spell=="scorch" then for i=1,14 do frame() end end
             actualHit(probe)
         end
-        local expectedDamage = {fire=6, root=10, trident=16}
+        local expectedDamage = {fire=13, root=16, trident=18}
         assert(Player.hp == startHP-expectedDamage[testHit] and Player.isHurting, "wrong damage for " .. testHit)
         probe.Remove()
     end
@@ -173,19 +176,29 @@ local function defend(spell, testHit, expectCounter)
     end
     if round==1 then assert(lanes[-48] and lanes[48] and not lanes[0], "breach left middle lane live") end
     if ring then ringOpenings[spell=="breach" and "breach" or "plain"]=largestAngularGap(seeds) end
+    local reward = 30 + (expectCounter and 45 or 0)
+    local expectedCharge = math.min(150, afterContacts + reward)
+    assert(AsgoreMagicCharge()==expectedCharge,
+           ("turn %d expected reward %d, had %d -> %d"):format(round,reward,afterContacts,AsgoreMagicCharge()))
     if expectCounter then
         assert(GetCurrentState()=="ASGORECOUNTER" and phaseTwoTarget==phaseTwoRingTarget)
         deliberateHits=deliberateHits+1
-        if deliberateHits < 25 then waitFor("ENEMYDIALOGUE") end
-        waitFor(deliberateHits == 25 and "ASGORESOULS" or "ACTIONSELECT")
+        if deliberateHits == 25 then
+            waitFor("DEFENDING")
+            assert(phaseTwoFinalDefense and phaseTwoPattern == "finale")
+            Wave[1].OnHit = function() end
+            waitFor("ASGORESOULS", 2400)
+            assert(expectedCharge + 30 < 150, "the HATE cap masks the finale reward")
+            assert(not phaseTwoFinalDefense and AsgoreMagicCharge()==expectedCharge+30)
+        else
+            waitFor("ENEMYDIALOGUE")
+            waitFor("ACTIONSELECT")
+        end
     else
         assert(GetCurrentState()=="ACTIONSELECT")
     end
-    local reward = 30 + (expectCounter and 45 or 0)
-    assert(AsgoreMagicCharge()==math.min(150,afterContacts+reward),
-           ("turn %d expected reward %d, had %d -> %d"):format(round,reward,afterContacts,AsgoreMagicCharge()))
     assert(phaseTwoHits==deliberateHits, "wrong number of manual and counter strikes")
-    assert(phaseTwoRound==round+1)
+    assert(phaseTwoRound==round+(deliberateHits == 25 and 2 or 1))
 end
 
 local replay = coroutine.create(function()
@@ -203,7 +216,10 @@ local replay = coroutine.create(function()
     cast(2,1); defend(nil,"root")  -- A hit consumes Counter.
     cast(3); defend("chain")     -- An unused shield lasts one defense.
     defend(nil,"root")
-    while phaseTwoRound<=12 do defend(nil) end
+    while phaseTwoRound<12 do defend(nil) end
+    cast(7,1)
+    assert(Player.hp==Player.maxhp, "Heal did not restore full health before the burn tests")
+    defend(nil)
     local cap=Player.maxhp
     defend(nil,"fire")
     assert(Player.maxhp==cap-1 and AsgoreMagicOptions(2)[4].available,"fire did not leave a burn")
@@ -233,8 +249,13 @@ local replay = coroutine.create(function()
     Player.hp = maxHP - 15
     cast(8)
     assert(Player.hp == maxHP - 7 and Player.maxhp == maxHP and mend().cooldown == 3)
+    -- Spend charge while Mend cools down so that both the last counter and
+    -- the following defense can pay their full reward without hitting the cap.
+    local wards = {[1]={5, "rime"}, [0]={3, "chain"}}
     for remaining = 2, 0, -1 do
-        defend(nil)
+        local ward = wards[remaining]
+        if ward then cast(ward[1]) end
+        defend(ward and ward[2])
         assert(mend().cooldown == remaining and mend().available == (remaining == 0))
         if remaining > 0 then
             charge = AsgoreMagicCharge()

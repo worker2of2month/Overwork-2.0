@@ -44,20 +44,18 @@ local replay = coroutine.create(function()
         waitFor("ATTACKING")
         for i = 1, 10 do tick() end
         press("Confirm")
-        if hit < 25 then
-            waitFor("DEFENDING")
-            assert(phaseTwoHits == hit and phaseTwoRound == hit and not phaseTwoStagger)
-            assert(phaseTwoSoulsActive == (hit > 15))
-            local routes = phaseTwoSoulsActive and duets or opening
-            drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, phaseTwoRound)
-            turns = turns + 1
-            waitFor("ACTIONSELECT")
-            drive = nil
-        end
+        waitFor("DEFENDING")
+        assert(phaseTwoHits == hit and phaseTwoRound == hit and not phaseTwoStagger)
+        assert(phaseTwoSoulsActive == (hit > 15) and phaseTwoFinalDefense == (hit == 25))
+        local routes = phaseTwoSoulsActive and duets or opening
+        drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, phaseTwoRound)
+        turns = turns + 1
+        waitFor(hit == 25 and "ASGORESOULS" or "ACTIONSELECT")
+        drive = nil
     end
     waitFor("ASGORESOULS")
-    assert(turns == 24 and phaseTwoHits == 25)
-    print("25 hits and 24 defenses without taking damage")
+    assert(turns == 25 and phaseTwoHits == 25)
+    print("25 hits and 25 defenses without taking damage")
     State("DONE")
 end)
 

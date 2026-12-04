@@ -4,7 +4,7 @@
 local routes = (function()
 @ASGORE_DUET_ROUTES@
 end)()
-local order = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave"}
+local order = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave","finale"}
 local nativeEnd = EndWave
 local startingHP = Player.hp
 local index, leader, frame = 1, 1, 0
@@ -16,9 +16,10 @@ function EndWave() done = true end
 local function begin()
     local pattern = order[index]
     local target = leader == 1 and "king" or "flower"
-    local round = 15 + index
+    local round = pattern == "finale" and 25 or 15 + index
     Encounter = {
         phaseTwoPattern=pattern, phaseTwoTarget=target, phaseTwoRound=round, phaseTwoRepeat=true, phaseTwoSoulsActive=true,
+        phaseTwoFinalDefense=pattern=="finale",
         Call=function(event, args)
             if event == "ResolveAsgoreMagicHit" then return args[2] end
         end
@@ -37,12 +38,16 @@ run = function()
     drive()
     update()
     if not done then return end
-    assert(frame >= 18 * 60 and frame <= 26 * 60, "late duet duration outside its 18–26 second window")
+    if order[index] == "finale" then
+        assert(frame >= 30 * 60 and frame <= 36 * 60, "unexpected final attack duration")
+    else
+        assert(frame >= 18 * 60 and frame <= 26 * 60, "late duet duration outside its 18–26 second window")
+    end
     cleanup()
     leader = leader + 1
     if leader > 2 then index, leader = index + 1, 1 end
     if index <= #order then begin(); return end
-    print("verified 26 late duet routes without damage")
+    print("verified 28 late duet routes without damage")
     nativeEnd()
 end
 

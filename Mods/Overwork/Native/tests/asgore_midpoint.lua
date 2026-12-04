@@ -133,13 +133,12 @@ local function readMidpoint()
     waitFor("ACTIONSELECT")
     for hit=16,25 do
         fight(true)
-        if hit<25 then
-            defend(hit,true)
-            waitFor("ACTIONSELECT")
-        end
+        defend(hit,true)
+        assert(phaseTwoFinalDefense == (hit==25))
+        if hit<25 then waitFor("ACTIONSELECT") end
     end
     waitFor("ASGORESOULS")
-    assert(phaseTwoHits==25 and defenses==11, "expected two empty turns and nine defenses after real hits")
+    assert(phaseTwoHits==25 and defenses==12, "expected two empty turns and ten defenses after real hits")
     while not phaseTwoRuinsReady do
         assert(GetCurrentState()=="ASGORESOULS", "another combat turn followed the tenth hit")
         Input.Confirm=Time.frameCount%2
@@ -156,7 +155,7 @@ local transition=EnteringState
 function EnteringState(nextState,oldState)
     transition(nextState,oldState)
     if midpointCase=="resume" and nextState=="DONE" then
-        assert(phaseTwoHits==25 and phaseTwoRuinsReady and defenses==11)
+        assert(phaseTwoHits==25 and phaseTwoRuinsReady and defenses==12)
         print("completed the ending with ten new strikes from the saved midpoint")
     end
 end

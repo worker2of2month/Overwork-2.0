@@ -482,7 +482,8 @@ local function recordWave()
     assert(not activeSoul, "soul controls outlived their attack")
     local expectedSouls = {
         roots={"cyan"}, ring={"orange"}, echo={"cyan","orange"}, hedge={"purple"},
-        bloom={"yellow"}, volley={"green"}, vents={"orange"}, scythes={"blue"}, weave={"purple"}
+        bloom={"yellow"}, volley={"green"}, vents={"orange"}, scythes={"blue"}, weave={"purple"},
+        finale={"green","orange","cyan","blue"}
     }
     expectedSouls.switchback,expectedSouls.iris,expectedSouls.fuse,expectedSouls.afterimage =
         {"purple"},{"cyan"},{"yellow"},{"cyan","orange"}
@@ -540,15 +541,18 @@ local function observeDefense()
     local wave = assert(Wave[1])
     if activeWave == wave then return end
     recordWave()
-    assert(wave.scriptname == "ASGORE_phase2_sixroots" and names[phaseTwoPattern])
+    assert(wave.scriptname == "ASGORE_phase2_sixroots" and (names[phaseTwoPattern] or phaseTwoPattern=="finale"))
     assert(phaseTwoRound == lastRound + 1, "defense counter skipped or repeated a turn")
     lastRound = phaseTwoRound
     defendedTarget = aimedTarget or (lastRound%2==1 and "king" or "flower")
     assert(phaseTwoTarget==defendedTarget, "FIGHT target or non-attack fallback diverged from the played pattern")
-    assert(expectedHits < winningHits, "a defense started after the finishing blow")
     local deck = phaseTwoSoulsActive and soulDeck or baseDeck
     local index = phaseTwoSoulsActive and lastRound - assert(soulStart) or lastRound - 1
-    assert(phaseTwoPattern==deck[index % #deck + 1], "wrong phase rotation at defense "..lastRound)
+    if expectedHits == winningHits then
+        assert(phaseTwoFinalDefense and phaseTwoPattern=="finale")
+    else
+        assert(not phaseTwoFinalDefense and phaseTwoPattern==deck[index % #deck + 1], "wrong phase rotation at defense "..lastRound)
+    end
     assert(phaseTwoHits == expectedHits, "a missed or unconfirmed strike advanced the counter")
     defenses = defenses + 1
     activeWave, currentProjectiles, pattern, geometry = wave, {}, phaseTwoPattern,
@@ -756,9 +760,9 @@ local replay = coroutine.create(function()
         end
         -- Both an early, deliberately pressed strike and a central strike count.
         attack(target, hit % 3 == 1 and 2 or (hit % 3 == 2 and 26 or 34))
+        waitFor("DEFENDING")
+        assert(phaseTwoSoulsActive==(hit>15), "the threshold strike changed the defense already selected")
         if hit < winningHits then
-            waitFor("DEFENDING")
-            assert(phaseTwoSoulsActive==(hit>15), "the threshold strike changed the defense already selected")
             waitFor("ACTIONSELECT")
             assert(phaseTwoHits == hit)
             assert(phaseTwoSoulsActive==(hit>=15), "wrong phase on return to the menu")
@@ -865,7 +869,7 @@ function EnteringState(next, old)
     finished = true
     assert(phaseTwoHits == winningHits and expectedHits == winningHits)
     local extraDefenses = route == "mixed" and 2 or (route=="asgore" and 1 or 0)
-    local expectedDefenses = winningHits - 1 + extraDefenses
+    local expectedDefenses = winningHits + extraDefenses
     assert(defenses == expectedDefenses, "missed defense or extra defense at the ending")
     local expectedAsgore = route == "asgore" and winningHits or (route == "flowey" and 0 or 13)
     assert(contacts[1] == expectedAsgore and contacts[2] == winningHits-expectedAsgore)
@@ -900,6 +904,6 @@ function EnteringState(next, old)
         assert(Player.hp > 0, "ordinary controls failed to survive all target variants")
         print(("vulnerable movement replay: %d damage over %d defenses"):format(damageTaken, defenses))
     end
-    print(("%d confirmed hits: %s, %d/%d, %d distinct target variants, no final defense"):format(
+    print(("%d confirmed hits: %s, %d/%d, %d distinct target variants, final defense completed"):format(
           expectedHits, route, contacts[1], contacts[2], variants))
 end

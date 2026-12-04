@@ -299,6 +299,42 @@ function opening.bloom(a, kingFirst, repeatTurn)
     end
 end
 
+-- The cold ash settles against each plate. Once every seam shuts, walking
+-- shakes the ash loose until the blue floor fades.
+local function settlingPlates(a, lead, hold)
+    local ash = {102, 207, 238}
+    for row = -1, 1 do
+        for col = -2, 2 do
+            local seam = a.place("px", col * 55, row * 48 - 19, 0, lead + hold,
+                function(o, t)
+                    local settled = math.min(1, t / lead)
+                    o.p.MoveTo(o.x, o.y + 24 * (1 - settled)^2)
+                    o.p.sprite.Scale(12 + 39 * settled, t >= lead and 3 or 1)
+                    o.p.sprite.alpha = t >= lead and 0.76 or 0.26 + 0.4 * settled
+                end)
+            seam.p.sprite.color32 = ash
+        end
+    end
+    local stillTime, stopped = 0, false
+    local plate = a.place("px", 0, 0, lead, hold, function()
+        if Player.isMoving then
+            stillTime = 0
+        else
+            stillTime = stillTime + Time.dt
+            if stillTime >= 0.22 then stopped = true end
+        end
+    end, "root")
+    plate.p.sprite.Scale(276, 144)
+    plate.p.sprite.color32 = ash
+    plate.p.SetVar("barrierStroke", "still")
+    plate.previewAt, plate.liveAlpha = plate.start, 0.16
+    Audio.PlaySound("Warning", 0.29)
+    a.wait(lead)
+    Audio.PlaySound("hammerhit", 0.39)
+    a.wait(hold + 0.12)
+    return stopped
+end
+
 function opening.afterimage(a, kingFirst, repeatTurn)
     local trail = {}
     for i = 1, 4 do
@@ -314,23 +350,39 @@ function opening.afterimage(a, kingFirst, repeatTurn)
     end
     flower(a)
     a.recall()
+    local firstStop = settlingPlates(a, repeatTurn and 0.92 or 1.08, 0.43)
+
+    -- Release the marks in pairs. Give the rematch seeds time to travel the
+    -- whole recorded route before making the floor settle again.
+    local retraceTime = 0
     if repeatTurn then a.retrace(trail) end
     for i = 1, 4 do
         local mark = trail[kingFirst and i or 5-i]
-        a.footprint(mark, 1.02 + (i - 1) * 0.58)
+        a.footprint(mark, i <= 2 and 0.95 + (i-1)*0.43 or 2.71 + (i-3)*0.43)
+        if repeatTurn and i > 1 then
+            local previous = trail[kingFirst and i-1 or 6-i]
+            local dx, dy = mark.x - previous.x, mark.y - previous.y
+            retraceTime = retraceTime + math.max(0.35, math.sqrt(dx*dx + dy*dy) / 170)
+        end
     end
-    a.wait(1.82)
+    a.wait(1.71)
     king(a)
-    bell(a, trail[1].x, trail[1].y, trail[1].x > 0 and pi or 0)
-    a.wait(2.05)
+    local source = trail[kingFirst and 2 or 3]
+    bell(a, source.x, source.y, source.x > 0 and pi or 0)
+    a.wait(math.max(3.43, retraceTime + 1.14 - 1.71))
     flower(a)
-    a.root(true, trail[3].y)
+    local secondStop = settlingPlates(a, kingFirst and 0.90 or 1.04, repeatTurn and 0.54 or 0.43)
+    local last = trail[kingFirst and 4 or 1]
+    a.root(kingFirst, kingFirst and last.y or last.x)
     a.wait(1.22)
     king(a)
     a.spears({trail[2].x,trail[4].x}, false, 1, 0.94)
-    a.wait(1.47)
-    ricochet(a, kingFirst and -1 or 1, -1)
-    a.wait(3.56)
+    a.wait(2.45)
+    if not firstStop and not secondStop then
+        for pulse = 1, 8 do
+            if settlingPlates(a, 0.75, 0.43) then break end
+        end
+    end
 end
 
 function opening.volley(a, kingFirst, repeatTurn)

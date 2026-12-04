@@ -1,6 +1,6 @@
 -- Gold lanes and translucent projectiles preview their own geometry before a strike.
 local path = "asgore_phase2/"
-local pattern = Encounter.phaseTwoPattern or "roots"
+local pattern = Encounter.phaseTwoFinalDefense and "finale" or Encounter.phaseTwoPattern or "roots"
 local repeatedDuet = Encounter.phaseTwoRepeat and pattern
 local spell = Encounter.phaseTwoSpell
 local breach, anchor, chain = spell == "breach", spell == "anchor", spell == "chain"
@@ -13,7 +13,7 @@ local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/se
 local gold, pale = {245, 196, 105}, {178, 248, 201}
 local round = Encounter.phaseTwoRound
 local barrier = Encounter.phaseThreeBattle
-local tier = barrier and 5 or (round and math.min(5, math.ceil(round / 4)) or Encounter.attackTier or 1)
+local tier = (barrier or Encounter.phaseTwoFinalDefense) and 5 or (round and math.min(5, math.ceil(round / 4)) or Encounter.attackTier or 1)
 local reprise = barrier or (round or 1) > 10
 
 local function hint(key)
@@ -620,6 +620,10 @@ end
 
 local withSouls = Encounter.phaseTwoSoulsActive == true
 local attacks = withSouls and require("PhaseTwoDuets") or require("PhaseTwoOpening")
+local damage = {trident = 16, fire = 6, root = 10, recovery = 0.85}
+if Encounter.phaseTwoFinalDefense or (not barrier and not withSouls) then
+    damage = {trident = 18, fire = 13, root = 16, recovery = 0.54}
+end
 local moves = {
     place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
     diagonal = diagonal, crossfire = crossfire,
@@ -661,7 +665,11 @@ local attack = coroutine.create(function()
     cue(kingFirst and "king" or "flower", 1.0)
     wait(stagger and 0.90 or 0.48)
     if stagger then hint(pattern) end
-    attacks[pattern](moves, kingFirst, secondLap)
+    if Encounter.phaseTwoFinalDefense then
+        require("PhaseTwoFinale")(moves, kingFirst)
+    else
+        attacks[pattern](moves, kingFirst, secondLap)
+    end
     if barrier then
         local score = require("BarrierScores")
         score.coda(moves, math.min(round, #score.scores))
@@ -770,15 +778,16 @@ function OnHit(projectile)
     end
     local spearHit = danger == "trident"
     local fireHit = danger == "fire"
-    local base = spearHit and 16 or (fireHit and 6 or 10)
+    local base = damage[danger] or damage.root
+    local recovery = damage.recovery
     local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
     local before = Player.hp
-    Player.Hurt(amount, 0.85, false, true)
+    Player.Hurt(amount, recovery, false, true)
     if spearHit and Player.isHurting then
-        Encounter.Call("AddAsgoreHate", {0.85, "trident", amount / base})
+        Encounter.Call("AddAsgoreHate", {recovery, "trident", amount / base})
     elseif fireHit and Player.isHurting and Player.hp < before then
         Encounter.Call("IgnitePlayer")
-        Encounter.Call("AddAsgoreHate", {0.85, "fire", amount / base})
+        Encounter.Call("AddAsgoreHate", {recovery, "fire", amount / base})
     end
 end
 
