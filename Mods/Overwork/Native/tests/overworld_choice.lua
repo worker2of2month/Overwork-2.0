@@ -79,5 +79,26 @@ function EventPage1()
     inputs({[145]={Confirm=true}})
     General.SetChoice({"[font:sans]Я\nЁ", "A\nB[func:CheckGlyphs]"}, "", true)
     assert(checked and lastChoice == 0)
+
+    local function checkQuestion(markup, questionColor, starColor)
+        local sampled = false
+        function OnTextAdvance(text, finished)
+            if finished then return end
+            local glyphs = text.GetLetters()
+            for index, expected in pairs({[1] = starColor, [3] = questionColor}) do
+                local rgb = glyphs[index].color32
+                assert(rgb[1] == expected[1] and rgb[2] == expected[2] and rgb[3] == expected[3],
+                       "incorrect choice question or asterisk color")
+            end
+            sampled = true
+        end
+        inputs({[2]={Cancel=true}, [6]={Confirm=true}})
+        General.SetChoice({"Y", "N"}, markup .. "Я?")
+        assert(sampled)
+    end
+    local red, white = {255,0,0}, {255,255,255}
+    checkQuestion("", white, white)
+    checkQuestion("[novoice][color:ff0000]", red, red)
+    checkQuestion("[color:ff0000][starcolor:00ff00]", red, {0,255,0})
     print("choice typing, two columns, Cyrillic and both chest branches verified")
 end

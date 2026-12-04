@@ -1,0 +1,100 @@
+map "SmallShock" "Overwork" 1 1
+bounds 800 480
+entry 56 156 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "ashlar 1" "castle_passages/ashlar.png" 120 296 128 66 0 0 -12
+image "ashlar 2" "castle_passages/ashlar.png" 248 296 128 66 0 0 -12
+image "ashlar 3" "castle_passages/ashlar.png" 376 296 128 66 0 0 -12
+image "ashlar 4" "castle_passages/ashlar.png" 504 296 128 66 0 0 -12
+image "ashlar 5" "castle_passages/ashlar.png" 632 296 72 66 0 0 -12
+image "ashlar 6" "castle_passages/ashlar.png" 120 362 128 66 0 0 -12
+image "ashlar 7" "castle_passages/ashlar.png" 248 362 128 66 0 0 -12
+image "ashlar 8" "castle_passages/ashlar.png" 376 362 128 66 0 0 -12
+image "ashlar 9" "castle_passages/ashlar.png" 504 362 128 66 0 0 -12
+image "ashlar 10" "castle_passages/ashlar.png" 632 362 72 66 0 0 -12
+image "sluice-mouth 11" "castle_passages/sluice-mouth.png" 308 298 180 152 0 0 -10
+image "Shutter chain and drive shaft" "castle_passages/sluice-hoist.png" 342 262 308 156 0 0 -1
+image "stone 12" "castle_passages/stone.png" 0 120 174 92 0 0 -7
+image "stone 13" "castle_passages/stone.png" 120 92 584 208 0 0 -7
+image "stone 14" "castle_passages/stone.png" 676 122 124 82 0 0 -7
+image "hairline 15" "castle_passages/hairline.png" 50 154 48 28 0 0 -4
+image "crack 16" "castle_passages/crack.png" 414 202 50 22 0 0 -4
+image "hairline 17" "castle_passages/hairline.png" 580 96 48 28 0 0 -4
+image "nick 18" "castle_passages/nick.png" 388 156 60 26 0 0 -4
+image "hairline 19" "castle_passages/hairline.png" 350 98 48 28 0 0 -4
+image "hairline 20" "castle_passages/hairline.png" 268 250 48 28 0 0 -4
+image "nick 21" "castle_passages/nick.png" 146 152 60 26 0 0 -4
+image "hairline 22" "castle_passages/hairline.png" 152 214 48 28 0 0 -4
+image "nick 23" "castle_passages/nick.png" 742 152 60 26 0 0 -4
+wall 704 92 704 122
+image "stone-edge 24" "castle_passages/stone-edge.png" 702 92 4 30 0 0 -5
+wall 704 204 704 300
+image "stone-edge 25" "castle_passages/stone-edge.png" 702 204 4 96 0 0 -5
+portal 794 122 794 204 "castle_drain_stair" 56 370 6 0 0
+wall 704 204 800 204
+image "stone-edge 26" "castle_passages/stone-edge.png" 704 202 96 4 0 0 -5
+wall 0 212 120 212
+image "stone-edge 27" "castle_passages/stone-edge.png" 0 210 120 4 0 0 -5
+wall 120 300 704 300
+image "stone-edge 28" "castle_passages/stone-edge.png" 120 298 584 4 0 0 -5
+wall 120 92 704 92
+image "wall-course 29" "castle_passages/wall-course.png" 120 48 128 44 0 0 -6
+image "wall-course 30" "castle_passages/wall-course.png" 248 48 128 44 0 0 -6
+image "wall-course 31" "castle_passages/wall-course.png" 376 48 128 44 0 0 -6
+image "wall-course 32" "castle_passages/wall-course.png" 504 48 128 44 0 0 -6
+image "wall-course 33" "castle_passages/wall-course.png" 632 48 72 44 0 0 -6
+wall 0 120 120 120
+image "wall-course 34" "castle_passages/wall-course.png" 0 76 120 44 0 0 -6
+wall 704 122 800 122
+image "wall-course 35" "castle_passages/wall-course.png" 704 78 96 44 0 0 -6
+portal 6 120 6 212 "castle_spillway" 730 148 4 0 0
+wall 120 92 120 120
+image "stone-edge 36" "castle_passages/stone-edge.png" 118 92 4 28 0 0 -5
+wall 120 212 120 300
+image "stone-edge 37" "castle_passages/stone-edge.png" 118 212 4 88 0 0 -5
+image "South sluice pier" "castle_passages/channel-pier.png" 244 92 68 104 0 0 0 "" 0
+wall 244 92 244 196
+wall 244 196 312 196
+wall 312 196 312 92
+wall 312 92 244 92
+restore-obstacle 4 244 92 244 196 312 196 312 92
+image "North sluice pier" "castle_passages/channel-pier.png" 438 180 82 120 0 0 0 "" 0
+wall 438 180 438 300
+wall 438 300 520 300
+wall 520 300 520 180
+wall 520 180 438 180
+restore-obstacle 4 438 180 438 300 520 300 520 180
+actor "SluiceBars" "none" 398 308 1 0 0
+image "SluiceBars" "castle_passages/sluice-bars.png" 398 308 112 70 0.5 0 -8
+image "Wheel and reduction gear" "castle_passages/handwheel.png" 552 248 100 80 0 0 0 "" 0
+actor "SluiceWheel" "SluiceWorks" 600 251 1 0 2 1 0 2 0
+actorbox "SluiceWheel" 21 0 0 7 43 0 0 7
+actor "WaterGauge" "SluiceWorks" 252 291 1 0 2 0 0 1 0
+actorbox "WaterGauge" 21 0 0 3 12 0 0 3
+animator "WaterGauge" 0 "Level0" "Level0"
+clip "WaterGauge" "Level0" 1 1 "Overworld/CastleWorks/Gauge/00"
+clip "WaterGauge" "Level1" 1 1 "Overworld/CastleWorks/Gauge/01"
+clip "WaterGauge" "Level2" 1 1 "Overworld/CastleWorks/Gauge/02"
+clip "WaterGauge" "Level3" 1 1 "Overworld/CastleWorks/Gauge/03"
+actor "FeedValve" "SluiceWorks" 186 251 1 0 1 1 0
+actorbox "FeedValve" 21 0 0 6 18 0 0 6
+image "FeedValve" "castle_passages/feed-valve.png" 186 251 44 56 0.5 0 0 "" 0
+actor "BleedLever" "SluiceWorks" 366 251 1 0 1 1 0
+actorbox "BleedLever" 21 0 0 6 16 0 0 6
+image "BleedLever" "castle_passages/bleed-lever.png" 366 251 44 56 0.5 0 0 "" 0
+actor "SluiceGate" "SluiceWorks" 718 122 1 0 1 1 0
+actorbox "SluiceGate" 21 0 0 41 7 0 0 41
+image "SluiceGate" "castle_passages/latch-gate.png" 718 122 32 96 0.5 0 0 "" 0
+actor "GaugeStream" "none" 398 299 -2 0 0
+image "GaugeStream" "castle_passages/fall.png" 398 299 50 73 0.5 0 -9
+actortransform "GaugeStream" 1.041667 0.651786 0 0 0 0 0 0
+animator "GaugeStream" 0 "Flow" "Flow"
+clip "GaugeStream" "Flow" 0.09 16 "Overworld/CastleWorks/Cascade/00" "Overworld/CastleWorks/Cascade/01" "Overworld/CastleWorks/Cascade/02" "Overworld/CastleWorks/Cascade/03" "Overworld/CastleWorks/Cascade/04" "Overworld/CastleWorks/Cascade/05" "Overworld/CastleWorks/Cascade/06" "Overworld/CastleWorks/Cascade/07" "Overworld/CastleWorks/Cascade/08" "Overworld/CastleWorks/Cascade/09" "Overworld/CastleWorks/Cascade/10" "Overworld/CastleWorks/Cascade/11" "Overworld/CastleWorks/Cascade/12" "Overworld/CastleWorks/Cascade/13" "Overworld/CastleWorks/Cascade/14" "Overworld/CastleWorks/Cascade/15"

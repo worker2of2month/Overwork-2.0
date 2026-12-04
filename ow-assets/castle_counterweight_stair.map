@@ -1,0 +1,43 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 320 370 2
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Masonry" "castle_depths/castle_counterweight_stair.png" 0 0 640 480 0 0 -3
+image "iron_lamp 1" "castle_depths/iron_lamp.png" 366 172 18 44 0 0 -2 "" 0
+actor "iron_lamp 1" "CastleBrazier" 375 172 -2 0 1 0 0
+animator "iron_lamp 1" 0 "Fire" "Fire"
+clip "iron_lamp 1" "Fire" 0.095 10 "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03" "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09"
+image "iron_lamp 2" "castle_depths/iron_lamp.png" 502 366 18 44 0 0 -2 "" 0
+actor "iron_lamp 2" "none" 511 366 1 0 0 0
+animator "iron_lamp 2" 0 "Fire" "Fire"
+clip "iron_lamp 2" "Fire" 0.125 10 "Overworld/Brazier/03" "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09" "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02"
+wall 240 484 400 484
+wall 400 484 400 358
+wall 400 358 550 358
+wall 550 358 550 230
+wall 550 230 198 230
+wall 198 230 198 176
+wall 198 176 604 176
+wall 604 176 604 158
+wall 604 158 640 158
+wall 640 158 640 80
+wall 640 80 146 80
+wall 146 80 146 106
+wall 146 106 98 106
+wall 98 106 98 290
+wall 98 290 462 290
+wall 462 290 462 306
+wall 462 306 240 306
+wall 240 306 240 484
+actor "Counterweight" "CastleDepthsInspect" 156 290 1 0 1 1 0
+actorbox "Counterweight" 21 0 0 0 40 0 0 4
+portal 240 474 400 474 "castle_soul_vestibule" 480 85 8 0 0
+portal 632 158 632 80 "castle_infirmary" 64 128 6 0 0

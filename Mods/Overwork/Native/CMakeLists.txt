@@ -156,7 +156,7 @@ if(BUILD_TESTING)
         add_test(NAME ${mode}_api COMMAND UTPRmaster ${mode} "${CMAKE_CURRENT_SOURCE_DIR}/tests/${mode}.lua" --frames 180)
     endforeach()
     set(projectile_test_mod "${CMAKE_CURRENT_BINARY_DIR}/projectile-test-mod")
-    foreach(asset IN ITEMS Lua/Monsters/Asgore.lua Sprites/asgoreempty.png Sprites/asgore_phase1/attack/trident_horizontal.png)
+    foreach(asset IN ITEMS Lua/Monsters/Asgore.lua Lua/Libraries/AsgorePhases.lua Sprites/asgoreempty.png Sprites/asgore_phase1/attack/trident_horizontal.png)
         configure_file("../${asset}" "${projectile_test_mod}/${asset}" COPYONLY)
     endforeach()
     configure_file(tests/waves/test_projectiles.lua "${projectile_test_mod}/Lua/Waves/test_projectiles.lua" COPYONLY)
@@ -204,13 +204,21 @@ if(BUILD_TESTING)
     add_test(NAME asgore_shadow COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_shadow.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_tridentshadow --frames 7000)
     set_tests_properties(asgore_shadow PROPERTIES PASS_REGULAR_EXPRESSION "stationary, alternating and sweeping shadows verified")
+    add_test(NAME asgore_volley_direction COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_volley_direction.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 30)
+    set_tests_properties(asgore_volley_direction PROPERTIES PASS_REGULAR_EXPRESSION "fireball directions match their warning arrows")
+    foreach(pattern IN ITEMS firewheel starburst kiln vise)
+        add_test(NAME asgore_forge_${pattern} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_forge_practice.lua"
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --attack-tier 1 --frames 11000)
+        set_tests_properties(asgore_forge_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "verified five tiers of ASGORE_phase1_${pattern}")
+    endforeach()
     foreach(pattern IN ITEMS ricochet bellows brand toll cavein drag)
         add_test(NAME asgore_tired_${pattern} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_tired.lua"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --frames 11000)
         set_tests_properties(asgore_tired_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "completed five phase 1.5 variants of ASGORE_phase1_${pattern}")
     endforeach()
     add_test(NAME asgore_rounds COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rounds.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 10300)
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 14500)
     set_tests_properties(asgore_rounds PROPERTIES PASS_REGULAR_EXPRESSION "survived the phase 1 deck through FIGHT")
     add_test(NAME asgore_progression COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_progression.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 65000)
@@ -219,7 +227,7 @@ if(BUILD_TESTING)
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
     add_test(NAME asgore_sixroots COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
-    set_tests_properties(asgore_sixroots PROPERTIES PASS_REGULAR_EXPRESSION "twenty confirmed hits: mixed, 10/10")
+    set_tests_properties(asgore_sixroots PROPERTIES PASS_REGULAR_EXPRESSION "25 confirmed hits: mixed, 13/12")
     set(phase_two_replay "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${phase_two_replay}")
     file(READ "${phase_two_replay}" replay_script)
@@ -229,7 +237,7 @@ if(BUILD_TESTING)
             "phaseTwoTestTarget = '${target}'\n${replay_script}")
         add_test(NAME asgore_sixroots_${target} COMMAND UTPRmaster encounter "${replay}"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
-        set_tests_properties(asgore_sixroots_${target} PROPERTIES PASS_REGULAR_EXPRESSION "twenty confirmed hits: ${target},")
+        set_tests_properties(asgore_sixroots_${target} PROPERTIES PASS_REGULAR_EXPRESSION "25 confirmed hits: ${target},")
     endforeach()
     foreach(phase IN ITEMS 1 1.5 2)
         add_test(NAME asgore_debug_phase_${phase} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_debug_phase.lua"
@@ -512,6 +520,14 @@ if(BUILD_TESTING)
         add_test(NAME castle_audience_and_retry COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
             "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/castle.cmake)
+    endif()
+    if(EXISTS "${utpr_game_root}/../ow-assets/castle_barrier_chamber.map")
+        add_test(NAME castle_epilogue_walk COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+            "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/epilogue_walk.cmake)
+        add_test(NAME epilogue_camp_save COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+            "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/camp_save.cmake)
     endif()
     add_test(NAME checkpoint_respawn COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR} "-DGAME_DEFAULT=${utpr_game_root}/Default"

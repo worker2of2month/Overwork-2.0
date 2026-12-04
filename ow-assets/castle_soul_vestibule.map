@@ -1,0 +1,58 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 64 160 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Masonry" "castle_depths/castle_soul_vestibule.png" 0 0 640 480 0 0 -3
+image "iron_lamp 1" "castle_depths/iron_lamp.png" 156 294 18 44 0 0 -2 "" 0
+actor "iron_lamp 1" "CastleBrazier" 165 294 -2 0 1 0 0
+animator "iron_lamp 1" 0 "Fire" "Fire"
+clip "iron_lamp 1" "Fire" 0.095 10 "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03" "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09"
+image "iron_lamp 2" "castle_depths/iron_lamp.png" 288 294 18 44 0 0 -2 "" 0
+actor "iron_lamp 2" "none" 297 294 1 0 0 0
+animator "iron_lamp 2" 0 "Fire" "Fire"
+clip "iron_lamp 2" "Fire" 0.125 10 "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09" "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03"
+image "bench 3" "castle_depths/bench.png" 352 224 68 32 0 0 0 "" 0
+image "bench 4" "castle_depths/bench.png" 482 224 64 32 0 0 0 "" 0
+image "suitcase 5" "castle_depths/travelling-chest.png" 158 240 30 36 0 0 0 "" 0
+image "suitcase 6" "castle_depths/narrow-clasped-case.png" 148 228 26 36 0 0 0 "" 0
+wall 0 216 144 216
+wall 144 216 144 274
+wall 144 274 316 274
+wall 316 274 316 246
+wall 316 246 576 246
+wall 576 246 576 136
+wall 576 136 540 136
+wall 540 136 540 -4
+wall 540 -4 420 -4
+wall 420 -4 420 108
+wall 420 108 122 108
+wall 122 108 122 130
+wall 122 130 0 130
+wall 0 130 0 216
+wall 352 240 420 240
+wall 420 240 420 228
+wall 420 228 352 228
+wall 352 228 352 240
+restore-obstacle 4 352 240 420 240 420 228 352 228
+wall 482 240 546 240
+wall 546 240 546 228
+wall 546 228 482 228
+wall 482 228 482 240
+restore-obstacle 4 482 240 546 240 546 228 482 228
+wall 148 262 182 262
+wall 182 262 182 236
+wall 182 236 148 236
+wall 148 236 148 262
+restore-obstacle 4 148 262 182 262 182 236 148 236
+actor "ShelterLock" "CastleDepthsInspect" 230 276 1 0 1 1 0
+actorbox "ShelterLock" 21 0 0 0 34 0 0 4
+portal 8 216 8 130 "castle_lower_spillway" 576 150 4 0 0
+portal 420 8 540 8 "castle_counterweight_stair" 320 370 2 0 0

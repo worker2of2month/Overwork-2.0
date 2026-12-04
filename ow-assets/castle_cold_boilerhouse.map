@@ -1,0 +1,61 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 52 138 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Cold Boiler House" "castle_cold_boilerhouse.png" 0 0 640 480 0 0 -40
+image "cold_boilerhouse-boiler_floor" "castle_lower_works/cold_boilerhouse-boiler_floor.png" 0 0 580 224 0 0 -39
+image "cold_boilerhouse-firebox_50" "castle_lower_works/cold_boilerhouse-firebox_50.png" 96 200 102 172 0 0 -38
+image "cold_boilerhouse-firebox_110" "castle_lower_works/cold_boilerhouse-firebox_110.png" 216 200 140 172 0 0 -37
+image "cold_boilerhouse-firebox_195" "castle_lower_works/cold_boilerhouse-firebox_195.png" 386 200 118 172 0 0 -36
+image "cold_boilerhouse-overturned_cart" "castle_lower_works/cold_boilerhouse-overturned_cart.png" 218 124 146 64 0 0 -35
+image "cold_boilerhouse-stair_and_valve" "castle_lower_works/cold_boilerhouse-stair_and_valve.png" 440 20 108 302 0 0 -34
+image "small_lamp" "castle_lower_works/small_lamp.png" 66 258 18 26 0 0 -33
+
+wall 0 170 72 170
+wall 72 170 72 210
+wall 72 210 130 210
+wall 130 210 130 224
+wall 130 224 518 224
+wall 518 224 518 194
+wall 518 194 578 194
+wall 578 194 578 78
+wall 578 78 522 78
+wall 522 78 522 20
+wall 522 20 438 20
+wall 438 20 438 76
+wall 438 76 124 76
+wall 124 76 124 108
+wall 124 108 0 108
+wall 0 108 0 170
+wall 98 220 194 220
+wall 194 220 194 202
+wall 194 202 98 202
+wall 98 202 98 220
+restore-obstacle 4 98 220 194 220 194 202 98 202
+wall 218 220 352 220
+wall 352 220 352 202
+wall 352 202 218 202
+wall 218 202 218 220
+restore-obstacle 4 218 220 352 220 352 202 218 202
+wall 388 220 500 220
+wall 500 220 500 202
+wall 500 202 388 202
+wall 388 202 388 220
+restore-obstacle 4 388 220 500 220 500 202 388 202
+wall 258 164 322 164
+wall 322 164 318 136
+wall 318 136 260 136
+wall 260 136 258 164
+restore-obstacle 4 258 164 322 164 318 136 260 136
+actor "CoalCart" "LowerCastleInspect" 290 134 1 0 1 1 0
+actorbox "CoalCart" 21 0 0 0 28 0 0 4
+portal 12 170 12 108 "castle_lower_cistern" 576 138 4 0 0
+portal 438 30 522 30 "castle_lift_shaft" 184 394 2 0 0

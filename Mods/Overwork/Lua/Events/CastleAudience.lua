@@ -1,9 +1,29 @@
 local voice = "[voice:v_fluffybuns]"
-local meetingX, meetingY = 320, 220
+local meetingX, meetingY = 320, 360
 
-local function speak(lines, atTop)
-    for i, line in ipairs(lines) do lines[i] = voice .. line end
-    General.SetDialog(lines, false, nil, atTop or false)
+local returns = {
+    {
+        ru = {"Ты замёрз, дитя? У тебя руки дрожат.", "Я только потянулся к застёжке. Хотел дать тебе свой плащ."},
+        en = {"Are you cold, child? Your hands are shaking.", "I was only reaching for the clasp. I wanted to give you my cloak."},
+        faces = {"attentive", "wistful"}
+    }, {
+        ru = {"Вон у окна я растил золотые цветы. Хочешь, расскажу?", "Ты даже головы не повернул. Так и смотришь на мои руки."},
+        en = {"I used to grow golden flowers by that window. Shall I tell you about them?", "You didn't even turn your head. You're still watching my hands."},
+        faces = {"wistful", "stern"}
+    }, {
+        ru = {"Подожди у двери. Хотя бы пока я говорю.", "Слышишь этот стук? Это мой каблук. Я и не заметил, что отступил."},
+        en = {"Wait by the door. At least let me finish speaking.", "Hear that knock? My heel. I didn't even feel myself step back."},
+        faces = {"stern", "downcast"}
+    }
+}
+
+local function speak(lines, expressions, atTop)
+    local portraits = {}
+    for i, line in ipairs(lines) do
+        lines[i] = voice .. line
+        portraits[i] = "Asgore/" .. expressions[i]
+    end
+    General.SetDialog(lines, true, portraits, atTop or false)
 end
 
 local function glideCamera(targetY, seconds)
@@ -35,6 +55,83 @@ local function beginBattle()
     General.SetBattle("Encounter Asgore", "fast", true)
 end
 
+local function approachCameraY(kingY, playerY)
+    -- Center the space from the child's feet to the top of the king's cloak.
+    return math.max(0, (playerY + kingY + 132 - 480) / 2)
+end
+
+local function walkTowardKing(distance)
+    local king = Event.GetPosition("Asgore")
+    Event.MoveToPoint("Player", king[1], king[2] - distance, false, false)
+    repeat
+        General.Wait(1)
+        Misc.cameraY = approachCameraY(king[2], Event.GetPosition("Player")[2])
+    until not Event.IsMoving("Player")
+end
+
+local function approach(deaths, russian)
+    glideCamera(approachCameraY(meetingY, Event.GetPosition("Player")[2]), 0.6)
+    local speed = Event.GetSpeed("Player")
+    Event.SetSpeed("Player", speed * (1 + deaths * 0.18))
+    walkTowardKing(148 + deaths * 18)
+    if deaths > 0 then
+        -- His feet move north, but he keeps his eyes on the child.
+        Event.SetAnimHeader("Asgore", "Backstep")
+        Event.MoveToPoint("Asgore", meetingX, meetingY + deaths * 20, false, false)
+        local playerY = Event.GetPosition("Player")[2]
+        repeat
+            General.Wait(1)
+            Misc.cameraY = approachCameraY(Event.GetPosition("Asgore")[2], playerY)
+        until not Event.IsMoving("Asgore")
+        Event.SetDirection("Asgore", 2)
+        Event.SetAnimHeader("Asgore", "SternCloak")
+        local scene = returns[deaths]
+        speak({(russian and scene.ru or scene.en)[2]}, {scene.faces[2]})
+    else
+        speak({russian and "Ты идёшь ко мне?.. Я думал, ты хотя бы оглянешься."
+            or "You're coming closer?.. I thought you'd at least look back."}, {"attentive"})
+    end
+    walkTowardKing(100 - deaths * 17)
+    Event.SetSpeed("Player", speed)
+    beginBattle()
+end
+
+local function fourthReturn(russian)
+    local kingStopY = meetingY + 200
+    local childStopY = kingStopY - 36
+    local childSpeed, kingSpeed = Event.GetSpeed("Player"), Event.GetSpeed("Asgore")
+    local stride = childSpeed * 1.72
+    Event.Teleport("Asgore", meetingX, meetingY)
+    Event.SetDirection("Asgore", 2)
+    Event.SetSpeed("Player", stride)
+    Event.MoveToPoint("Player", meetingX, childStopY, false, false)
+    local childY
+    repeat
+        General.Wait(1)
+        childY = Event.GetPosition("Player")[2]
+        -- Keep the child's feet above the bottom dialogue box as the camera follows.
+        Misc.cameraY = math.max(0, childY - 185)
+    until childY >= meetingY - 120
+
+    -- Both reach their marks together, even if the player advances the text early.
+    Event.SetSpeed("Asgore", stride * (kingStopY - meetingY) / (childStopY - childY))
+    Event.SetAnimHeader("Asgore", "Walk")
+    Event.MoveToPoint("Asgore", meetingX, kingStopY, false, false)
+    Event.SetDirection("Asgore", 2)
+    speak(russian and {
+        "Дитя, остановись.[w:8] Ты меня слышишь?",
+        "Хоть кивни, если слышишь. Я ведь совсем рядом."
+    } or {
+        "Child, stop.[w:8] Can you hear me?",
+        "Give me a nod if you can. I'm right here."
+    }, {"attentive", "downcast"})
+    while Event.IsMoving("Player") or Event.IsMoving("Asgore") do General.Wait(1) end
+    Event.SetSpeed("Player", childSpeed)
+    Event.SetSpeed("Asgore", kingSpeed)
+    Event.SetAnimHeader("Asgore", "SternCloak")
+    beginBattle()
+end
+
 function EventPage0()
     if Event.GetPage("Asgore") == 2 then
         Event.Teleport("Asgore", meetingX, meetingY)
@@ -43,16 +140,28 @@ end
 
 function EventPage1()
     Player.CanMove(false)
+    local russian = GetLanguage() == "ru"
+    if audienceDeaths == 4 then
+        fourthReturn(russian)
+        return
+    end
+    local scene = returns[audienceDeaths]
+    if scene then
+        Event.Teleport("Asgore", meetingX, meetingY)
+        Event.SetDirection("Asgore", 2)
+        speak({(russian and scene.ru or scene.en)[1]}, {scene.faces[1]})
+        approach(audienceDeaths, russian)
+        return
+    end
     local king = Event.GetPosition("Asgore")
     glideCamera(king[2] - 245, 3.2)
-    local russian = GetLanguage() == "ru"
     speak(russian and {
-        "Знаешь, человек...[w:18] Нет...[w:15] Что бы ты ни было...",
+        "Знаешь, человек...[w:18] Нет...[w:15] Чем бы ты ни был...",
         "Раньше в этом зале пели птицы."
     } or {
         "You know, human...[w:18] No...[w:15] Whatever you are...",
         "Birds used to sing in this hall."
-    })
+    }, {"attentive", "wistful"})
 
     Event.SetAnimHeader("Asgore", "Walk")
     Event.SetDirection("Asgore", 4)
@@ -68,7 +177,7 @@ function EventPage1()
     } or {
         "I used to look out of this very window and see life.",
         "Thousands of monsters. Each with a family, a job and dreams of their own."
-    })
+    }, {"wistful", "smiling"})
 
     walkTo(178, 640)
     walkTo(meetingX, 570)
@@ -76,12 +185,14 @@ function EventPage1()
     Event.SetDirection("Asgore", 2)
     General.Wait(24)
     speak(russian and {
-        "Пока ты был отвлечён в королевском зале, я убедился, что остатки королевства в сохранности.",
+        "Пока ты был отвлечён в королевском зале...",
+        "...я убедился, что остатки королевства в сохранности.",
         "В месте, где ты их не найдёшь."
     } or {
-        "While you were occupied in the royal hall, I made sure those who remain of my kingdom were safe.",
+        "While you were occupied in the royal hall...",
+        "...I made sure those who remain of my kingdom were safe.",
         "Somewhere you will never find them."
-    }, true)
+    }, {"attentive", "attentive", "stern"}, true)
     Event.SetDirection("Asgore", 4)
     General.Wait(50)
     Event.SetDirection("Asgore", 2)
@@ -89,7 +200,8 @@ function EventPage1()
     speak(russian and {
         "Но я вижу теперь, что всё это значит гораздо больше.",
         "Ты — пророчество, которое нам некогда обещали. Ты тот, кто освободит Подземелье от монстров.",
-        "Раньше я думал, что это я. Или что «освободить» означает свободу.",
+        "Раньше я думал, что это я.",
+        "Или что «освободить» означает свободу.",
         "Но теперь я вижу, что это означает истребление...",
         "Мне очень жаль, что я не смог узнать о твоём присутствии раньше.",
         "Я должен был встретить тебя, как и остальных людей, на выходе из Сноудена.",
@@ -98,13 +210,15 @@ function EventPage1()
     } or {
         "But now I see how much more this means.",
         "You are the prophecy we were once promised. The one who will free the Underground of monsters.",
-        "I used to think that would be me. Or that to free someone meant giving them their freedom.",
+        "I used to think that would be me.",
+        "Or that to free someone meant giving them their freedom.",
         "But now I see it means extermination...",
         "I'm so sorry I didn't learn of your presence sooner.",
         "I should have met you at the exit from Snowdin, as I did the other humans.",
         "But I was too caught up in my own misery... and in my regrets...",
         "Forgive me, Tori, for what I'm about to do..."
-    }, true)
+    }, {"attentive", "stern", "wistful", "wistful", "shadowed",
+        "downcast", "stern", "downcast", "downcast"}, true)
     Event.SetAnimHeader("Asgore", "SternCloak")
     General.Wait(30)
     speak(russian and {
@@ -113,12 +227,13 @@ function EventPage1()
     } or {
         "Creature.[w:15] It is time we settled, once and for all, which of us is meant to survive.",
         "I cannot let you go any further..."
-    }, true)
-    beginBattle()
+    }, {"stern", "shadowed"}, true)
+    approach(0, russian)
 end
 
 function EventPage2()
     -- A saved audience from the earlier version can resume at the challenge.
+    Player.CanMove(false)
     Event.SetAnimHeader("Asgore", "SternCloak")
-    beginBattle()
+    approach(0, GetLanguage() == "ru")
 end

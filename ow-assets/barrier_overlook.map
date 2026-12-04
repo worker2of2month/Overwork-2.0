@@ -1,0 +1,34 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 56 126 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "New Home overlook" "barrier_overlook.png" 0 0 640 480 0 0 -3
+image "Terrace front rail" "barrier_overlook-rail.png" 0 80 640 48 0 0 1
+# The glow shares the background pixel grid and is masked by the tree and parapet.
+actor "BarrierLight" "none" -6 168 1 0 0 3
+animator "BarrierLight" 0 "Glow" "Glow"
+clip "BarrierLight" "Glow" 0.12 30 "Overworld/BarrierVista/00" "Overworld/BarrierVista/01" "Overworld/BarrierVista/02" "Overworld/BarrierVista/03" "Overworld/BarrierVista/04" "Overworld/BarrierVista/05" "Overworld/BarrierVista/06" "Overworld/BarrierVista/07" "Overworld/BarrierVista/08" "Overworld/BarrierVista/09" "Overworld/BarrierVista/10" "Overworld/BarrierVista/11" "Overworld/BarrierVista/12" "Overworld/BarrierVista/13" "Overworld/BarrierVista/14" "Overworld/BarrierVista/15" "Overworld/BarrierVista/16" "Overworld/BarrierVista/17" "Overworld/BarrierVista/18" "Overworld/BarrierVista/19" "Overworld/BarrierVista/20" "Overworld/BarrierVista/21" "Overworld/BarrierVista/22" "Overworld/BarrierVista/23" "Overworld/BarrierVista/24" "Overworld/BarrierVista/25" "Overworld/BarrierVista/26" "Overworld/BarrierVista/27" "Overworld/BarrierVista/28" "Overworld/BarrierVista/29"
+wall 0 158 24 158
+wall 24 158 46 173
+wall 46 173 84 173
+wall 84 173 108 204
+wall 108 204 634 204
+wall 634 204 634 180
+wall 634 180 640 180
+wall 640 124 634 124
+wall 634 124 634 92
+wall 634 92 0 92
+wall 0 92 0 158
+restore-obstacle 7 0 158 24 158 46 173 84 173 108 204 108 220 0 220
+actor "ScorchedTree" "TerraceTree" 46 173 1 0 1 1 0
+actorbox "ScorchedTree" 0 0 0 0 30 0 0 12
+portal 8 92 8 158 "broken_gallery" 1200 160 4 0 0
+portal 632 124 632 180 "castle_buttress_walk" 56 152 6 0 0

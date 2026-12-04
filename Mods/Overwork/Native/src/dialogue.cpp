@@ -115,6 +115,7 @@ struct Text {
     bool indentWrappedLines=false;
     bool advanceGroup=false,finished=false,individualEffects=false;
     bool overworldDialog=false;
+    bool choiceQuestion=false;
     std::vector<Mugshot> pageFaces;
     MugshotSequence<fs::path> face;
     double faceTime=0;
@@ -455,6 +456,7 @@ void layout(lua_State* L,Text& t) {
     struct Placement { int letter; float spacing, lineStep; };
     std::vector<Placement> placements;
     std::optional<Color> starColor;
+    bool tintChoiceStar=t.choiceQuestion;
     float spacing=f->spacing,extraLine=0;
     std::string effect="none";
     float intensity=1;
@@ -496,6 +498,7 @@ void layout(lua_State* L,Text& t) {
         }
         tok.printable=false;
         if(tok.glyph=="\n" || tok.glyph=="\r") {
+            tintChoiceStar=false;
             placements.push_back({-1,0,f->lineHeight+extraLine}); continue;
         }
         if(tok.glyph=="\t") {placements.push_back({-2,0,0});continue;}
@@ -506,6 +509,11 @@ void layout(lua_State* L,Text& t) {
         auto index=static_cast<int>(t.letters.size());
         if(t.letters.empty() && !t.battle && !t.encounterCaption && !t.gameOver) baseline=f->baseline;
         t.letters.push_back({tok.glyph,effect,glyph.font,g.rect,0,baseline-(g.rect.height+g.rise)*glyph.scale,intensity,color,glyph.scale});
+        // The "* " of a choice belongs to the prompt, even when a color command follows it.
+        if(tintChoiceStar && index>=2 && tok.glyph!=" ") {
+            std::copy_n(color.begin(),3,t.letters.front().color.begin());
+            tintChoiceStar=false;
+        }
         if(!inlineColor && t.alphaSet) t.letters.back().color[3]=t.tint[3];
         t.letters.back().sourceIndex=sourceIndex;
         placements.push_back({index,spacing,f->lineHeight+extraLine});
@@ -1325,6 +1333,7 @@ int makeText(lua_State* L,bool gameOver) {
     }
     t.overworldDialog=lua_toboolean(L,lua_upvalueindex(4))!=0;
     t.indentWrappedLines=lua_toboolean(L,lua_upvalueindex(5))!=0;
+    t.choiceQuestion=lua_toboolean(L,lua_upvalueindex(6))!=0;
     if(t.overworldDialog) {
         const int faces=lua_upvalueindex(3);
         for(size_t i=1;i<=t.pages.size();++i) {
@@ -1735,11 +1744,12 @@ std::vector<std::string> itemDescriptionPages(lua_State* L,const std::string& ti
     pages.push_back(std::move(remaining));
     return pages;
 }
-void pushOverworldTextConstructor(lua_State* L,int portraitsIndex,bool decorated) {
+void pushOverworldTextConstructor(lua_State* L,int portraitsIndex,bool decorated,bool choiceQuestion) {
     bool hasFaces=portraitsIndex!=0 && !lua_isnoneornil(L,portraitsIndex);
     lua_pushboolean(L,false); lua_pushnil(L);
     if(hasFaces) lua_pushvalue(L,portraitsIndex); else lua_pushnil(L);
-    lua_pushboolean(L,true); lua_pushboolean(L,decorated); lua_pushcclosure(L,guarded<make>,5);
+    lua_pushboolean(L,true); lua_pushboolean(L,decorated); lua_pushboolean(L,choiceQuestion);
+    lua_pushcclosure(L,guarded<make>,6);
 }
 void markEncounterCaption(lua_State* L,int obj) {
     if(auto* text=static_cast<Text*>(luaL_testudata(L,obj,textType))) text->encounterCaption=true;

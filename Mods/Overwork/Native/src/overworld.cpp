@@ -37,7 +37,7 @@
 #include <vector>
 
 void changeModRoot(lua_State*, const std::filesystem::path&);
-void pushOverworldTextConstructor(lua_State*,int portraitsIndex,bool decorated=false);
+void pushOverworldTextConstructor(lua_State*,int portraitsIndex,bool decorated=false,bool choiceQuestion=false);
 namespace {
 using utpr::Item;
 using utpr::item;
@@ -71,6 +71,7 @@ struct MapInfo {
     std::string music, mod;
     bool kept, noRandom, visited = false;
     const char* russianSaveName = nullptr;
+    bool epilogue = false;
 };
 
 struct ActorClip {
@@ -147,12 +148,36 @@ const MapCatalogue& baseMapCatalogue() {
         {"newhome1", {nullptr, "mus_undertale", "@0.5.0_SEE_CRATE", true, true}},
         {"newhome2", {nullptr, "mus_undertale", "@0.5.0_SEE_CRATE", true, true}},
         {"newhome3", {nullptr, "mus_undertale", "@0.5.0_SEE_CRATE", true, true}},
+        {"last_corridor", {"Last Corridor", "SmallShock", "Overwork", true, true, false, "Последний коридор"}},
+        {"castle_antechamber", {"New Home - Antechamber", "SmallShock", "Overwork", true, true, false, "Новый Дом - Предзал"}},
+        {"throne_ruins", {"Ruined Throne Room", "SmallShock", "Overwork", true, true, false, "Разрушенный тронный зал", true}},
+        {"broken_gallery", {"Broken Gallery", "SmallShock", "Overwork", true, true, false, "Разрушенная галерея", true}},
+        {"barrier_overlook", {"Barrier Overlook", "SmallShock", "Overwork", true, true, false, "Зал у барьера", true}},
+        {"castle_buttress_walk", {"Buttress Walk", "SmallShock", "Overwork", true, true, false, "Галерея контрфорсов", true}},
+        {"castle_upper_landing", {"Upper Landing", "SmallShock", "Overwork", true, true, false, "Верхняя площадка", true}},
+        {"castle_bell_balcony", {"Bell Balcony", "SmallShock", "Overwork", true, true, false, "Колокольный балкон", true}},
+        {"castle_spillway", {"Aqueduct", "SmallShock", "Overwork", true, true, false, "Акведук", true}},
+        {"castle_sluice_hall", {"Sluice Hall", "SmallShock", "Overwork", true, true, false, "Шлюзовый зал", true}},
+        {"castle_drain_stair", {"Drain Stair", "SmallShock", "Overwork", true, true, false, "Водоотводная лестница", true}},
+        {"castle_lower_cistern", {"Empty Cistern", "SmallShock", "Overwork", true, true, false, "Опустевшая цистерна", true}},
+        {"castle_cold_boilerhouse", {"Cold Boilerhouse", "SmallShock", "Overwork", true, true, false, "Остывшая котельная", true}},
+        {"castle_lift_shaft", {"Lift Shaft", "SmallShock", "Overwork", true, true, false, "Шахта подъёмника", true}},
+        {"castle_quartermaster_store", {"Supply Store", "SmallShock", "Overwork", true, true, false, "Склад припасов", true}},
+        {"castle_refuge_yard", {"Shelter Yard", "SmallShock", "Overwork", true, true, false, "Двор-убежище", true}},
+        {"castle_lower_spillway", {"Foundation Spillway", "SmallShock", "Overwork", true, true, false, "Водосброс у фундамента", true}},
+        {"castle_soul_vestibule", {"Soul Vestibule", "SmallShock", "Overwork", true, true, false, "Преддверие душ", true}},
+        {"castle_counterweight_stair", {"Counterweight Stair", "SmallShock", "Overwork", true, true, false, "Лестница противовесов", true}},
+        {"castle_infirmary", {"Infirmary", "SmallShock", "Overwork", true, true, false, "Лазарет", true}},
+        {"castle_seal_approach", {"Seal Approach", "SmallShock", "Overwork", true, true, false, "Подступы к печати", true}},
+        {"castle_barrier_chamber", {"The Barrier", "SmallShock", "Overwork", true, true, false, "Барьер", true}},
         {"Secret", {nullptr, "mus_st_him", "RTLGeno", false, false}},
         {"Void", {"The final map...?", "none", "@0.5.0_SEE_CRATE", false, true, false, "Последняя карта...?"}}
     };
     return maps;
 }
 struct World {
+    enum class Slot { ordinary, epilogue, practice } slotKind=Slot::ordinary;
+    bool saveRoomEntry=false;
     PlayerData player;
     std::string profileName;
     SavePreview slot;
@@ -212,6 +237,8 @@ struct World {
     double camX = 0, camY = 0, targetCamX = 0, targetCamY = 0, cameraSpeed = 5;
     bool straightCamera = false, cameraMoving = false;
     double sceneWidth = 640, sceneHeight = 480, walkTime = 0;
+    struct CameraBounds { double left, bottom, right, top; };
+    std::optional<CameraBounds> cameraBounds;
     double playerCameraOffsetY = 0;
     Modal modal = Modal::none;
     PlayerMenu menu = PlayerMenu::closed;
@@ -952,6 +979,16 @@ void startPage(lua_State *L, World &w, int page) {
     resumePage(L, w);
 }
 
+void save(lua_State*,World&);
+bool epilogueRoom(const std::string& name) {
+    const auto& maps=baseMapCatalogue();
+    const auto it=maps.find(name);
+    return it!=maps.end() && it->second.epilogue;
+}
+const char* worldSaveKey(const World& w) {
+    if(w.slotKind==World::Slot::practice) return practiceEpilogueSaveKey;
+    return w.slotKind==World::Slot::ordinary?overworldSaveKey:asgoreEpilogueSaveKey;
+}
 void runNextInitializationPage(lua_State *L, World &w) {
     while (!w.initializationPages.empty()) {
         auto name = std::move(w.initializationPages.front());
@@ -970,6 +1007,10 @@ void runNextInitializationPage(lua_State *L, World &w) {
     if (w.initializationPages.empty() && w.revealMapInstantly) {
         w.mapBlack = 0;
         w.revealMapInstantly = false;
+    }
+    if(w.initializationPages.empty() && w.saveRoomEntry) {
+        save(L,w);
+        w.saveRoomEntry=false;
     }
 }
 
@@ -1480,6 +1521,19 @@ utpr::ow::Box actorBox(lua_State *L,const Actor& actor) {
 utpr::ow::Box segmentBox(const Segment& s) {
     return {{(s.x2+s.x1)/2,(s.y2+s.y1)/2},{(s.x2-s.x1)/2,(s.y2-s.y1)/2},{}};
 }
+bool insideRestoreObstacle(const utpr::ow::Box& player,const std::vector<utpr::ow::Vector>& outline) {
+    bool inside=false;
+    auto a=outline.back();
+    for(auto b:outline) {
+        if(utpr::ow::cast(player,{},segmentBox({a.x,a.y,b.x,b.y}),true)) return true;
+        if((a.y>player.center.y)!=(b.y>player.center.y)) {
+            double crossing=a.x+(player.center.y-a.y)*(b.x-a.x)/(b.y-a.y);
+            if(player.center.x<crossing) inside=!inside;
+        }
+        a=b;
+    }
+    return inside;
+}
 bool sceneMove(lua_State *L,World &w, Actor &a, double dx, double dy, bool walls) {
     if(!a.hasBox) return true;
     auto box=&a==&w.avatar?atActor(a.box,a):actorBox(L,a);
@@ -1628,6 +1682,7 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
     if (!file) throw std::runtime_error("imported map not found: " + to.map);
     cleanupScene(L,w);
     w.map = to.map;
+    w.saveRoomEntry=w.slotKind==World::Slot::epilogue && entry!=MapEntry::restore && epilogueRoom(w.map);
     w.mapBlack=1;
     w.revealMapInstantly=to.noFadeOut;
     w.restoredPlayerBox.reset();
@@ -1649,7 +1704,10 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
     // with a +0.10 Y offset, at 100 world pixels per unit.
     w.avatar.hasBox=true; w.avatar.box=w.playerContact=playerCollider;
     w.camX=w.camY=0; w.cameraMoving=false; w.sceneWidth=640; w.sceneHeight=480;
+    w.cameraBounds.reset();
     std::optional<utpr::ow::Vector> backgroundSize;
+    Transition roomEntry=to;
+    bool restoreAtEntry=false;
     std::string row;
     while (std::getline(file,row)) {
         std::istringstream in(row);
@@ -1663,8 +1721,25 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
         } else if(kind=="bounds") {
             auto& size=backgroundSize.emplace();
             in>>size.x>>size.y;
-        } else if(kind=="entry" && entry==MapEntry::direct) {
-            in>>w.avatar.x>>w.avatar.y>>w.avatar.dir;
+        } else if(kind=="camera-bounds") {
+            auto& box=w.cameraBounds.emplace();
+            in>>box.left>>box.bottom>>box.right>>box.top;
+            if(!(box.right-box.left>=640 && box.top-box.bottom>=480))
+                in.setstate(std::ios::failbit);
+        } else if(kind=="entry") {
+            in>>roomEntry.x>>roomEntry.y>>roomEntry.dir;
+        } else if(kind=="restore-obstacle" && entry==MapEntry::restore) {
+            // A map revision can place new solid rubble over an old save's position.
+            int count=0;
+            in>>count;
+            std::vector<utpr::ow::Vector> outline;
+            for(int i=0;i<count && in;++i) {
+                utpr::ow::Vector vertex;
+                in>>vertex.x>>vertex.y;
+                outline.push_back(vertex);
+            }
+            if(count<3) in.setstate(std::ios::failbit);
+            if(in && insideRestoreObstacle(atActor(playerCollider,w.avatar),outline)) restoreAtEntry=true;
         } else if (kind=="actor") {
             std::string name; int count;
             in >> std::quoted(name);
@@ -1738,6 +1813,12 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
         w.sceneWidth=std::max(640.,std::round(backgroundSize->x));
         w.sceneHeight=std::max(480.,std::round(backgroundSize->y));
     }
+    if(entry==MapEntry::direct || restoreAtEntry) {
+        w.avatar.x=roomEntry.x;
+        w.avatar.y=roomEntry.y;
+        w.avatar.dir=roomEntry.dir;
+        if(restoreAtEntry && w.slotKind==World::Slot::epilogue) w.saveRoomEntry=true;
+    }
     std::stable_sort(w.art.begin(),w.art.end(),[&](const MapImage &a,const MapImage &b){
         bool ae=w.actors.count(a.name),be=w.actors.count(b.name);
         if(ae!=be) return !ae;
@@ -1745,10 +1826,18 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
         return a.y>b.y;
     });
     settings.visited=true;
+    if(w.slotKind!=World::Slot::ordinary) {
+        const int dir=w.avatar.dir;
+        w.lastMove={dir==4?-1.:dir==6?1.:0.,dir==2?-1.:dir==8?1.:0.};
+    }
     const auto modRoot=overworldModRoot(w.defaults,settings.mod);
+    if(settings.mod=="Overwork") {
+        if(auto gear=utpr::asgoreStartingGear(w.player.weapon->name)) w.player.weapon=gear;
+        if(auto gear=utpr::asgoreStartingGear(w.player.armor->name)) w.player.armor=gear;
+    }
     changeModRoot(L,modRoot);
     setRealGlobal("ModFolder",settings.mod);
-    if(entry==MapEntry::direct) {
+    if(entry==MapEntry::direct || restoreAtEntry) {
         recordPlayerPosition(L,w);
         recordOriginMap(w);
     }
@@ -1812,9 +1901,15 @@ void enterMap(lua_State *L, World &w, const Transition &to,MapEntry entry,const 
     runNextInitializationPage(L,w);
 }
 
-double cameraLeft(const World &w) { return std::clamp(w.avatar.x-320., 0.,w.sceneWidth-640.)+w.camX; }
+double cameraLeft(const World &w) {
+    const double left=w.cameraBounds?w.cameraBounds->left:0.;
+    const double right=w.cameraBounds?w.cameraBounds->right:w.sceneWidth;
+    return std::clamp(w.avatar.x-320.,left,right-640.)+w.camX;
+}
 double cameraBottom(const World &w) {
-    return std::clamp(w.avatar.y+w.playerCameraOffsetY-240.,0.,w.sceneHeight-480.)+w.camY;
+    const double bottom=w.cameraBounds?w.cameraBounds->bottom:0.;
+    const double top=w.cameraBounds?w.cameraBounds->top:w.sceneHeight;
+    return std::clamp(w.avatar.y+w.playerCameraOffsetY-240.,bottom,top-480.)+w.camY;
 }
 void picture(World &w,const fs::path &path,double x,double y,double width,double height,double px,double py,const Actor *actor=nullptr,Color tint=WHITE) {
     auto key=path.u8string();
@@ -1841,6 +1936,7 @@ void startOverworldMap(lua_State *L,const char *name,const std::optional<std::st
     auto &w=world(L);
     loadMapCatalogue(w);
     if(!w.maps.count(name)) throw std::runtime_error("unknown overworld map: "+std::string(name));
+    w.playSeconds=2*60*60;
     if(newPlayerName) {
         clearRealGlobals();
         w.player.name=*newPlayerName;
@@ -1849,6 +1945,25 @@ void startOverworldMap(lua_State *L,const char *name,const std::optional<std::st
     w.defaults=defaultRoot(L);
     w.imported=true;
     enterMap(L,w,{name,320,200,2},MapEntry::direct);
+}
+void startAsgoreEpilogue(lua_State* L,bool storeProgress) {
+    auto& w=world(L);
+    if(w.thread) endPage(L,w);
+    if(!w.imported) loadMapCatalogue(w);
+    w.defaults=defaultRoot(L);
+    w.imported=true;
+    w.profileName=w.player.name;
+    w.slotKind=storeProgress?World::Slot::epilogue:World::Slot::practice;
+    w.player.canMove=true;
+    resetSceneCamera();
+    enterMap(L,w,{"throne_ruins",320,200,2,false,true},MapEntry::direct);
+}
+void saveAsgoreEpilogueOnExit(lua_State* L) {
+    auto& w=world(L);
+    if(w.slotKind==World::Slot::epilogue && epilogueRoom(w.map) && w.mapBlack==0 &&
+       !w.thread && w.initializationPages.empty() && w.transfer.map.empty() &&
+       w.modal==Modal::none && w.player.canMove)
+        save(L,w);
 }
 std::pair<double,double> overworldCameraPosition(lua_State* L) {
     const auto& w=world(L);
@@ -2284,13 +2399,14 @@ std::optional<SavePreview> decodePreview(std::istream& in,const MapCatalogue& ma
     return slotPreview(maps,to.map,p.name,p.level,p.playSeconds);
 }
 void readSavePreview(lua_State* L,World& w) {
-    lua_getglobal(L,"GetAlMightyGlobal");lua_pushstring(L,overworldSaveKey);
+    lua_getglobal(L,"GetAlMightyGlobal");lua_pushstring(L,worldSaveKey(w));
     if(lua_pcall(L,1,1,0)!=LUA_OK) throw std::runtime_error(lua_tostring(L,-1));
     size_t len=0;const char* data=lua_tolstring(L,-1,&len);
     std::istringstream in(data?std::string(data,len):"");lua_pop(L,1);
     w.slot=decodePreview(in,w.maps).value_or(SavePreview{});
 }
 void save(lua_State *L,World &w) {
+    if(w.slotKind!=World::Slot::ordinary && !epilogueRoom(w.map)) return;
     recordPlayerPosition(L,w);
     std::ostringstream out;
     out<<"UTPR1\n"<<std::setprecision(17)<<std::quoted(w.map)<<' '<<w.avatar.x<<' '<<w.avatar.y<<' '
@@ -2338,7 +2454,7 @@ void save(lua_State *L,World &w) {
         out<<'\n';lua_pop(L,1);
     }
     lua_pop(L,1);out<<"end\n";
-    lua_getglobal(L,"SetAlMightyGlobal");lua_pushstring(L,overworldSaveKey);
+    lua_getglobal(L,"SetAlMightyGlobal");lua_pushstring(L,worldSaveKey(w));
     auto data=out.str();lua_pushlstring(L,data.data(),data.size());
     if(lua_pcall(L,2,0,0)!=LUA_OK) throw std::runtime_error(lua_tostring(L,-1));
     w.slot=slotPreview(w.maps,w.map,p.name,p.level,w.playSeconds);
@@ -2353,7 +2469,11 @@ int saveGame(lua_State *L) {
         return lua_error(L);
     }
     bool failed=false;
-    try { readSavePreview(L,w); }
+    try {
+        if(w.map=="castle_antechamber" || w.map=="last_corridor")
+            w.slot=slotPreview(w.maps,w.map,w.player.name,w.player.level,w.playSeconds);
+        else readSavePreview(L,w);
+    }
     catch(const std::exception& e) {lua_pushstring(L,e.what());failed=true;}
     if(failed) return lua_error(L);
     w.modal=Modal::save;w.cursor=0;w.wait=Wait::modal;
@@ -2415,7 +2535,7 @@ void pushChoicePage(lua_State* L,World& w,const char* questionText) {
             page+="[charspacing:default]";
         }
     }
-    pushOverworldTextConstructor(L,0);
+    pushOverworldTextConstructor(L,0,false,!question.empty());
     lua_createtable(L,1,0);
     lua_pushlstring(L,page.data(),page.size());lua_rawseti(L,-2,1);
 }
@@ -2479,7 +2599,8 @@ void renameTitleSlot(const std::string& previousName,const std::string& name) {
     });
 }
 void loadOverworldSave(lua_State *L) {
-    lua_getglobal(L,"GetAlMightyGlobal");lua_pushstring(L,overworldSaveKey);
+    auto &w=world(L);
+    lua_getglobal(L,"GetAlMightyGlobal");lua_pushstring(L,worldSaveKey(w));
     if(lua_pcall(L,1,1,0)!=LUA_OK) throw std::runtime_error(lua_tostring(L,-1));
     if(!lua_isstring(L,-1)) {lua_pop(L,1);throw std::runtime_error("no saved overworld game");}
     size_t len;const char *data=lua_tolstring(L,-1,&len);
@@ -2488,9 +2609,9 @@ void loadOverworldSave(lua_State *L) {
     Transition to;
     Traveler p;
     bool validHeader=readSaveHeader(in,to,header,p);
-    auto &w=world(L);
     if(!w.imported) loadMapCatalogue(w);
-    if(!validHeader || !w.maps.count(to.map) || !std::isfinite(to.x) || !std::isfinite(to.y) ||
+    if(!validHeader || !w.maps.count(to.map) || (w.slotKind!=World::Slot::ordinary && !epilogueRoom(to.map)) ||
+       !std::isfinite(to.x) || !std::isfinite(to.y) ||
        !std::isfinite(p.hp) || !std::isfinite(p.maxhp) || p.maxhp<1 || p.maxhp>999)
         throw std::runtime_error("invalid overworld save");
     auto bag=readBag(in,8),box=readBag(in,10);
@@ -2563,6 +2684,10 @@ void loadOverworldSave(lua_State *L) {
     restoreRealGlobals(L,-1);lua_pop(L,1);
     restoreSoundDictionary(std::move(sounds));
     enterMap(L,w,to,MapEntry::restore,playerLayout?&*playerLayout:nullptr);
+}
+void loadAsgoreEpilogue(lua_State* L,bool storeProgress) {
+    world(L).slotKind=storeProgress?World::Slot::epilogue:World::Slot::practice;
+    loadOverworldSave(L);
 }
 
 void updateModal(lua_State *L,World &w) {
@@ -2660,23 +2785,22 @@ void drawModal(lua_State *L,World &w) {
         DrawRectangle(108,119,424,174,WHITE);
         DrawRectangle(115,126,410,160,BLACK);
         bool saved=w.modal==Modal::saved;
+        const Color ink=saved?Color{255,255,0,255}:WHITE;
         auto label=[&](const std::string& text,int x,int y) {
             drawCaptionFont(L,text.c_str(),x,y+int(battleFontTopInset(L,"uidialog")),0,
-                            "uidialog",saved?Color{255,255,0,255}:WHITE,2);
+                            "uidialog",ink,2);
         };
         const auto& slot=w.slot;
-        auto seconds=static_cast<long long>(slot.seconds);
-        std::ostringstream clock;
-        clock<<seconds/60<<':'<<std::setw(2)<<std::setfill('0')<<seconds%60;
-        int x=slot.level==0?450:500-measureCaptionFont(L,clock.str().c_str(),0,"uidialog",2);
+        const auto time=slot.timeLabel();
+        int x=slot.level==0?450:500-measureCaptionFont(L,time.c_str(),0,"uidialog",2);
         label(slot.level==0?uiText("EMPTY","ПУСТО"):slot.name,140,136);
         label("LV"+std::to_string(slot.level),320,136);
-        label(clock.str(),x,138);
+        label(time,x,138);
         label(slot.locationLabel(activeSettings().language==Language::Russian),140,176);
         label(saved?uiText("File saved.","Сохранено."):uiText("Save","Сохранить"),170,226);
         if(!saved) {
             label(uiText("Return","Назад"),350,226);
-            menuHeart(L,w,w.cursor==0?151:331,256);
+            menuHeart(L,w,w.cursor==0?151:331,245);
         }
     } else if(w.modal==Modal::choice && w.choiceReady) {
         int y=overworldSelectionY(L,w.dialogue,w.choiceRows[w.cursor]);
@@ -2685,7 +2809,8 @@ void drawModal(lua_State *L,World &w) {
 }
 
 void finishOverworldDeath(lua_State *L) {
-    lua_getglobal(L,"GetAlMightyGlobal");lua_pushstring(L,overworldSaveKey);
+    auto& w=world(L);
+    lua_getglobal(L,"GetAlMightyGlobal");lua_pushstring(L,worldSaveKey(w));
     if(lua_pcall(L,1,1,0)!=LUA_OK) throw std::runtime_error(lua_tostring(L,-1));
     bool saved=lua_isstring(L,-1);lua_pop(L,1);
     if(saved) loadOverworldSave(L);
@@ -2720,6 +2845,7 @@ void useMenuItem(lua_State* L,World &w) {
     } else if(std::strcmp(entry->name,"Testing Dog") && std::strcmp(entry->name,"Stick")) {
         p.bag.erase(p.bag.begin()+w.itemRow);
     }
+    if(result.newMaxHP) setPlayerMaxHP(p,result.newMaxHP);
     if(result.immediateHP) {
         const double next=p.hp+result.immediateHP;
         if(next<=0) {

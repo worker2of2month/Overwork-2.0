@@ -1,0 +1,27 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 208 50 8
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Hall" "castle_stair_landing.png" 0 0 640 480 0 0 -1
+actor "StairRail" "CastleReflection" 145 116 1 0 1 1 0
+actorbox "StairRail" 21 0 0 0 2 0 0 102
+wall 144 0 144 224
+wall 144 224 80 224
+wall 80 224 80 330
+wall 80 330 558 330
+wall 558 330 558 316
+wall 558 316 640 316
+wall 640 244 558 244
+wall 558 244 558 224
+wall 558 224 272 224
+wall 272 224 272 0
+portal 144 6 272 6 "last_corridor" 2280 161 2 0 0
+portal 634 244 634 316 "castle_antechamber" 100 60 8 0 0

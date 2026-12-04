@@ -1,5 +1,6 @@
 local dealDamage = require "AsgoreDamage"
 local tier = Encounter.attackTier or 1
+local crossfire = Encounter.asgoreTiredReprise and require("ForgeVolley")()
 local width, height = 216, 152
 local windup = 1.24 - 0.10 * tier
 local travel = 0.80 - 0.065 * tier
@@ -107,6 +108,15 @@ local function plant()
     local limit = across / 2 - spacing - 10
     local center = math.max(-limit, math.min(limit, aim))
     local direction = round <= 2 and 1 or -1
+    if crossfire then
+        -- Leave the other trench free for the transition into the moving rows.
+        local bank = round % 2 == 1 and 1 or -1
+        local lane = center + bank * spacing / 2
+        local endOfTrench = direction * (span / 2 - 7)
+        local angle = sideways and (direction == 1 and 180 or 0) or -direction * 90
+        crossfire.aim(sideways and endOfTrench or lane, sideways and lane or endOfTrench,
+                      angle, 150, windup)
+    end
     for tooth = -1, 1 do
         for step = 0, math.ceil(span / 9) do
             local progress = step / math.ceil(span / 9)
@@ -124,6 +134,7 @@ local function plant()
 end
 
 function Update()
+    if crossfire then crossfire.update() end
     if round == 0 then
         clock = clock + Time.dt
         if clock < 0.24 then return end
@@ -173,9 +184,11 @@ function Update()
 end
 
 function OnHit(shot)
+    if crossfire and crossfire.hit(shot) then return end
     if shot.GetVar("hot") then dealDamage("stream") end
 end
 
 function EndingWave()
+    if crossfire then crossfire.clear() end
     Encounter.Call("SetAsgorePlantedTrident")
 end

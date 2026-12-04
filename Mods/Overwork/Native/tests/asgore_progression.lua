@@ -6,9 +6,15 @@ local prevState, age, timedOut = nil, 0, false
 local seen, final, lastWave = {}, {}, nil
 local firstDeck, deckSize, previousName = {}, 0, nil
 local tiredSeen, defenseFrames = {}, {0, 0}
+local volleys, expectsVolley = {}, {}
+local volleyFromTier = {
+    ASGORE_phase1_cavein = 1, ASGORE_phase1_vise = 1, ASGORE_phase1_furrows = 1,
+    ASGORE_phase1_kiln = 2, ASGORE_phase1_toll = 2
+}
 local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
-               ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true}
+               ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true,
+               ASGORE_phase1_kiln=true, ASGORE_phase1_vise=true}
 local speeches, heard = {}, {}
 local seenStatuses = {}
 local heardBattleVoice = false
@@ -105,6 +111,18 @@ function Update()
         if lastWave ~= wave then
             lastWave = wave
             local name = wave.scriptname
+            local hit = monster.landedHits
+            if hit >= 20 and hit < 40 then
+                expectsVolley[hit] = attackTier >= (volleyFromTier[name] or math.huge)
+            end
+            local create = wave.CreateProjectile
+            wave.CreateProjectile = function(image, ...)
+                if image == "asgore_phase1/attack/forge/volley_cinder0" then
+                    assert(hit >= 20 and hit < 40, "exhausted volley outside phase 1.5")
+                    volleys[hit] = true
+                end
+                return create(image, ...)
+            end
             if monster.landedHits == 40 then
                 assert(bowed and knelt and lifted and attackTier == 5)
                 assert(name == "ASGORE_phase1_final" and not final[name], "unexpected finale wave")
@@ -113,11 +131,11 @@ function Update()
                 if monster.exhausted then
                     local hit = monster.landedHits
                     if hit == 20 then assert(name == "ASGORE_phase1_drag") end
-                    if hit == 26 then assert(name == "ASGORE_phase1_furrows" and attackTier == 4)
-                    elseif hit == 33 then assert(name == "ASGORE_phase1_crown" and attackTier == 5)
+                    if hit == 28 then assert(name == "ASGORE_phase1_furrows" and attackTier == 4)
+                    elseif hit == 37 then assert(name == "ASGORE_phase1_crown" and attackTier == 5)
                     else
                         assert(tired[name], "wrong phase 1.5 card")
-                        local cycle = hit < 26 and 1 or (hit < 33 and 2 or 3)
+                        local cycle = hit < 28 and 1 or (hit < 37 and 2 or 3)
                         tiredSeen[name] = (tiredSeen[name] or 0) + 1
                         assert(tiredSeen[name] == cycle, "repeated a card before the cycle ended")
                         assert(attackTier == (hit == 20 and 1 or 2 + cycle))
@@ -155,7 +173,15 @@ function EnteringState(new, old)
     transition(new, old)
     if new == "DONE" then
         for _, name in ipairs(possible_attacks) do assert(seen[name] and not final[name]) end
-        for name in pairs(tired) do assert(tiredSeen[name] == 3 and not final[name]) end
+        local thirdDraws = 0
+        for name in pairs(tired) do
+            assert((tiredSeen[name] == 2 or tiredSeen[name] == 3) and not final[name])
+            if tiredSeen[name] == 3 then thirdDraws = thirdDraws + 1 end
+        end
+        assert(thirdDraws == 2)
+        for hit = 20, 39 do
+            assert((volleys[hit] == true) == expectsVolley[hit], "unexpected volley pattern on hit " .. hit)
+        end
         assert(enemies[1].landedHits == 40 and sawOutro)
         for hit = 1, 40 do assert(speeches[hit], "skipped speech after strike "..hit) end
         local relativeDuration = defenseFrames[2] / defenseFrames[1]

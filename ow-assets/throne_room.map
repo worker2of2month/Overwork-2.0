@@ -17,6 +17,8 @@ actorbox "Asgore" 21 0 0 10 38 0 0 11
 animator "Asgore" 2 "Cloaked" "Cloaked"
 clip "Asgore" "Cloaked" 1 1 "Overworld/Asgore/cloaked"
 clip "Asgore" "SternCloak" 1 1 "Overworld/Asgore/cloaked-stern"
+clip "Asgore" "BackstepMovingUp" 0.15 2 "Overworld/Asgore/down-step" "Overworld/Asgore/cloaked"
+clip "Asgore" "BackstepStopUp" 1 1 "Overworld/Asgore/cloaked"
 clip "Asgore" "WalkStopDown" 1 1 "Overworld/Asgore/cloaked"
 clip "Asgore" "WalkStopRight" 1 1 "Overworld/Asgore/right-1"
 clip "Asgore" "WalkStopLeft" 1 1 "Overworld/Asgore/left-1"
@@ -44,4 +46,4 @@ wall 283 710 354 710
 wall 283 710 283 816
 wall 354 710 354 816
 wall 283 816 354 816
-portal 280 10 360 10 "last_corridor" 2280 161 2 0 0
+portal 280 10 360 10 "castle_antechamber" 540 780 2 0 0

@@ -97,18 +97,19 @@ local function dodgeFireballs(wave)
     if dodgeY and math.abs(dodgeY - Player.y) > 1 then key(Player.y < dodgeY and "Up" or "Down", 2) end
 end
 
-local gate, gapX, entryY
+local gate, gapX, gapY
 local function dodgeTrail(wave)
     if age == 1 then
         local create = wave.CreateProjectile
-        local lastX
+        local lastX, lastY, lastFrame
         wave.CreateProjectile = function(name, x, y, ...)
             local shot = create(name, x, y, ...)
             if name == "asgore_phase1/attack/forge/fire0" then
-                if lastX and x - lastX > 18 then
-                    gate, gapX, entryY = shot, (x + lastX) / 2, y
+                if lastFrame == Time.frameCount then
+                    if x - lastX > 18 then gate, gapX, gapY = shot, (x + lastX) / 2, y / 2
+                    elseif y - lastY > 18 then gate, gapX, gapY = shot, x / 2, (y + lastY) / 2 end
                 end
-                lastX = x
+                lastX, lastY, lastFrame = x, y, Time.frameCount
             end
             return shot
         end
@@ -116,15 +117,67 @@ local function dodgeTrail(wave)
     if gate and gate.isactive then
         -- The opening is visible during the warning. Cross the row through it.
         if math.abs(Player.x - gapX) > 1 then key(Player.x < gapX and "Right" or "Left", 2) end
-        local targetY = entryY / 2
-        if math.abs(Player.y - targetY) > 1 then key(Player.y < targetY and "Up" or "Down", 2) end
+        if math.abs(Player.y - gapY) > 1 then key(Player.y < gapY and "Up" or "Down", 2) end
     else
         local leg = math.floor((age - 1) / 40) % 4
         key(({"Right", "Up", "Left", "Down"})[leg + 1], 2)
     end
 end
 
-function BeforeDeath() error("player died during the opening-deck replay") end
+local function steerTo(x, y)
+    if math.abs(Player.x - x) > 2 then key(Player.x < x and "Right" or "Left", 2) end
+    if math.abs(Player.y - y) > 2 then key(Player.y < y and "Up" or "Down", 2) end
+end
+
+local hub, spoke
+local function dodgeWheel(wave)
+    if age == 1 then
+        hub, spoke = nil, nil
+        local create = wave.CreateProjectile
+        wave.CreateProjectile = function(image, ...)
+            local p = create(image, ...)
+            if image == "asgore_phase1/attack/forge/wheel_axle" then hub, spoke = p, nil
+            elseif image == "asgore_phase1/attack/forge/wheel_link0" and not spoke then spoke = p end
+            return p
+        end
+    end
+    if not spoke or not spoke.isactive then return end
+    -- Follow the middle of the nearest open sector at walking distance from the axle.
+    local step = 2 * math.pi / ({2, 2, 3, 3, 4})[attackTier]
+    local arm = math.atan(spoke.y - hub.y, spoke.x - hub.x)
+    local player = math.atan(Player.y - hub.y, Player.x - hub.x)
+    local angle = arm + (math.floor((player - arm) / step) + 0.5) * step
+    steerTo(hub.x + 43 * math.cos(angle), hub.y + 43 * math.sin(angle))
+end
+
+local rays
+local function dodgeStarburst(wave)
+    if age == 1 then
+        rays, targetX, targetY = {}, 60, 35
+        local create = wave.CreateProjectile
+        wave.CreateProjectile = function(image, x, y, ...)
+            if image == "asgore_phase1/attack/forge/starburst_ray" then rays[#rays + 1] = {x = x, y = y} end
+            return create(image, x, y, ...)
+        end
+    end
+    if #rays > 1 then
+        local x, y = 0, 0
+        for _, ray in ipairs(rays) do x, y = x + ray.x, y + ray.y end
+        x, y = x / #rays, y / #rays
+        -- Pick the gap that leaves the most room to step away from the blast.
+        local best = -math.huge
+        for _, ray in ipairs(rays) do
+            local angle = math.atan(ray.y - y, ray.x - x) + math.pi / #rays
+            local tx, ty = x + 53 * math.cos(angle), y + 53 * math.sin(angle)
+            local room = math.min(Arena.width / 2 - math.abs(tx), Arena.height / 2 - math.abs(ty))
+            if room > best then best, targetX, targetY = room, tx, ty end
+        end
+        rays = {}
+    end
+    steerTo(targetX, targetY)
+end
+
+function BeforeDeath() error("player died during the opening-deck replay: " .. (Wave[1] and Wave[1].scriptname or previous)) end
 function Update()
     originalUpdate()
     local state = GetCurrentState()
@@ -186,6 +239,8 @@ function Update()
                 key(Player.x < (left + right) / 2 and "Right" or "Left", 2)
             end
         elseif wave.scriptname == "ASGORE_phase1_embertrail" then dodgeTrail(wave)
+        elseif wave.scriptname == "ASGORE_phase1_starburst" then dodgeStarburst(wave)
+        elseif wave.scriptname == "ASGORE_phase1_firewheel" then dodgeWheel(wave)
         end
     end
 end

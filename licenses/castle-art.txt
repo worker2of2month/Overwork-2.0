@@ -3,6 +3,8 @@ the supplied sans mod, Sprites/Overworld/Maps.
 Overworld Asgore uses standing and walking poses from the user-supplied Asgore Sprite Sheet
 by Vortex & Danifo. The JPEG background and compression artifacts were removed.
 Throne room backdrop: user-supplied 640 x 1200 PNG of the Undertale throne room.
+The antechamber and crypt backdrops are crops of the supplied New Home map illustration.
+The stair landing uses masonry and stair treads from the same illustration.
 Undertale and its characters are credited to Toby Fox and the Undertale team.
 Castle music uses the supplied recording "UNDERTALE OST _ small shock (genocide)",
 converted to Ogg Vorbis for the overworld player.

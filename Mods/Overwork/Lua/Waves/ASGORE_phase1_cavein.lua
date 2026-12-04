@@ -1,5 +1,6 @@
 local P = require "TiredPatterns"
 local damage = require "AsgoreDamage"
+local crossfire = require("ForgeVolley")()
 P.arena(216, 144)
 local rocks, dust, side, checkedPass
 local fires = {}
@@ -108,6 +109,30 @@ local function begin(round)
     guide.sprite.alpha, sign.sprite.alpha = 0, 0
 end
 
+-- Falling rocks shed a fan toward the far rim. Between fronts the shorter
+-- aftershocks vent toward the near rim so the rock's shadow is clear in time.
+local function shedChips(rock, aftershock)
+    local direction = rock.y > 0 and -1 or 1
+    local heading = 90 * direction
+    if aftershock then
+        heading = -heading
+    elseif tier >= 3 then
+        local forward = (Player.y - rock.y) * direction
+        if forward > 0 then
+            local maxTurn = 5 * (tier - 2)
+            local turn = math.deg(math.atan(Player.x - rock.x, forward))
+            heading = heading - direction * math.max(-maxTurn, math.min(maxTurn, turn))
+        end
+    end
+    local count = ({1, 2, 2, 3, 4})[tier]
+    local spread = 12 + 2 * tier
+    local warning = aftershock and 0.44 or 0.43
+    for i = 1, count do
+        local angle = heading + (i - (count + 1) / 2) * spread
+        crossfire.aim(rock.x, rock.y, angle, 193 + 16 * tier, warning)
+    end
+end
+
 local function shelterRock(x, y, direction)
     for _, rock in ipairs(rocks) do
         if not rock.broken and direction * (x - rock.x) > 0 and math.abs(y - rock.y) <= 13 then return rock end
@@ -120,7 +145,10 @@ local function tick(round, t, prev)
         fleck.p.sprite.alpha = t < rock.at and 0.68 or 0
         fleck.p.y = 74 - ((t * 64 + fleck.shift) % (74 - rock.y))
     end
-    for _, rock in ipairs(rocks) do
+    for i, rock in ipairs(rocks) do
+        if (i == 1 or (i == 2 and tier >= 3)) and prev < rock.at and t >= rock.at then
+            shedChips(rock, false)
+        end
         local fall = math.min(1, math.max(0, (t - rock.at) / 0.43))
         local y = 93 + (rock.y - 93) * fall * fall
         local breakAt = rock.breakAt or endSweep
@@ -149,6 +177,9 @@ local function tick(round, t, prev)
     local pass = math.max(0, math.min(sweeps - 1, math.floor((t - sweepAt + rest) / (duration + rest))))
     local direction = pass % 2 == 1 and -side or side
     local launch = sweepAt + pass * (duration + rest)
+    if pass > 0 and prev < launch - rest and t >= launch - rest then
+        shedChips(rocks[1 + (pass - 1) % 2], true)
+    end
     local coverLight = P.ease((t - launch + 0.85) / 0.45) * (1 - P.ease((t - endSweep) / 0.35))
     for _, rock in ipairs(rocks) do
         local edge = direction * Arena.currentwidth / 2
@@ -190,10 +221,12 @@ local function tick(round, t, prev)
             shot = nil
         end
     end
+    crossfire.update()
 end
 
 -- Keep the same cover boundary for the visible flame front and its contact.
 function OnHit(p)
+    if crossfire.hit(p) then return end
     local kind = p.GetVar("type")
     if kind == "heavy" or kind == "trident" then P.hit(p)
     elseif kind == "front" and p.sprite.alpha == 1 and not shelterRock(Player.x, Player.y, p.GetVar("direction")) then
@@ -203,6 +236,7 @@ end
 
 Update = P.play(3, endSweep + 0.48, begin, tick)
 function EndingWave()
+    crossfire.clear()
     P.clear()
     Encounter.Call("SetAsgorePlantedTrident")
 end

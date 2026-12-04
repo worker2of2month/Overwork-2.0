@@ -1,4 +1,5 @@
 #include "items.hpp"
+#include <algorithm>
 
 namespace utpr {
 int itemRollCount(std::string_view name) {
@@ -18,6 +19,11 @@ ItemUse useItem(const Item& entry,double hp,int maxHP,bool overworld,int roll,bo
     int amount=entry.recovery;
     const char* useText=russian ? entry.russianUseText : entry.useText;
     std::string message=useText ? useText : "";
+    if(name=="HATE") {
+        maxHP=std::max(1,maxHP-5);
+        result.newMaxHP=maxHP;
+        message+=(russian ? "\nМаксимум ОЗ: " : "\nMax HP: ")+std::to_string(maxHP)+".";
+    }
     if(name=="Testing Dog" || name=="Stick") {
         result.pages.push_back(message);
         return result;

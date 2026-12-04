@@ -8,10 +8,10 @@ function Update()
     assert(Player.weapon == "Burnt Pan" and Player.weaponatk == 10)
     assert(Player.armor == "Cloudy Glasses" and Player.armordef == 6)
     local chosen = {"Snowman Piece", "Snowman Piece", "Legendary Hero", "Legendary Hero", "Snowman Piece",
-                    "Stick", "Bandage", "Butterscotch Pie"}
+                    "Real Knife", "The Locket", "Butterscotch Pie"}
     assert(Inventory.ItemCount == #chosen)
     for i, name in ipairs(chosen) do assert(Inventory.GetItem(i) == name, "wrong saved item in slot " .. i) end
-    if GetAlMightyGlobal("Overwork.Asgore.LastDefeat") then
+    if not castleTestDie and GetAlMightyGlobal("Overwork.Asgore.LastDefeat") then
         SaveAsgoreCheckpoint(1, false, 0, 0, true)
         print("continued directly into the fight after death")
         SetAlMightyGlobal("ChestTest.EmptyNextVisit", true)

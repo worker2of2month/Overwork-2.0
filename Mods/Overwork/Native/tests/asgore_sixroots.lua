@@ -6,6 +6,8 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, transition, createSprite = Update, EnteringState, CreateSprite
 local dodge, impact = PhaseTwoDodge, PhaseTwoDefenseImpact
 local route = phaseTwoTestTarget or "mixed"
+local winningHits = 25
+local patternPlays = {}
 local function makeDodgePlayer()
     -- Drives the normal movement keys using sprite positions and visible telegraphs.
     -- It cannot access the wave's future attacks, collision flags or player HP.
@@ -110,14 +112,54 @@ local signatures, cuesByRound = {king={}, flower={}}, {}
 local activeWave, currentProjectiles, geometry, lastRound = nil, nil, nil, 0
 local pattern, defendedTarget, aimedTarget
 local names = {roots=true,ring=true,echo=true,hedge=true,bloom=true,afterimage=true,
-               volley=true,vents=true,scythes=true,weave=true}
+               volley=true,vents=true,scythes=true,weave=true,switchback=true,iris=true,fuse=true}
 local finished, reachedMenu = false, false
+local intercepted = false
+local plantedAt, endingSlash, lastSliceCel, gathered = nil, nil, -1, false
+local cuts, wiltCel = 0, 0
+local wounds = {"startled","bend1","bend2","bend3","buckled","torn","foldedLeft","flutter","stoop","struckLow"}
+local fellOnKnees=false
+local wilt = {"eyesShut","fold","fallen","remains","grains"}
+local heardTurns, soulCount, heardDad = {}, 0, false
+local monologue, collapse, whiteout, lastCollapseFrame = 0, nil, nil, -1
 local bodyCandidates, body, bloom, activeDodge = {}, nil, nil, nil
 local blocked, buried, intendedTarget = 0, 0, nil
 local lore = require("Libraries/AsgoreStatusText").sixSouls
 local lastStatusRound, lastStatusLine
 local spear = PhaseTwoSpear
 local struck, stampPoses = {}, {}
+local startDialogue, makeText = EnemyDialogueStarting, CreateText
+function EnemyDialogueStarting()
+    startDialogue()
+    if not enemies[1].phaseTwoActive then return end
+    local king, flower=enemies[1].currentdialogue,enemies[2].currentdialogue
+    assert(#king+#flower<=1,"the two voices should take turns")
+    if #king+#flower>0 and phaseTwoHits>0 then heardTurns[phaseTwoHits]=true end
+end
+function CreateText(content,...)
+    if intercepted and type(content)=="string" then
+        if content:find("[voice:uifont]",1,true) then
+            soulCount=soulCount+1
+            assert(bloom.isactive and bloom.spritename=="asgore_phase2/ending/petal"..soulCount)
+            assert(body.spritename=="asgore_phase2/ending/listen" and enemies[2].hp>0)
+            assert(bloom.absx==305 and bloom.absy==284,"stem left the cupped hands")
+            assert(vessels[("asgore_phase2/capsules/%03d"):format(soulCount-1)].alpha==1)
+        elseif content:find("Папа.",1,true) or content:find("Dad.",1,true) then
+            assert(soulCount==6 and bloom.isactive and enemies[2].hp>0)
+            assert(content:find("[voice:v_flowey]",1,true) and not heardDad)
+            assert(body.spritename=="asgore_phase2/ending/recognize")
+            assert(bloom.spritename=="asgore_phase2/ending/lastLook")
+            heardDad=true
+        elseif heardDad and not bloom.isactive then
+            assert(heardDad and wiltCel==#wilt and not bloom.isactive and enemies[2].hp==0)
+            monologue=monologue+1
+            assert(content:find("[voice:"..enemies[1].voice.."]",1,true))
+            local pose=monologue<=2 and "ending/bow" or "groundstrike/stamp0"
+            assert(body.spritename=="asgore_phase2/"..pose,"wrong pose during the king's last words")
+        end
+    end
+    return makeText(content,...)
+end
 function PhaseTwoSpear(action, seconds, style)
     spear(action, seconds, style)
     if action == "release" then
@@ -148,6 +190,28 @@ end
 
 function CreateSprite(name, ...)
     local sprite = createSprite(name, ...)
+    if name=="asgore_phase2/collapse/00" then
+        assert(monologue==4 and not phaseTwoRuinsReady)
+        collapse=sprite
+    elseif collapse and name=="px" then
+        whiteout=sprite
+    end
+    if reachedMenu and GetCurrentState()=="ASGORESOULS" and name=="UI/Battle/spr_slice_o_0" then
+        assert(not gathered and cuts<#wounds and plantedAt and Time.time-plantedAt>=0.20,
+               "the final blade arrived before Flowey took his stand")
+        if endingSlash then
+            assert(not endingSlash.isactive and lastSliceCel==5)
+            assert(bloom.spritename=="asgore_phase2/ending/"..wounds[cuts],"previous cut left the wrong pose")
+            if cuts>=4 then
+                assert(fellOnKnees and body.spritename=="asgore_phase2/ending/stunnedKneel",
+                       "Asgore must be on his knees while the strikes continue")
+            end
+        end
+        assert(bloom.isactive and bloom.alpha==1 and bloom.absx==323 and bloom.absy==228 and enemies[2].hp>0)
+        cuts,lastSliceCel=cuts+1,-1
+        intercepted = true
+        endingSlash = sprite
+    end
     if name:match("^asgore_phase2/capsules/%d%d%d$") then vessels[name] = sprite end
     if name == "empty" or name:match("^asgore_phase2/poses/") or kingIdle(name) then
         bodyCandidates[#bodyCandidates+1] = sprite
@@ -234,6 +298,7 @@ end
 
 local phaseCue = PhaseTwoCue
 function PhaseTwoCue(action, seconds)
+    assert(not phaseTwoTeleporting, "an attack cue played during the teleport blackout")
     local cues = cuesByRound[phaseTwoRound] or {}
     cuesByRound[phaseTwoRound] = cues
     cues[#cues+1] = action
@@ -294,6 +359,13 @@ local function recordWave()
     elseif pattern=="hedge" then
         assert(geometry.horizontalLance and choreography:find(",king,",1,true),
                "the king never swept the sideways hedge opening")
+    elseif pattern=="switchback" then
+        assert((geometry.verticalWall == true) == (lastRound >= 18), "wrong gate orientation for this lap")
+    elseif pattern=="iris" then
+        assert((geometry.pairedRings == true) == (lastRound >= 21), "wrong ring sequence for this lap")
+    elseif pattern=="fuse" then
+        assert((geometry.oppositeBuds == true) == (lastRound >= 24), "wrong ignition sequence for this lap")
+        assert((geometry.centralBud == true) == (lastRound >= 24), "the fuses must meet at the centre on the repeat")
     end
     -- Different aim coordinates, seed counts and windup lengths must not turn
     -- the same sequence of projectile types into two distinct patterns.
@@ -319,11 +391,13 @@ local function observeDefense()
     lastRound = phaseTwoRound
     defendedTarget = aimedTarget or (lastRound%2==1 and "king" or "flower")
     assert(phaseTwoTarget==defendedTarget, "FIGHT target or non-attack fallback diverged from the played pattern")
-    assert(expectedHits < 20, "a twenty-first defense started after the finishing blow")
+    assert(expectedHits < winningHits, "a defense started after the finishing blow")
+    patternPlays[phaseTwoPattern] = (patternPlays[phaseTwoPattern] or 0) + 1
     assert(phaseTwoHits == expectedHits, "a missed or unconfirmed strike advanced the counter")
     defenses = defenses + 1
+    assert(phaseTwoTeleporting, "defense started without its teleport")
     activeWave, currentProjectiles, pattern, geometry = wave, {}, phaseTwoPattern,
-        {rainBatches=0,fallingBatches=0,suspended={}}
+        {rainBatches=0,fallingBatches=0,suspended={},teleportStarted=Time.time}
     geometry.testCorner = route ~= "mixed" and (pattern == "volley" or pattern == "scythes")
     if dodgePlayer then
         assert(not Player.debugInvincible, "movement replay must take ordinary collision damage")
@@ -346,6 +420,7 @@ local function observeDefense()
     end
     local spawn = wave.CreateProjectile
     wave.CreateProjectile = function(name, x, y, ...)
+        assert(not phaseTwoTeleporting, "a projectile spawned during the teleport blackout")
         local p = spawn(name, x, y, ...)
         if dodgePlayer then dodgePlayer.observe(p, name, x, y, select(1,...)) end
         if name ~= "px" and currentProjectiles[#currentProjectiles] ~= name then
@@ -353,6 +428,22 @@ local function observeDefense()
         end
         if name:match("/planted$") then geometry.planted=true end
         if name:match("/runner$") then geometry.runner=true end
+        if pattern=="switchback" and name:match("/briar2$") and math.abs(x)<130 and math.abs(y)==68 then
+            geometry.verticalWall=true
+        elseif pattern=="iris" and name:match("/seed0$") then
+            if geometry.ringFrame~=Time.frameCount then
+                geometry.ringFrame, geometry.ringSeeds = Time.frameCount, 0
+            end
+            geometry.ringSeeds=geometry.ringSeeds+1
+            -- A single halo has at most 25 tips at 15-degree intervals.
+            if geometry.ringSeeds>25 then geometry.pairedRings=true end
+        elseif pattern=="fuse" and name:match("/pod0$") then
+            if geometry.budFrame==Time.frameCount and x==-geometry.budX and y==-geometry.budY then
+                geometry.oppositeBuds=true
+            end
+            if x==0 and y==0 then geometry.centralBud=true end
+            geometry.budFrame, geometry.budX, geometry.budY = Time.frameCount, x, y
+        end
         if name:match("/lance$") and math.abs(x)>Arena.width/2 then geometry.horizontalLance=true end
         if name:match("/ember0$") and select(1,...)=="ArenaRain" and y>Arena.height/2 then
             if geometry.lastRain~=Time.frameCount then
@@ -481,18 +572,30 @@ local replay = coroutine.create(function()
         waitFor("ACTIONSELECT")
         assert(phaseTwoHits == 0 and defenses == 2 and Inventory.ItemCount == itemCount - 1)
     end
-    for hit = 1, 20 do
+    for hit = 1, winningHits do
         local target = route=="flowey" and 2 or 1
         if route=="mixed" then
-            -- The first two defenses were a timeout and an item. On the second
-            -- circuit, attack the opposite actor on each of the ten patterns.
+            local fullHeal = Player.hp <= Player.maxhp / 3 and AsgoreMagicOptions(1)[7].available
+            local mend = Player.hp <= Player.maxhp - 8 and AsgoreMagicOptions(2)[8].available
+            if dodgePlayer and (fullHeal or mend) then
+                chooseButton("HATE")
+                waitFor("ASGOREMAGIC")
+                if fullHeal then press("Menu") end
+                press("Up")
+                if not fullHeal then press("Right") end
+                press("Confirm")
+                waitFor("ASGORESPELL")
+                press("Confirm")
+                waitFor("ACTIONSELECT")
+            end
+            -- The first two defenses were a timeout and an item. A thirteen-wave
+            -- rotation puts the opposite target on each repeated pattern.
             local round = hit+2
-            local firstTarget = (round%2==1) ~= (math.floor((round-1)/10)%2==1)
-            target = hit==20 and 2 or (firstTarget and 1 or 2)
+            target = round%2==1 and 1 or 2
         end
         -- Both an early, deliberately pressed strike and a central strike count.
         attack(target, hit % 3 == 1 and 2 or (hit % 3 == 2 and 26 or 34))
-        if hit < 20 then
+        if hit < winningHits then
             waitFor("DEFENDING")
             waitFor("ACTIONSELECT")
             assert(phaseTwoHits == hit)
@@ -501,7 +604,7 @@ local replay = coroutine.create(function()
     end
     while GetCurrentState() ~= "DONE" do
         assert(Time.frameCount < 48000, "ending did not finish")
-        assert(GetCurrentState() ~= "DEFENDING" and GetCurrentState() ~= "ACTIONSELECT", "extra turn after 20 hits")
+        assert(GetCurrentState() ~= "DEFENDING" and GetCurrentState() ~= "ACTIONSELECT", "extra turn after the finishing blow")
         Input.Confirm = Time.frameCount % 2
         tick()
     end
@@ -510,8 +613,48 @@ end)
 function Update()
     for _, key in ipairs({"Confirm","Cancel","Menu","Left","Right","Up","Down"}) do rawset(Input,key,0) end
     local state = GetCurrentState()
+    if state=="ASGORESOULS" and collapse then
+        local frame=tonumber(collapse.spritename:match("/(%d+)$"))
+        assert(frame==lastCollapseFrame or frame==lastCollapseFrame+1,"skipped collapse frame")
+        lastCollapseFrame=frame
+    end
+    if reachedMenu and state=="ASGORESOULS" and bloom.isactive then
+        if not intercepted then
+            assert(bloom.absy<=228,"Flowey left the floor before shielding Asgore")
+            if bloom.absx>170 and bloom.absx<323 then assert(bloom.alpha==0,"visible flower crossed the floor") end
+            if bloom.absx==323 and bloom.absy==228 then plantedAt=plantedAt or Time.time end
+        elseif endingSlash.isactive then
+            if body.spritename=="asgore_phase2/ending/impactKnees" then
+                assert(cuts==4 and not gathered)
+                fellOnKnees=true
+            end
+            local cel=tonumber(endingSlash.spritename:match("spr_slice_o_(%d+)$"))
+            if cel then
+                assert(cel==lastSliceCel or cel==lastSliceCel+1,"skipped or looped the player's finishing slash")
+                lastSliceCel=cel
+            end
+            assert(bloom.absx==323 and bloom.absy==228,"Flowey moved out of the finishing slash")
+        elseif not gathered then
+            assert(lastSliceCel==5,"incomplete player slash")
+            assert(bloom.absx==323 and bloom.absy==228,"Flowey rose before Asgore reached him")
+            gathered=body.spritename=="asgore_phase2/ending/gather"
+            if gathered then assert(cuts==#wounds and bloom.spritename=="asgore_phase2/ending/struckLow") end
+        elseif heardDad then
+            assert(bloom.absx==305 and bloom.absy==284,"last petals slipped out of Asgore's hands")
+            if wiltCel<#wilt and bloom.spritename=="asgore_phase2/ending/"..wilt[wiltCel+1] then
+                wiltCel=wiltCel+1
+            end
+        end
+    end
     if state == "DEFENDING" then
         observeDefense()
+        if phaseTwoTeleporting then
+            assert(Player.x==0 and Player.y==0, "the SOUL moved during the teleport blackout")
+        elseif geometry.teleportStarted then
+            assert(math.abs(Time.time-geometry.teleportStarted-1)<=2*Time.dt,
+                   "the teleport blackout must last one second")
+            geometry.teleportStarted=nil
+        end
         watchOffense()
         if pattern=="vents" then checkSuspendedFire() end
     else recordWave() end
@@ -525,7 +668,7 @@ function Update()
     if dodgePlayer and state == "DEFENDING" then dodgePlayer.move() end
     if state == "DEFENDING" and geometry.testCorner then
         Input[route == "asgore" and "Left" or "Right"] = 2
-        Input[lastRound <= 10 and "Up" or "Down"] = 2
+        Input[lastRound <= 13 and "Up" or "Down"] = 2
     end
     update()
 end
@@ -534,26 +677,39 @@ function EnteringState(next, old)
     transition(next, old)
     if next ~= "DONE" or finished then return end
     finished = true
-    assert(phaseTwoHits == 20 and expectedHits == 20)
-    local expectedDefenses = route == "mixed" and 21 or (route=="asgore" and 20 or 19)
+    assert(phaseTwoHits == winningHits and expectedHits == winningHits)
+    local extraDefenses = route == "mixed" and 2 or (route=="asgore" and 1 or 0)
+    local expectedDefenses = winningHits - 1 + extraDefenses
     assert(defenses == expectedDefenses, "missed defense or extra defense at the ending")
-    local expectedAsgore = route == "asgore" and 20 or (route == "flowey" and 0 or 10)
-    assert(contacts[1] == expectedAsgore and contacts[2] == 20-expectedAsgore)
-    assert(blocked == contacts[1] and buried == contacts[2], "a counted defense never returned to idle")
-    for name in pairs(names) do
-        if route~="flowey" then assert(signatures.king[name], "missing the king-target version of " .. name) end
-        if route~="asgore" then assert(signatures.flower[name], "missing the flower-target version of " .. name) end
+    local expectedAsgore = route == "asgore" and winningHits or (route == "flowey" and 0 or 13)
+    assert(contacts[1] == expectedAsgore and contacts[2] == winningHits-expectedAsgore)
+    for _, name in ipairs({"switchback", "iris", "fuse"}) do
+        assert(patternPlays[name] == 2, name .. " must play twice before the ending")
     end
+    assert(blocked == contacts[1] and buried == contacts[2], "a counted defense never returned to idle")
+    local variants = 0
+    for name in pairs(names) do
+        local king, flower = signatures.king[name], signatures.flower[name]
+        assert(king or flower, "missing pattern " .. name)
+        if route=="asgore" then assert(king, "missing the king-target version of " .. name) end
+        if route=="flowey" then assert(flower, "missing the flower-target version of " .. name) end
+        variants = variants + (king and 1 or 0) + (flower and 1 or 0)
+    end
+    if route=="mixed" then assert(variants==defenses, "repeated a target variant in the mixed replay") end
     for _, style in ipairs({"thrustLeft", "thrustRight", "cutLeft", "cutRight", "drive"}) do
         assert(struck[style], "missing staff strike for "..style)
     end
     assert(stampPoses.raised and stampPoses.braced and stampPoses.settled and stampPoses.second,
            "expected a full floor strike and a shorter repeated tap")
-    for i=1,2 do assert(enemies[i].hp == initialHP[i]) end
+    assert(intercepted and gathered and enemies[1].hp == initialHP[1] and body.isactive, "Asgore did not gather Flowey after the final blow")
+    assert(enemies[2].hp == 0 and not bloom.isactive, "Flowey did not turn to dust")
+    for i=1,winningHits-1 do assert(heardTurns[i],"missing dialogue before defense "..i) end
+    assert(not heardTurns[winningHits] and monologue==4 and lastCollapseFrame==95)
+    assert(whiteout and whiteout.alpha==1 and phaseTwoRuinsReady,"ruins must be requested under a white frame")
     if dodgePlayer then
         assert(Player.hp > 0, "ordinary controls failed to survive all target variants")
         print(("vulnerable movement replay: %d damage over %d defenses"):format(damageTaken, defenses))
     end
-    print(("twenty confirmed hits: %s, %d/%d, %d distinct target variants, no final defense"):format(
-          route, contacts[1], contacts[2], route=="mixed" and 20 or 10))
+    print(("%d confirmed hits: %s, %d/%d, %d distinct target variants, no final defense"):format(
+          expectedHits, route, contacts[1], contacts[2], variants))
 end

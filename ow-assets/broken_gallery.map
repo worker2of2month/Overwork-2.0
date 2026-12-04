@@ -1,0 +1,106 @@
+map "SmallShock" "Overwork" 1 1
+bounds 1280 480
+camera-bounds 28 30 1280 510
+entry 62 164 2
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "New Home and the barrier" "castle-city.png" 448 0 896 510 0.5 0 -3 "" 0 896 0
+actor "Barrier" "DistantBarrier" 576 168 1 0 1 1 3 3
+animator "Barrier" 0 "Veil" "Veil"
+clip "Barrier" "Veil" 0.12 30 "Overworld/Barrier/00" "Overworld/Barrier/01" "Overworld/Barrier/02" "Overworld/Barrier/03" "Overworld/Barrier/04" "Overworld/Barrier/05" "Overworld/Barrier/06" "Overworld/Barrier/07" "Overworld/Barrier/08" "Overworld/Barrier/09" "Overworld/Barrier/10" "Overworld/Barrier/11" "Overworld/Barrier/12" "Overworld/Barrier/13" "Overworld/Barrier/14" "Overworld/Barrier/15" "Overworld/Barrier/16" "Overworld/Barrier/17" "Overworld/Barrier/18" "Overworld/Barrier/19" "Overworld/Barrier/20" "Overworld/Barrier/21" "Overworld/Barrier/22" "Overworld/Barrier/23" "Overworld/Barrier/24" "Overworld/Barrier/25" "Overworld/Barrier/26" "Overworld/Barrier/27" "Overworld/Barrier/28" "Overworld/Barrier/29"
+image "Western Room Wall" "broken_gallery-west-wall.png" 0 0 432 510 0 0 0 "" 2.5
+image "Gallery Front Returns" "broken_gallery-front-returns.png" 28 0 1252 116 0 0 0 "" 2.25
+image "Broken Gallery" "broken_gallery.png" 0 0 1280 480 0 0 0 "" 2
+image "Outer Parapet" "broken_gallery-rail.png" 0 80 1280 48 0 0 1
+wall 1244 242 426 242
+wall 426 242 426 208
+wall 426 208 398 208
+wall 398 208 398 152
+wall 398 152 280 152
+wall 280 152 280 186
+wall 280 186 250 186
+wall 250 186 250 242
+wall 250 242 30 242
+wall 30 242 30 88
+wall 30 88 702 88
+wall 702 88 702 128
+wall 702 128 728 128
+wall 728 128 728 178
+wall 728 178 836 178
+wall 836 178 836 150
+wall 836 150 866 150
+wall 866 150 866 88
+wall 866 88 1244 88
+wall 1244 88 1244 138
+wall 1244 138 1280 138
+wall 1280 194 1244 194
+wall 1244 194 1244 242
+wall 648 152 634 172
+wall 634 172 590 176
+wall 590 176 570 164
+wall 570 164 576 148
+wall 576 148 626 136
+wall 626 136 648 152
+# Door jambs on either side of the steps.
+wall 30 242 30 190
+wall 30 190 34 190
+wall 34 190 34 242
+wall 34 242 30 242
+restore-obstacle 4 30 242 30 190 34 190 34 242
+wall 88 242 88 190
+wall 88 190 120 190
+wall 120 190 120 242
+wall 120 242 88 242
+restore-obstacle 4 88 242 88 190 120 190 120 242
+wall 1108 242 1108 236
+wall 1108 236 1134 236
+wall 1134 236 1134 242
+wall 1134 242 1108 242
+restore-obstacle 4 1108 242 1108 236 1134 236 1134 242
+wall 1214 242 1214 236
+wall 1214 236 1244 236
+wall 1244 236 1244 242
+wall 1244 242 1214 242
+restore-obstacle 4 1214 242 1214 236 1244 236 1244 242
+# Stone feet of the surviving parapet sections.
+wall 44 88 44 96
+wall 44 96 138 96
+wall 138 96 138 88
+wall 138 88 44 88
+restore-obstacle 4 44 88 44 96 138 96 138 88
+wall 172 88 172 96
+wall 172 96 236 96
+wall 236 96 236 88
+wall 236 88 172 88
+restore-obstacle 4 172 88 172 96 236 96 236 88
+wall 388 88 388 96
+wall 388 96 478 96
+wall 478 96 478 88
+wall 478 88 388 88
+restore-obstacle 4 388 88 388 96 478 96 478 88
+wall 546 88 546 96
+wall 546 96 656 96
+wall 656 96 656 88
+wall 656 88 546 88
+restore-obstacle 4 546 88 546 96 656 96 656 88
+wall 892 88 892 96
+wall 892 96 992 96
+wall 992 96 992 88
+wall 992 88 892 88
+restore-obstacle 4 892 88 892 96 992 96 992 88
+wall 1066 88 1066 96
+wall 1066 96 1182 96
+wall 1182 96 1182 88
+wall 1182 88 1066 88
+restore-obstacle 4 1066 88 1066 96 1182 96 1182 88
+portal 1272 138 1272 194 "barrier_overlook" 56 126 6 0 0
+portal 34 206 88 206 "throne_ruins" 520 350 4 0 0
+actor "ShelterGrate" "GalleryLanding" 1174 240 1 0 1 1 0
+actorbox "ShelterGrate" 21 0 0 0 34 0 0 4

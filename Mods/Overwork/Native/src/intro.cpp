@@ -17,10 +17,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
-#include <iomanip>
 #include <map>
 #include <memory>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -182,10 +180,8 @@ struct Pan {
 enum class Phase { fadeIn, narrate, hold, fadeMusic };
 LaunchChoice savedGameMenu(lua_State* L,Media& media,Music music,bool alternate) {
     const SavePreview slot=readTitleSlot();
-    const long long seconds=static_cast<long long>(slot.seconds);
-    std::ostringstream clock;
-    clock<<seconds/60<<':'<<std::setw(2)<<std::setfill('0')<<seconds%60;
-    const auto time=clock.str(),level=(alternate?"VL":"LV")+std::to_string(slot.level);
+    const auto time=slot.timeLabel(),level=(alternate?"VL":"LV")+std::to_string(slot.level);
+    const int timeX=std::min(450,500-measureCaptionFont(L,time.c_str(),0,"uidialog",2));
     auto picture=[&](const char* name) {
         auto image=media.textureFile(applicationDirectory()/"assets/SaveMenu"/(std::string(name)+".png"));
         if(!image.id) throw std::runtime_error(std::string("Missing save menu image: ")+name);
@@ -220,7 +216,7 @@ LaunchChoice savedGameMenu(lua_State* L,Media& media,Music music,bool alternate)
             const char* credits="UTPRmaster / RhenaudTheLukark";
             int creditWidth=measureCaptionFont(L,credits,14,"uidialog");
             drawCaptionFont(L,credits,(640-creditWidth)/2,450,14,"uidialog",{133,133,133,255});
-            caption(slot.name,140,115);caption(level,320,115);caption(time,450,115);
+            caption(slot.name,140,115);caption(level,320,115);caption(time,timeX,115);
             caption(slot.locationLabel(prefs.language==Language::Russian),140,155);
         } else {
             DrawTexture(reset,0,0,WHITE);

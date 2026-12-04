@@ -4,7 +4,9 @@ return {
         {"Азгор ждёт твоего хода.", "Asgore waits for you to move."},
         {"Звон колокола стих. Вы снова вдвоём.", "The bell falls silent. It's just the two of you again."},
         {"Ты снова стоишь перед Азгором.", "Once again, you stand before Asgore."},
-        {"На этот раз Азгор первым поднимает взгляд.", "This time Asgore looks up first."}
+        {"На этот раз Азгор первым поднимает взгляд.", "This time Asgore looks up first."},
+        {"Азгор упирается каблуком в пол.", "Asgore plants his heel."},
+        {"Азгор крепче берётся за трезубец.", "Asgore tightens his grip on the trident."}
     },
     deathReminders = {
         {"Первая смерть ещё свежа в памяти.", "That first death still feels close."},

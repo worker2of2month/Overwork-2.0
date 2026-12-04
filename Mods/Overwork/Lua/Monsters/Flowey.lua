@@ -3,6 +3,9 @@ hp, atk, def = 1, 0, 0
 unkillable = true
 canspare, cancheck = false, false
 currentdialogue, randomdialogue, commands = {}, {}, {}
+voice = "v_flowey"
+dialogbubble = "top"
+dialogueprefix = "[effect:none]"
 
 function RefreshLanguage()
     local ru = GetLanguage and GetLanguage()=="ru"

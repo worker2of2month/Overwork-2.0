@@ -57,7 +57,7 @@ local function cast(index, page)
     page = page or 2
     assert(not UI.hatebtn.shader.isactive)
     local spells, _, pages = AsgoreMagicOptions(page)
-    assert(#spells == 7 and pages == 2 and spells[index].available)
+    assert(#spells == (page == 2 and 8 or 7) and pages == 2 and spells[index].available)
     local before = AsgoreMagicCharge()
     SetAction("HATE")
     press("Confirm")
@@ -106,12 +106,13 @@ local function defend(spell, testHit, bonus)
     SetAction("FIGHT")
     press("Confirm")
     waitFor("ENEMYSELECT")
-    if ring and phaseTwoRingTarget=="king" and Player.lastenemychosen==2 then press("Down") end
+    local ringTarget = phaseTwoRingTarget == "king" and 1 or 2
+    local strikeRing = ring and (round%2==1 and 1 or 2) ~= ringTarget
+    if strikeRing and Player.lastenemychosen~=ringTarget then press("Down") end
     press("Confirm")
     waitFor("ATTACKING")
-    -- Even-numbered fallback already targets Flowey. Use a real player attack
-    -- to get the otherwise unreachable king variant on these same ring turns.
-    if ring and phaseTwoRingTarget=="king" then
+    -- Across a thirteen-wave rotation the fallback target swaps on each ring.
+    if strikeRing then
         for _=1,27 do frame() end
         deliberateHits=deliberateHits+1
         press("Confirm")
@@ -119,20 +120,22 @@ local function defend(spell, testHit, bonus)
     waitFor("DEFENDING")
     local wave = assert(Wave[1])
     assert(phaseTwoSpell==spell and phaseTwoHits==deliberateHits)
-    assert(phaseTwoHits==startHits + (ring and phaseTwoRingTarget=="king" and 1 or 0))
+    assert(phaseTwoHits==startHits + (strikeRing and 1 or 0))
     local actualHit = wave.OnHit
     wave.OnHit = function() end
+    while phaseTwoTeleporting do frame() end
     local startHP = Player.hp
     if testHit then
         local probe = wave.CreateProjectile("px",0,0)
-        probe.SetVar("danger",testHit=="fire" and "fire" or "root")
+        probe.SetVar("danger",testHit)
         actualHit(probe)
         if spell == "chain" or spell == "scorch" then
             assert(Player.hp == startHP and not Player.isHurting, "first contact escaped the shield")
             if spell=="scorch" then for i=1,14 do frame() end end
             actualHit(probe)
         end
-        assert(Player.hp == startHP-(testHit=="fire" and 6 or 10) and Player.isHurting, "unshielded contact did not hurt")
+        local expectedDamage = {fire=6, root=10, trident=16}
+        assert(Player.hp == startHP-expectedDamage[testHit] and Player.isHurting, "wrong damage for " .. testHit)
         probe.Remove()
     end
     -- Count only income from the wave and Counter at its end; the preceding
@@ -163,7 +166,7 @@ local function defend(spell, testHit, bonus)
         frame()
     end
     if round==1 then assert(lanes[-48] and lanes[48] and not lanes[0], "breach left middle lane live") end
-    if ring then ringOpenings[spell or "plain"]=largestAngularGap(seeds) end
+    if ring then ringOpenings[spell=="breach" and "breach" or "plain"]=largestAngularGap(seeds) end
     local reward = 30 + (bonus or 0)
     assert(AsgoreMagicCharge()==math.min(150,afterContacts+reward),
            ("turn %d expected reward %d, had %d -> %d"):format(round,reward,afterContacts,AsgoreMagicCharge()))
@@ -177,15 +180,15 @@ local replay = coroutine.create(function()
     assert(AsgoreMagicCharge()==145, "phase two checkpoint truncated at 100")
     checkMeter(145)
     assert(not AsgoreMagicOptions(2)[2].available)
-    cast(1); defend("breach",true)
+    cast(1); defend("breach","root")
     cast(1); defend("breach")
     cast(2); defend("anchor")
     assert(anchored==1 and pulls==0)
-    cast(3); defend("chain",true)
+    cast(3); defend("chain","trident")
     cast(2,1); defend(nil,false,45) -- Counter survives a clean defense.
-    cast(2,1); defend(nil,true)  -- A hit consumes Counter.
+    cast(2,1); defend(nil,"root")  -- A hit consumes Counter.
     cast(3); defend("chain")     -- An unused shield lasts one defense.
-    defend(nil,true)
+    defend(nil,"root")
     while phaseTwoRound<=12 do defend(nil) end
     local cap=Player.maxhp
     defend(nil,"fire")
@@ -198,7 +201,7 @@ local replay = coroutine.create(function()
     cap=Player.maxhp
     cast(5); defend("rime","fire")
     assert(Player.maxhp==cap and not AsgoreMagicOptions(2)[4].available,"rime allowed a new burn")
-    cast(6); defend("scorch",true)
+    cast(6); defend("scorch","root")
     defend(nil,"fire")
     hp=Player.hp
     defend(nil)
@@ -206,6 +209,26 @@ local replay = coroutine.create(function()
     hp=Player.hp
     cast(7); defend("sap")
     assert(Player.hp==math.min(Player.maxhp,hp+12),"sap did not heal after the defense")
+
+    local function mend() return AsgoreMagicOptions(2)[8] end
+    local maxHP = Player.maxhp
+    Player.hp = maxHP
+    local charge = AsgoreMagicCharge()
+    assert(mend().id == "mend" and mend().cost == 25 and not mend().available)
+    assert(not UseAsgoreMagic("mend") and AsgoreMagicCharge() == charge)
+    Player.hp = maxHP - 15
+    cast(8)
+    assert(Player.hp == maxHP - 7 and Player.maxhp == maxHP and mend().cooldown == 3)
+    for remaining = 2, 0, -1 do
+        defend(nil)
+        assert(mend().cooldown == remaining and mend().available == (remaining == 0))
+        if remaining > 0 then
+            charge = AsgoreMagicCharge()
+            assert(not UseAsgoreMagic("mend") and AsgoreMagicCharge() == charge)
+        end
+    end
+    cast(8)
+    assert(Player.hp == maxHP and Player.maxhp == maxHP, "Mend exceeded the current health cap")
     assert(ringOpenings.breach > ringOpenings.plain + math.rad(25),
            "Breach did not expand the navigable angle of the real ring")
     print(("ring gap for %s: %.0f to %.0f degrees"):format(

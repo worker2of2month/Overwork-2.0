@@ -19,6 +19,9 @@ struct Item {
 };
 
 inline constexpr Item catalogue[] = {
+    {"HATE", 0, 0, 0, 20, nullptr,
+        "Heals 20 HP. Lowers max HP by 5.", "You let HATE in.",
+        "НЕНАВИСТЬ", "Лечит 20 ОЗ. Снижает максимум ОЗ на 5.", "Ты впускаешь в себя НЕНАВИСТЬ."},
     {"Testing Dog", 0, 0, 0, 0, "TestDog",
         "A dog that tests something.\rDon't ask me what, I don't know.", "This dog is testing something.\nI must leave it alone.",
         "Тестовый пёс", "Этот пёс что-то тестирует. Что именно? Без понятия.", "Пёс что-то тестирует.\nЛучше его не трогать."},
@@ -175,8 +178,16 @@ inline const Item *item(const char *name) {
     return nullptr;
 }
 
+// Stick and Bandage can only occupy their slots as the engine's initial equipment.
+inline const Item* asgoreStartingGear(std::string_view equipped) {
+    if(equipped=="Stick") return item("Real Knife");
+    if(equipped=="Bandage") return item("The Locket");
+    return nullptr;
+}
+
 struct ItemUse {
     int immediateHP = 0;
+    int newMaxHP = 0;
     const Item* replacement = nullptr;
     std::vector<std::string> pages;
 };

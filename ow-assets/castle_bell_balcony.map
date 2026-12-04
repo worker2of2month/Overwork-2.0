@@ -1,0 +1,101 @@
+map "SmallShock" "Overwork" 1 1
+bounds 864 480
+entry 54 162 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Distant residential roofs" "castle_passages/skyline.png" 354 170 708 270 0.5 0 -17 "" 0 708 0
+image "Municipal quarter" "castle_passages/skyline_middle.png" 390 170 780 270 0.5 0 -16 "" 0 780 0
+image "New Home arcades" "castle_passages/skyline_roofs.png" 0 170 864 270 0 0 -15
+image "Bell and timber frame" "castle_passages/bell-frame.png" 338 302 180 168 0 0 -9
+image "stone 8" "castle_passages/stone.png" 0 126 236 96 0 0 -7
+image "stone 9" "castle_passages/stone.png" 150 126 136 164 0 0 -7
+image "stone 10" "castle_passages/stone.png" 226 210 374 100 0 0 -7
+image "stone 11" "castle_passages/stone.png" 540 108 162 176 0 0 -7
+image "stone 12" "castle_passages/stone.png" 660 108 204 92 0 0 -7
+image "hairline 13" "castle_passages/hairline.png" 30 160 48 28 0 0 -4
+image "hairline 14" "castle_passages/hairline.png" 162 244 48 28 0 0 -4
+image "hairline 15" "castle_passages/hairline.png" 430 228 48 28 0 0 -4
+image "hairline 16" "castle_passages/hairline.png" 344 254 48 28 0 0 -4
+image "crack 17" "castle_passages/crack.png" 494 232 50 22 0 0 -4
+image "crack 18" "castle_passages/crack.png" 614 182 50 22 0 0 -4
+image "crack 19" "castle_passages/crack.png" 544 128 50 22 0 0 -4
+image "hairline 20" "castle_passages/hairline.png" 670 116 48 28 0 0 -4
+image "hairline 21" "castle_passages/hairline.png" 716 166 48 28 0 0 -4
+wall 286 126 286 210
+image "stone-edge 22" "castle_passages/stone-edge.png" 284 126 4 84 0 0 -5
+wall 600 284 600 310
+image "stone-edge 23" "castle_passages/stone-edge.png" 598 284 4 26 0 0 -5
+wall 702 200 702 284
+image "stone-edge 24" "castle_passages/stone-edge.png" 700 200 4 84 0 0 -5
+portal 858 108 858 200 "castle_spillway" 54 162 6 0 0
+wall 702 200 864 200
+image "stone-edge 25" "castle_passages/stone-edge.png" 702 198 162 4 0 0 -5
+image "parapet 26" "castle_passages/parapet.png" 708 198 64 30 0 0 -3
+image "parapet 27" "castle_passages/parapet.png" 772 198 64 30 0 0 -3
+wall 0 222 150 222
+image "stone-edge 28" "castle_passages/stone-edge.png" 0 220 150 4 0 0 -5
+image "parapet 29" "castle_passages/parapet.png" 6 220 64 30 0 0 -3
+image "parapet 30" "castle_passages/parapet.png" 70 220 64 30 0 0 -3
+wall 600 284 702 284
+image "stone-edge 31" "castle_passages/stone-edge.png" 600 282 102 4 0 0 -5
+image "parapet 32" "castle_passages/parapet.png" 606 282 64 30 0 0 -3
+wall 150 290 226 290
+image "stone-edge 33" "castle_passages/stone-edge.png" 150 288 76 4 0 0 -5
+wall 226 310 600 310
+image "stone-edge 34" "castle_passages/stone-edge.png" 226 308 374 4 0 0 -5
+image "parapet 35" "castle_passages/parapet.png" 232 308 64 30 0 0 -3
+image "parapet 36" "castle_passages/parapet.png" 296 308 64 30 0 0 -3
+image "parapet 37" "castle_passages/parapet.png" 360 308 64 30 0 0 -3
+image "parapet 38" "castle_passages/parapet.png" 424 308 64 30 0 0 -3
+image "parapet 39" "castle_passages/parapet.png" 488 308 64 30 0 0 -3
+image "parapet 40" "castle_passages/parapet.png" 552 308 48 30 0 0 -3
+wall 540 108 864 108
+image "wall-course 41" "castle_passages/wall-course.png" 540 64 128 44 0 0 -6
+image "wall-course 42" "castle_passages/wall-course.png" 668 64 128 44 0 0 -6
+image "wall-course 43" "castle_passages/wall-course.png" 796 64 68 44 0 0 -6
+wall 0 126 286 126
+image "wall-course 44" "castle_passages/wall-course.png" 0 82 128 44 0 0 -6
+image "wall-course 45" "castle_passages/wall-course.png" 128 82 128 44 0 0 -6
+image "wall-course 46" "castle_passages/wall-course.png" 256 82 30 44 0 0 -6
+wall 286 210 540 210
+image "wall-course 47" "castle_passages/wall-course.png" 286 166 128 44 0 0 -6
+image "wall-course 48" "castle_passages/wall-course.png" 414 166 126 44 0 0 -6
+portal 6 126 6 222 "castle_upper_landing" 582 150 4 0 0
+wall 150 222 150 290
+image "stone-edge 49" "castle_passages/stone-edge.png" 148 222 4 68 0 0 -5
+wall 226 290 226 310
+image "stone-edge 50" "castle_passages/stone-edge.png" 224 290 4 20 0 0 -5
+wall 540 108 540 210
+image "stone-edge 51" "castle_passages/stone-edge.png" 538 108 4 102 0 0 -5
+actor "FallenClapperArt" "none" 354 238 1 0 0
+image "FallenClapperArt" "castle_passages/clapper.png" 354 238 72 36 0 0 0 "" 0
+actor "FallenClapper" "BellWatch" 391 241 1 0 1 1 0
+actorbox "FallenClapper" 21 0 0 8 26 0 0 8
+image "Severed bell rope" "castle_passages/rope.png" 282 236 80 24 0 0 -1
+image "flying-buttress 54" "castle_passages/flying-buttress.png" 20 204 82 132 0 0 -3
+image "flying-buttress 55" "castle_passages/flying-buttress.png" 716 204 82 132 0 0 -3
+actor "HungClapper" "none" 424 317 1 0 0
+image "HungClapper" "castle_passages/hung-clapper.png" 424 317 24 42 0.5 0 -8
+actor "SignalPlate" "BellWatch" 287 302 1 0 2 0 0 1 0
+actorbox "SignalPlate" 21 0 0 1 28 0 0 2
+animator "SignalPlate" 0 "Step0" "Step0"
+clip "SignalPlate" "Step0" 1 1 "Overworld/CastleWorks/Signal/00"
+clip "SignalPlate" "Step1" 1 1 "Overworld/CastleWorks/Signal/01"
+clip "SignalPlate" "Step2" 1 1 "Overworld/CastleWorks/Signal/02"
+clip "SignalPlate" "Step3" 1 1 "Overworld/CastleWorks/Signal/03"
+actor "DampedPull" "BellWatch" 350 290 1 0 1 1 0
+actorbox "DampedPull" 21 0 0 4 12 0 0 4
+image "DampedPull" "castle_passages/short-pull.png" 350 290 30 70 0.5 0 0 "" 0
+actor "FreePull" "BellWatch" 505 290 1 0 1 1 0
+actorbox "FreePull" 21 0 0 4 12 0 0 4
+image "FreePull" "castle_passages/long-pull.png" 505 290 30 70 0.5 0 0 "" 0
+actor "WatchGate" "BellWatch" 768 108 1 0 1 1 0
+actorbox "WatchGate" 21 0 0 46 7 0 0 46
+image "WatchGate" "castle_passages/latch-gate.png" 768 108 32 108 0.5 0 0 "" 0

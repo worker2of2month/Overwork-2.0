@@ -1,0 +1,65 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 52 112 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Quartermaster Store" "castle_quartermaster_store.png" 0 0 640 480 0 0 -40
+image "quartermaster_store-store_floor" "castle_lower_works/quartermaster_store-store_floor.png" 0 30 566 318 0 0 -39
+image "quartermaster_store-stock_shelves" "castle_lower_works/quartermaster_store-stock_shelves.png" 76 258 454 88 0 0 -38
+image "Abandoned shop counter" "castle_lower_works/shop-counter.png" 192 140 152 76 0 0 -37
+image "quartermaster_store-provision_box" "castle_lower_works/quartermaster_store-provision_box.png" 436 98 92 36 0 0 -36
+image "quartermaster_store-dropped_packet" "castle_lower_works/quartermaster_store-dropped_packet.png" 124 100 26 14 0 0 -35
+image "small_lamp" "castle_lower_works/small_lamp.png" 372 312 18 26 0 0 -34
+image "SpareBun" "castle_lower_works/shop-cinnamon-bunny.png" 230 176 24 18 0.5 0 -33
+image "SpareTea" "castle_lower_works/shop-sea-tea.png" 277 176 16 28 0.5 0 -33
+image "BunShelf" "castle_lower_works/shop-cinnamon-bunny.png" 217 174 24 18 0.5 0 -32
+image "TeaShelf" "castle_lower_works/shop-sea-tea.png" 263 174 16 28 0.5 0 -32
+image "ApronShelf" "castle_lower_works/shop-stained-apron.png" 318 174 28 28 0.5 0 -32
+
+wall 0 144 56 144
+wall 56 144 56 220
+wall 56 220 88 220
+wall 88 220 88 268
+wall 88 268 376 268
+wall 376 268 376 254
+wall 376 254 444 254
+wall 444 254 444 348
+wall 444 348 530 348
+wall 530 348 530 270
+wall 530 270 564 270
+wall 564 270 564 72
+wall 564 72 492 72
+wall 492 72 492 52
+wall 492 52 116 52
+wall 116 52 116 78
+wall 116 78 0 78
+wall 0 78 0 144
+wall 192 212 344 212
+wall 344 212 344 140
+wall 344 140 192 140
+wall 192 140 192 212
+restore-obstacle 4 192 212 344 212 344 140 192 140
+wall 436 134 494 134
+wall 494 134 494 100
+wall 494 100 436 100
+wall 436 100 436 134
+restore-obstacle 4 436 134 494 134 494 100 436 100
+actor "RationBox" "LowerCastleInspect" 460 100 1 0 1 1 0
+actorbox "RationBox" 21 0 0 0 24 0 0 4
+actor "SpareBun" "none" 230 176 1 0 0
+actor "SpareTea" "none" 277 176 1 0 0
+actor "BunShelf" "AbandonedStore" 217 174 1 0 2 0 0 1 0
+actorbox "BunShelf" 21 0 5 -34 17 0 0 2
+actor "TeaShelf" "AbandonedStore" 263 174 1 0 2 0 0 1 0
+actorbox "TeaShelf" 21 0 6 -34 17 0 0 2
+actor "ApronShelf" "AbandonedStore" 318 174 1 0 2 0 0 1 0
+actorbox "ApronShelf" 21 0 0 -34 17 0 0 2
+portal 12 144 12 78 "castle_lift_shaft" 578 108 4 0 0
+portal 444 338 530 338 "castle_refuge_yard" 144 64 8 0 0

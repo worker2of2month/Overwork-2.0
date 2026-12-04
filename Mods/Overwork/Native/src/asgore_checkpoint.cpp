@@ -33,6 +33,8 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
        !std::isfinite(save.speed) || save.attempt<1 || save.burning<0 || save.burning>1 ||
        !std::isfinite(save.burnElapsed) || save.burnElapsed<0 || count<0 || count>8) return {};
     save.phaseTwo=version==phaseTwoSignature;
+    if(auto gear=utpr::asgoreStartingGear(p.weapon)) p.weapon=gear->name;
+    if(auto gear=utpr::asgoreStartingGear(p.armor)) p.armor=gear->name;
     save.opening=version==openingSignature;
     save.counterTurn=version==counterSignature;
     for(int i=0;i<count;++i) {
@@ -58,6 +60,15 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
         }
     }
     return save;
+}
+
+AsgoreContinuation asgoreContinuation(const std::optional<AsgoreCheckpoint>& checkpoint) {
+    auto epilogue=savedWorldTime(asgoreEpilogueSaveKey);
+    if(!checkpoint) return epilogue?AsgoreContinuation::epilogue:AsgoreContinuation::none;
+    std::error_code ec;
+    if(epilogue && *epilogue>=std::filesystem::last_write_time(checkpointPath(),ec) && !ec)
+        return AsgoreContinuation::epilogue;
+    return AsgoreContinuation::battle;
 }
 
 void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {

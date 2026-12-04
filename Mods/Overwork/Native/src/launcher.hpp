@@ -2,7 +2,9 @@
 #include <filesystem>
 #include <string>
 
-enum class LaunchAction { castle, battle, resumeBattle, debugBattle, world, resume, title, quit };
+inline constexpr int maxAudiencePreviewDeaths=999;
+inline constexpr int directBattleAfterDeaths=5;
+enum class LaunchAction { castle, battle, continueAsgore, debugAudience, debugBattle, debugEpilogue, resumeDebugEpilogue, world, resume, title, quit };
 struct LaunchChoice {
     LaunchAction action=LaunchAction::quit;
     std::filesystem::path encounter;
@@ -11,9 +13,10 @@ struct LaunchChoice {
     int practiceTier = 5;
     std::string phase;
     bool invincible = false;
+    int deaths = 0;
 };
 
 LaunchChoice showLauncher(const std::filesystem::path& mod,const std::filesystem::path& defaults,
-                          const std::string& error={});
+                          const std::string& error={},bool openDebug=false);
 enum class PauseChoice { resume, title, quit };
 PauseChoice showPause(const std::filesystem::path& mod,const std::filesystem::path& defaults);

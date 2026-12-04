@@ -1,5 +1,5 @@
 function EventPage0()
-    Player.SetName("Chara")
+    Player.SetName("CHARA")
     Player.SetLevel(20)
     Player.SetHP(Player.GetMaxHP())
     if Event.GetPage("Entrance") == 1 then
@@ -14,9 +14,6 @@ function EventPage0()
 end
 
 function EventPage2()
-    if GetLanguage() == "ru" then
-        General.SetDialog({"За спиной затихает эхо.\nОтсюда видна дверь тронного зала, в другом конце коридора."}, false)
-    else
-        General.SetDialog({"The echo fades behind you.\nYou can see the throne room door at the far end of the corridor."}, false)
-    end
+    local line = GetLanguage() == "ru" and "Я не хочу возращаться туда." or "I don't want to go back there."
+    General.SetDialog({"[color:ff0000]" .. line}, true)
 end

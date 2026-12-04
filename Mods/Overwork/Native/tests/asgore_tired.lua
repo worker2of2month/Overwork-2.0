@@ -7,6 +7,47 @@ local observed = {}
 local volleys
 local curtain
 local previousX, previousY, dragDirection, crossed
+local burnerBanks, probeBank, probeLane
+
+local function watchBurners(wave)
+    burnerBanks, probeBank = {}, nil
+    local create = wave.CreateProjectile
+    wave.CreateProjectile = function(image, x, y, ...)
+        local p = create(image, x, y, ...)
+        if image == "asgore_phase1/attack/forge/jet_ignite0" then
+            local bank = burnerBanks[#burnerBanks]
+            if not bank or bank.frame ~= Time.frameCount then
+                local vertical = math.abs(y) == Arena.height / 2
+                bank = {frame = Time.frameCount, vertical = vertical, rim = vertical and y or x,
+                        first = p, lanes = {}, jets = {}}
+                burnerBanks[#burnerBanks + 1] = bank
+            end
+            bank.lanes[#bank.lanes + 1] = bank.vertical and x or y
+            bank.jets[p] = true
+        end
+        return p
+    end
+end
+
+-- Try both ends, an interior jet, and the space between jets at the opposite wall.
+local function probeBurners()
+    probeBank = nil
+    for _, bank in ipairs(burnerBanks) do
+        if bank.first.isactive and bank.first.GetVar("type") == "stream" and bank.first.sprite.spritename:match("/jet%d$") then
+            probeBank = bank
+            local lanes = bank.lanes
+            local middle = math.floor(#lanes / 2)
+            local rim = (bank.vertical and Arena.width or Arena.height) / 2 - 6
+            assert(lanes[1] == -rim and lanes[#lanes] == rim, "burners leave the outside lane open")
+            local far = bank.rim > 0 and 8 - bank.rim or -bank.rim - 8
+            probeLane = math.floor(Time.frameCount / 3) % 4 + 1
+            local across = ({-rim, rim, lanes[middle], (lanes[middle] + lanes[middle+1]) / 2})[probeLane]
+            Player.MoveTo(bank.vertical and across or far, bank.vertical and far or across)
+            if probeLane == 4 then observed[bank.vertical and "v4" or "h4"] = true end
+            return
+        end
+    end
+end
 
 function EnemyDialogueEnding()
     choose()
@@ -29,6 +70,7 @@ function Update()
         startX = Arena.currentx
         minY, maxY, baseY = Arena.currenty, Arena.currenty, Player.y
         local hit = wave.OnHit
+        if wave.scriptname == "ASGORE_phase1_brand" then watchBurners(wave) end
         if wave.scriptname == "ASGORE_phase1_bellows" then
             curtain = {}
             local create = wave.CreateProjectile
@@ -55,6 +97,10 @@ function Update()
             end
         end
         wave.OnHit = function(p)
+            if probeBank and probeBank.jets[p] and p.GetVar("type") == "stream" then
+                assert(probeLane ~= 4, "the middle of a marked gap dealt jet damage")
+                observed[(probeBank.vertical and "v" or "h") .. probeLane] = true
+            end
             if crossed and dragDirection and p.GetVar("type") == "stream" then
                 local horizontal = dragDirection == "left" or dragDirection == "right"
                 crossed[dragDirection][horizontal and p.absx or p.absy] = true
@@ -76,6 +122,7 @@ function Update()
             end
         end
     end
+    if burnerBanks then probeBurners() end
     if volleys then
         for i = #volleys.pending, 1, -1 do
             local shot = volleys.pending[i]
@@ -166,6 +213,10 @@ function DefenseEnding()
         assert(observed.wind, "breathing did not move the soul")
         assert((maxX - minX > 20) == (tier >= 3), "missing lateral shove on the stronger breaths")
         assert(math.abs(lastX - startX) < 0.1, "the second palm must bring the arena back")
+    elseif possible_attacks[1] == "ASGORE_phase1_brand" then
+        for _, axis in ipairs({"h", "v"}) do
+            for lane = 1, 4 do assert(observed[axis .. lane], "missing far-wall burner check " .. axis .. lane) end
+        end
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
         if tier == 1 then assert(observed.trident, "the trident failed to hit the soul inside the arena") end
         if tier == 5 then assert(observed.hitInCover, "the column missed a soul standing still in shelter") end

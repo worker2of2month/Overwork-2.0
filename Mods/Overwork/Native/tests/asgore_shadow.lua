@@ -63,7 +63,7 @@ function Update()
                        "dodge failed on shadow tier " .. tier .. " at " .. Time.wave)
                 assert(Player.isHurting == (shot.GetVar("type") ~= "spark"))
                 assert(fireHits == previousHits + 1, "fire must ignite once per damaging hit")
-                if shot.GetVar("type") ~= "spark" then assert(before - Player.hp == 4) end
+                if shot.GetVar("type") ~= "spark" then assert(before - Player.hp == 10) end
                 assert(math.abs(Player.x) >= Arena.width / 2 - 9)
                 hits = hits + 1
             else

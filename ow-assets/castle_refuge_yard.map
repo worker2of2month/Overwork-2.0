@@ -1,0 +1,69 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 144 64 8
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Refuge Yard" "castle_refuge_yard.png" 0 0 640 480 0 0 -40
+image "refuge_yard-court_paving" "castle_lower_works/refuge_yard-court_paving.png" 44 2 596 282 0 0 -39
+image "refuge_yard-canvas_tent" "castle_lower_works/refuge_yard-canvas_tent.png" 154 258 148 102 0 0 -38
+image "refuge_yard-violet_tent" "castle_lower_works/refuge_yard-violet_tent.png" 328 248 138 100 0 0 -37
+image "refuge_yard-patched_tent" "castle_lower_works/refuge_yard-patched_tent.png" 48 184 118 80 0 0 -36
+image "refuge_yard-abandoned_bedding" "castle_lower_works/refuge_yard-abandoned_bedding.png" 200 122 218 112 0 0 -35
+image "refuge_yard-clothes_line" "castle_lower_works/refuge_yard-clothes_line.png" 296 240 176 78 0 0 -34
+image "refuge_yard-shoeprints" "castle_lower_works/refuge_yard-shoeprints.png" 472 162 94 42 0 0 -33
+image "refuge_yard-detail" "castle_lower_works/refuge_yard-detail.png" 106 24 76 50 0 0 -32
+
+wall 46 250 138 250
+wall 138 250 138 284
+wall 138 284 338 284
+wall 338 284 338 268
+wall 338 268 516 268
+wall 516 268 516 244
+wall 516 244 570 244
+wall 570 244 570 222
+wall 570 222 640 222
+wall 640 222 640 160
+wall 640 160 568 160
+wall 568 160 568 116
+wall 568 116 522 116
+wall 522 116 522 74
+wall 522 74 182 74
+wall 182 74 182 24
+wall 182 24 104 24
+wall 104 24 104 78
+wall 104 78 44 78
+wall 44 78 46 250
+wall 58 234 148 234
+wall 148 234 148 196
+wall 148 196 58 196
+wall 58 196 58 234
+restore-obstacle 4 58 234 148 234 148 196 58 196
+wall 168 284 282 284
+wall 282 284 282 266
+wall 282 266 168 266
+wall 168 266 168 284
+restore-obstacle 4 168 284 282 284 282 266 168 266
+wall 342 268 446 268
+wall 446 268 446 258
+wall 446 258 342 258
+wall 342 258 342 268
+restore-obstacle 4 342 268 446 268 446 258 342 258
+actor "WarmBedroll" "LowerCastleInspect" 386 134 1 0 1 1 0
+actor "RefugeSave" "ThroneRuinsSave" 426 138 1 0 1 1 0
+actorbox "RefugeSave" 21 0 0 12 20 0 0 11
+animator "RefugeSave" 0 "Sparkle" "Sparkle"
+clip "RefugeSave" "Sparkle" 0.2 2 "SavePoint/0" "SavePoint/1"
+actor "RefugeBox" "RefugeStorage" 472 140 1 0 1 1 0
+actorbox "RefugeBox" 21 0 0 11 22 0 0 11
+animator "RefugeBox" 0 "Closed" "Closed"
+clip "RefugeBox" "Closed" 1 1 "spr_chestbox_0"
+actorbox "WarmBedroll" 21 0 0 0 20 0 0 4
+portal 104 34 182 34 "castle_quartermaster_store" 486 302 2 0 0
+portal 628 222 628 160 "castle_lower_spillway" 52 196 6 0 0

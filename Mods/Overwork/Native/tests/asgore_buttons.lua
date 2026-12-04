@@ -16,6 +16,8 @@ function EncounterStarting()
     startBattle()
     assert(Player.lv == 20 and Player.hp == 99 and Player.maxhp == 99)
     assert(Player.atk == 48 and Player.def == 14)
+    assert(Player.weapon == "Real Knife" and Player.weaponatk == 99)
+    assert(Player.armor == "The Locket" and Player.armordef == 99)
     assert(UI.hatebtn == nil and not pcall(SetAction, "HATE"))
     local right = 0
     for _, name in ipairs({"fight", "act", "item", "mercy"}) do

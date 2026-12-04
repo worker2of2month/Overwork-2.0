@@ -23,7 +23,7 @@ function Update()
         checkHit("spark", 1, 1)
         assert(not Player.isHurting)
         AllowPlayerDef(false)
-        checkHit("falling", 5, 1)
+        checkHit("falling", 7, 1)
         checkHit("stream", 0, 0)
         assert(Player.isHurting)
     elseif frame == 14 then

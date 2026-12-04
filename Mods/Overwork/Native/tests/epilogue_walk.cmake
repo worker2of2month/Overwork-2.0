@@ -1,0 +1,22 @@
+string(RANDOM LENGTH 16 ALPHABET 0123456789abcdef suffix)
+set(work "${CMAKE_CURRENT_BINARY_DIR}/epilogue-walk-${suffix}")
+file(MAKE_DIRECTORY "${work}/maps")
+file(COPY "${ASSETS}/" DESTINATION "${work}/maps")
+file(GLOB maps "${work}/maps/*.map")
+foreach(map IN LISTS maps)
+    file(APPEND "${map}" "\nactor \"WalkInput\" \"${CMAKE_CURRENT_LIST_DIR}/epilogue_walk.lua\" 0 0 -2 0 1 0 0\n")
+endforeach()
+foreach(language 0 1)
+    set(profile "${work}/profile-${language}")
+    file(MAKE_DIRECTORY "${profile}")
+    file(WRITE "${profile}/settings.ini"
+        "UTPRmaster settings 1\nvolume=100\nfullscreen=0\nwasd=1\nscale=1\nsafeMode=0\nlanguage=${language}\n")
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "UTPR_SAVE_DIR=${profile}" "UTPR_OVERWORLD_ASSETS=${work}/maps"
+        "${TEST_PROGRAM}" overworld --epilogue --default "${GAME_DEFAULT}" --frames 14500
+        OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE status)
+    if(NOT status EQUAL 0 OR NOT out MATCHES "Completed the epilogue walk and Asgore's conversation")
+        message(FATAL_ERROR "${out}\n${err}")
+    endif()
+    message(STATUS "${out}")
+endforeach()
+file(REMOVE_RECURSE "${work}")

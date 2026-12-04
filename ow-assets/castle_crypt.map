@@ -1,0 +1,39 @@
+map "SmallShock" "Overwork" 1 1
+bounds 920 480
+entry 120 160 2
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Crypt" "castle_crypt.png" 0 80 920 320 0 0 -1
+wall 80 260 80 200
+wall 80 200 0 200
+wall 0 200 0 80
+wall 0 80 920 80
+wall 920 80 920 200
+wall 920 200 160 200
+wall 160 200 160 260
+restore-obstacle 4 0 261 920 261 920 480 0 480
+restore-obstacle 4 0 -10 920 -10 920 79 0 79
+restore-obstacle 4 0 201 79 201 79 260 0 260
+restore-obstacle 4 161 201 920 201 920 260 161 260
+actor "RedCoffin" "CastleReflection" 277 156 1 0 1 1 0
+actorbox "RedCoffin" 21 0 0 -2 33 0 0 46
+actor "OrangeCoffin" "CastleReflection" 357 156 1 0 1 1 0
+actorbox "OrangeCoffin" 21 0 0 -2 33 0 0 46
+actor "YellowCoffin" "CastleReflection" 437 156 1 0 1 1 0
+actorbox "YellowCoffin" 21 0 0 -2 33 0 0 46
+actor "GreenCoffin" "CastleReflection" 517 156 1 0 1 1 0
+actorbox "GreenCoffin" 21 0 0 -2 33 0 0 46
+actor "CyanCoffin" "CastleReflection" 597 156 1 0 1 1 0
+actorbox "CyanCoffin" 21 0 0 -2 33 0 0 46
+actor "BlueCoffin" "CastleReflection" 677 156 1 0 1 1 0
+actorbox "BlueCoffin" 21 0 0 -2 33 0 0 46
+actor "PurpleCoffin" "CastleReflection" 757 156 1 0 1 1 0
+actorbox "PurpleCoffin" 21 0 0 -2 33 0 0 46
+portal 80 236 160 236 "castle_antechamber" 1100 60 8 0 0

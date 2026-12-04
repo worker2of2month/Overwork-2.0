@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 struct lua_State;
@@ -26,6 +27,7 @@ std::string overworldMapMod(const char*);
 std::filesystem::path overworldModRoot(const std::filesystem::path& defaults,const std::string& mod);
 void pushRealGlobals(lua_State*);
 void clearRealGlobals();
+std::function<void()> suspendRealGlobals();
 bool consumeRealGlobal(const char* key);
 void setRealGlobal(const char* key,bool);
 void setRealGlobal(const char* key,double);
@@ -33,6 +35,9 @@ void setRealGlobal(const char* key,const std::string&);
 void recordBattleOrigin(lua_State*,const std::string& mod);
 void restoreRealGlobals(lua_State*,int index);
 void loadOverworldSave(lua_State*);
+void startAsgoreEpilogue(lua_State*,bool storeProgress);
+void loadAsgoreEpilogue(lua_State*,bool storeProgress);
+void saveAsgoreEpilogueOnExit(lua_State*);
 void setWorldTextHealth(lua_State*,double);
 
 bool takeRandomOverworldBattle(lua_State*);

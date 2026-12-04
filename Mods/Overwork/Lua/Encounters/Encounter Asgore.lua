@@ -8,6 +8,7 @@ local currentLanguage = language()
 local currentStatus, statusPool, statusIndex
 local deaths = 0
 local deathsKey = "Overwork.Asgore.Deaths"
+local previewDeaths = debugBattle and audienceDeaths or nil
 local function withDeathReminder(line)
     if deaths == 0 then return line end
     local reminder = statusText.deathReminders[deaths]
@@ -45,9 +46,11 @@ local closedPose
 local updateIntro
 local updateOutro
 local phaseTwo
+local phaseTwoDialogue = require "Libraries/AsgorePhaseTwoDialogue"
+local phaseTwoReply, quietTurns = nil, 0
 local setBattleButtons
 local phaseTwoInMenu, phaseTwoCounted = false, false
-local hitGoal = 20
+local hitGoal = 25
 local introHint, introHintUntil
 local function introHintText(lang)
     return "[font:uidialog][novoice][instant]" .. (lang == "ru" and "Нажми C для пропуска" or "Press C to skip intro")
@@ -66,6 +69,11 @@ local attemptNumber
 local rematch
 local attemptKey = "Overwork.Asgore.Attempts"
 local defeatKey = "Overwork.Asgore.LastDefeat"
+
+local function rematchStage(previousAttempts)
+    if fromCastleAudience or resumeAsgoreCheckpoint or deaths > 0 then return deaths end
+    return previousAttempts
+end
 
 local function statusGroup(groups, hits)
     local group = groups[1]
@@ -115,13 +123,16 @@ local finalActive, finalScene
 -- Keep the blue-soul wave available in practice until phase 2.
 practice_attacks = {finale, "ASGORE_phase1_tridentswing_2"}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
-                       "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein"}
+                       "ASGORE_phase1_brand", "ASGORE_phase1_toll", "ASGORE_phase1_cavein",
+                       "ASGORE_phase1_kiln", "ASGORE_phase1_vise"}
 local tiredDeck = false
 local tiredCycle = 0
 local reprises = {"ASGORE_phase1_furrows", "ASGORE_phase1_crown"}
 local tiredAttack = {}
 local maxTier = 5
-possible_attacks = {"ASGORE_phase1_tridentswing", "ASGORE_phase1_furrows", "ASGORE_phase1_crown", "ASGORE_phase1_trident", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail", "ASGORE_phase1_tridentshadow"}
+possible_attacks = {"ASGORE_phase1_tridentswing", "ASGORE_phase1_furrows", "ASGORE_phase1_crown",
+                    "ASGORE_phase1_trident", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail",
+                    "ASGORE_phase1_tridentshadow", "ASGORE_phase1_firewheel", "ASGORE_phase1_starburst"}
 for _, name in ipairs(tiredPatterns) do
     tiredAttack[name] = true
     practice_attacks[#practice_attacks + 1] = name
@@ -156,6 +167,7 @@ end
 
 local function prepareWave(name, tier)
     asgoreTauntedWave = magic.startPhase(name)
+    asgoreTiredReprise = tiredDeck and (name == reprises[1] or name == reprises[2])
     nextwaves = {name}
     attackTier = math.min(tier or maxTier, maxTier)
     fireballsDifficulty = ({"easy", "normal", "hard", "expert", "master"})[attackTier]
@@ -204,7 +216,9 @@ local function isCharaReason(reason)
 end
 
 local function spellReason(words, reason)
-    if reason == "healCooldown" then return words.reasons.healCooldown:format(magic.healCooldown) end
+    if reason == "healCooldown" or reason == "mendCooldown" then
+        return words.reasons[reason]:format(magic[reason])
+    end
     return words.reasons[reason]
 end
 
@@ -214,7 +228,7 @@ function AsgoreMagicOptions(page)
         local available, reason = magic.canCast(id, canTaunt(), isBurning(), phaseTwoPattern)
         options[#options + 1] = {
             id = id, label = words.names[id], cost = magic.costs[id],
-            cooldown = id == "heal" and magic.healCooldown or nil,
+            cooldown = magic.cooldown(id),
             description = phaseTwo and words.rootDescriptions[id] or words.descriptions[id],
             available = available, reason = spellReason(words, reason),
             charaSpeaking = isCharaReason(reason)
@@ -273,7 +287,8 @@ local function updateBurn()
         return
     end
     if not nextBurnTick then return end
-    if GetCurrentState() == "ASGORESPELL" then
+    local state = GetCurrentState()
+    if state == "ASGORESPELL" or (phaseTwo and (state == "ENEMYDIALOGUE" or phaseTwoTeleporting)) then
         nextBurnTick = nextBurnTick + Time.dt
         return
     end
@@ -415,6 +430,16 @@ end
 
 local function beginSecondPhase(resume)
     magic.enterPhaseTwo()
+    local hateToAdd = 5
+    if resume and resumeAsgoreCheckpoint then
+        -- New saves already include the grant. Top up older phase-two saves.
+        for slot = 1, Inventory.ItemCount do
+            if Inventory.GetItem(slot) == "HATE" then hateToAdd = hateToAdd - 1 end
+        end
+    end
+    for _ = 1, hateToAdd do
+        if not Inventory.AddItem("HATE") then break end
+    end
     if closedPose then closedPose.Remove(); closedPose=nil end
     SetAsgorePlantedTrident(nil)
     HideAsgore()
@@ -429,11 +454,15 @@ local function beginSecondPhase(resume)
     phaseTwo.start(resume)
 end
 
-local phaseTwoKeys = {"roots","ring","echo","hedge","bloom","afterimage","volley","vents","scythes","weave"}
+local phaseTwoKeys = {
+    "roots", "ring", "echo", "hedge", "switchback", "bloom", "afterimage",
+    "iris", "volley", "vents", "fuse", "scythes", "weave"
+}
 
 local function prepareSecondTurn()
     if UI.hatebtn and UI.hatebtn.shader.isactive then UI.hatebtn.shader.Revert() end
     phaseTwoPattern = phaseTwoKeys[(phaseTwoRound-1) % #phaseTwoKeys + 1]
+    phaseTwoRepeat = phaseTwoRound > #phaseTwoKeys
     -- If the player spends this turn on an item or lets the meter run out,
     -- alternate who leads. A confirmed swing overrides this for the next defense.
     phaseTwoTarget = phaseTwoRound % 2 == 1 and "king" or "flower"
@@ -442,8 +471,7 @@ local function prepareSecondTurn()
     local group = statusGroup(statusText.sixSouls, phaseTwoHits)
     local index = (phaseTwoRound - 1 - group.from) % #group.lines + 1
     showStatus(group.lines[index])
-    enemies[1].currentdialogue={}
-    enemies[2].currentdialogue={}
+    phaseTwoReply = nil
     SetAction("FIGHT")
 end
 
@@ -457,8 +485,12 @@ function OpenPhaseTwoMenu()
         enemy.Call("RefreshLanguage")
         enemy.Call("BindToArena",{false,false})
         enemy.Call("MoveTo",position)
+        -- Both invisible targets anchor speech above the hall and the foreground actors.
+        enemy.monstersprite.layer="Top"
     end
-    enemies[1].Call("SetBubbleOffset",{-136,5})
+    -- The king's 300 px target is anchored at the feet; speech starts at its centre.
+    enemies[1].Call("SetBubbleOffset",{-118,-96})
+    enemies[2].Call("SetBubbleOffset",{0,50})
     enemies[1].Call("SetDamageUIOffset",{-123,40})
     setBattleButtons()
     backpink.alpha=0
@@ -584,8 +616,10 @@ end
 function BeforeDeath()
     if attemptNumber then
         deaths = deaths + 1
-        SetAlMightyGlobal(deathsKey, deaths)
-        SetAlMightyGlobal(defeatKey, attemptNumber)
+        if not previewDeaths then
+            SetAlMightyGlobal(deathsKey, deaths)
+            SetAlMightyGlobal(defeatKey, attemptNumber)
+        end
         local exchange = require("Libraries/AsgoreCharaDeathText")[deaths]
         if exchange and not revive and deathtext == nil then
             local ru = language() == "ru"
@@ -625,6 +659,7 @@ function EncounterStarting()
     CreateState("ASGORECOUNTER")
     Player.lv = 20
     Player.ResetStats()
+    EquipAsgoreStartingGear()
     Player.maxhp = 99
     Player.hp = Player.maxhp
     initialMaxHP = Player.maxhp
@@ -681,7 +716,7 @@ function EncounterStarting()
     local retryOpening, counterTurn, resumePhaseTwo = false, false, false
     if not practicePhase and (resumeAsgoreCheckpoint or #possible_attacks ~= 1) then
         -- Older saves record only the most recent defeat.
-        deaths = GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
+        deaths = previewDeaths or GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
     end
     if resumeAsgoreCheckpoint then
         local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending, healCooldown
@@ -712,7 +747,7 @@ function EncounterStarting()
     if (resumeAsgoreCheckpoint and not retryOpening) or practicePhase=="1.5" then
         if resumeAsgoreCheckpoint then
             local rematches = require("Libraries/AsgoreRematches")
-            rematch = rematches[math.min(attemptNumber - 1, #rematches)]
+            rematch = rematches[math.min(rematchStage(attemptNumber - 1), #rematches)]
             if rematch then enemies[1].rematchSpeech = rematch.speech end
         end
         setBattleButtons()
@@ -735,25 +770,26 @@ function EncounterStarting()
         setBattleButtons()
         startBattleMusic()
     else
-        local previousAttempts = GetAlMightyGlobal(attemptKey) or 0
+        local previousAttempts = previewDeaths or GetAlMightyGlobal(attemptKey) or 0
         attemptNumber = previousAttempts + 1
-        SetAlMightyGlobal(attemptKey, attemptNumber)
-        showStatus(withDeathReminder(statusText.openings[math.min(attemptNumber, #statusText.openings)]))
+        if not previewDeaths then SetAlMightyGlobal(attemptKey, attemptNumber) end
+        local stage = rematchStage(previousAttempts)
+        showStatus(withDeathReminder(statusText.openings[math.min(stage + 1, #statusText.openings)]))
         local rematches = require("Libraries/AsgoreRematches")
-        rematch = rematches[math.min(previousAttempts, #rematches)]
+        rematch = rematches[math.min(stage, #rematches)]
         if rematch then
             enemies[1].rematchSpeech = rematch.speech
-            if GetAlMightyGlobal(defeatKey) == previousAttempts then
+            if previewDeaths or retryOpening or GetAlMightyGlobal(defeatKey) == previousAttempts then
                 enemies[1].openingAfterDefeat = rematch.afterDefeat
             end
         end
-        if retryOpening then
+        if retryOpening or (previewDeaths and previewDeaths > 0) then
             revealBattlePose()
             setBattleButtons()
             startBattleMusic()
             return
         end
-        if fromCastleAudience then
+        if fromCastleAudience and not previewDeaths then
             SaveAsgoreCheckpoint(attemptNumber, false, 0, 0, true)
         end
         CreateState("ASGOREINTRO")
@@ -765,7 +801,24 @@ function EncounterStarting()
 end
 
 function EnemyDialogueStarting()
-    if phaseTwo then return end
+    if phaseTwo then
+        local speech = phaseTwoReply
+        phaseTwoReply = nil
+        if not speech and phaseTwoHits < hitGoal then
+            local exchange
+            if phaseTwoCounted then
+                exchange = phaseTwoHits == 1 and phaseTwoTarget == "flower" and phaseTwoDialogue.flowerOpening
+                    or phaseTwoDialogue.turns[phaseTwoHits]
+            else
+                quietTurns = quietTurns + 1
+                exchange = phaseTwoDialogue.quiet[quietTurns]
+            end
+            if exchange then speech, phaseTwoReply = exchange[1], exchange[2] end
+        end
+        enemies[1].currentdialogue, enemies[2].currentdialogue = {}, {}
+        if speech then enemies[speech.speaker].currentdialogue = {speech[language()] or speech.en} end
+        return
+    end
     revealBattlePose()
     if enemies[1].landedHits == phases.finaleAt and not finalScene and not NewAudio.Exists(finalCue) then
         showIntroHint()
@@ -778,6 +831,10 @@ end
 
 function EnemyDialogueEnding()
     if phaseTwo then
+        if phaseTwoReply then
+            State("ENEMYDIALOGUE")
+            return
+        end
         phaseTwoInMenu=false
         if phaseTwoHits>=hitGoal then
             extinguishPlayer()

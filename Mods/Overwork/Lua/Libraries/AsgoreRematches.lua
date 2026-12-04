@@ -69,5 +69,45 @@ return {
                 {"See that strip of light at my feet? Morning already.", "I promised them the sun, child.", "How I wish you could see it too."}
             }
         }
+    },
+    {
+        intro = {
+            {"Зацепился каблуком за плиту.", "My heel caught on a stone."},
+            {"Я знал каждый скол в этом полу.", "I used to know every chip in this floor."},
+            {"Наверное, давно пора было\nего починить.", "I suppose I should have\nfixed it years ago."},
+            {"Дитя, дай мне выпрямиться.", "Let me stand up straight, child."}
+        },
+        afterDefeat = {
+            {"Вот и край ковра. Дальше я не отступлю."},
+            {"There's the edge of the carpet. I'll stand here."}
+        },
+        lastStand = {"Смотри, дитя. Я всё ещё на ногах.", "Look, child. I'm still on my feet."},
+        speech = {
+            [0] = {"Значит, ты умеешь ждать.", "So you can wait."},
+            [1] = {"Близко же ты подошёл, дитя.", "You've come so close, child."},
+            [3] = {"Я хотел положить тебе руку на плечо.", "I wanted to put a hand on your shoulder."},
+            [12] = {"Ты бы хоть моргнул.", "I wish you'd blink."},
+            [39] = {"Хватит с меня шагов назад.", "I've stepped back far enough."}
+        }
+    },
+    {
+        intro = {
+            {"Слышишь ветер?", "Can you hear the wind?"},
+            {"Где-то наверху открыли дверь.", "Someone upstairs has opened a door."},
+            {"Оттуда пахнет дождём.", "I can smell the rain."},
+            {"Жаль будет её закрывать.", "It'll be a shame to shut it."}
+        },
+        afterDefeat = {
+            {"Крепко же ты сжал рукоять. Костяшки совсем белые."},
+            {"Your knuckles are white around that grip."}
+        },
+        lastStand = {"Если пойдёшь наверх... там скользкие ступени.", "If you go upstairs... those steps are slippery."},
+        speech = {
+            [0] = {"Прислушайся. Вода в желобе.", "Listen. Water in the gutter."},
+            [1] = {"Ты сжал рукоять обеими руками.", "Both hands on the grip, I see."},
+            [3] = {"Вот так и я держал свой первый трезубец.", "That's how I held my first trident."},
+            [12] = {"Устал я от звона железа.", "I'm tired of the sound of iron."},
+            [39] = {"Теперь я слышу каждую каплю.", "I can hear every drop now."}
+        }
     }
 }

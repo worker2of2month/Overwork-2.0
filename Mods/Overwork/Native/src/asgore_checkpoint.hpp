@@ -11,4 +11,6 @@ struct AsgoreCheckpoint {
     double speed=120, burnElapsed=0;
 };
 std::optional<AsgoreCheckpoint> readAsgoreCheckpoint();
+enum class AsgoreContinuation { none, battle, epilogue };
+AsgoreContinuation asgoreContinuation(const std::optional<AsgoreCheckpoint>& checkpoint=readAsgoreCheckpoint());
 void writeAsgoreCheckpoint(const AsgoreCheckpoint&);

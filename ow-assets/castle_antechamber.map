@@ -1,0 +1,39 @@
+map "SmallShock" "Overwork" 1 1
+bounds 1200 1080
+entry 100 60 8
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Hall" "castle_antechamber.png" 0 0 1200 1080 0 0 -1
+actor "Save" "CastleSave" 700 822 1 0 1 1 0
+actorbox "Save" 21 0 0 19 20 0 0 19
+animator "Save" 0 "Sparkle" "Sparkle"
+clip "Save" "Sparkle" 0.2 2 "SavePoint/0" "SavePoint/1"
+actor "ThronePlaque" "CastleReflection" 320 840 1 0 1 1 0
+actorbox "ThronePlaque" 21 0 0 0 36 0 0 1
+actor "ThroneDoor" "CastleReflection" 540 892 1 0 1 1 0
+actorbox "ThroneDoor" 21 0 0 0 54 0 0 1
+wall 40 0 40 840
+wall 40 840 480 840
+wall 480 840 480 900
+wall 600 900 600 840
+wall 600 840 1160 840
+wall 1160 840 1160 0
+wall 1040 0 1040 720
+wall 1040 720 160 720
+wall 160 720 160 0
+restore-obstacle 4 161 -20 1039 -20 1039 719 161 719
+restore-obstacle 4 -40 -20 39 -20 39 1080 -40 1080
+restore-obstacle 4 1161 -20 1240 -20 1240 1080 1161 1080
+restore-obstacle 4 40 841 479 841 479 1080 40 1080
+restore-obstacle 4 601 841 1160 841 1160 1080 601 1080
+restore-obstacle 4 480 901 600 901 600 1080 480 1080
+portal 40 10 160 10 "last_corridor" 2280 161 2 0 0
+portal 480 878 600 878 "throne_room" 320 60 8 0 0
+portal 1040 10 1160 10 "castle_crypt" 120 160 2 0 0

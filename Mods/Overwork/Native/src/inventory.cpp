@@ -77,6 +77,18 @@ int getItemRecovery(lua_State* L) {
     lua_pushinteger(L,entry->recovery);
     return 1;
 }
+int equipAsgoreStartingGear(lua_State* L) {
+    auto& b=bag(L);
+    if(auto gear=utpr::asgoreStartingGear(b.weapon)) {
+        b.weapon=gear->name;
+        b.atk=gear->weapon;
+    }
+    if(auto gear=utpr::asgoreStartingGear(b.armor)) {
+        b.armor=gear->name;
+        b.def=gear->armor;
+    }
+    return 0;
+}
 int setInventory(lua_State* L) {
     auto& b=bag(L);luaL_checktype(L,1,LUA_TTABLE);auto size=lua_rawlen(L,1);
     for(size_t i=1;i<=size;i++){lua_rawgeti(L,1,i);nameArg(L,b,-1);lua_pop(L,1);}
@@ -168,6 +180,12 @@ int use(lua_State* L) {
         if(result.replacement) *it=makeEntry(b,result.replacement->name);
         else if(!isCustom || !b.keep) b.slots.erase(it);
     }
+    if(result.newMaxHP) {
+        pushBattlePlayer(L);
+        lua_pushinteger(L,result.newMaxHP);
+        lua_setfield(L,-2,"maxhp");
+        lua_pop(L,1);
+    }
     if(result.immediateHP) {
         pushBattlePlayer(L);lua_getfield(L,-1,"Heal");lua_remove(L,-2);
         lua_pushinteger(L,result.immediateHP);lua_call(L,1,0);
@@ -184,6 +202,7 @@ int use(lua_State* L) {
 }
 }
 void registerBattleInventory(lua_State* L) {
+    lua_register(L,"EquipAsgoreStartingGear",equipAsgoreStartingGear);
     new(lua_newuserdata(L,sizeof(Bag))) Bag;
     luaL_newmetatable(L,"utpr.bag");
     lua_pushcfunction(L,[](lua_State* l){static_cast<Bag*>(lua_touserdata(l,1))->~Bag();return 0;});lua_setfield(L,-2,"__gc");

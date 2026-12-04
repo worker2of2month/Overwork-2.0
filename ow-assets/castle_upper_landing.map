@@ -1,0 +1,107 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 640
+entry 56 452 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "ashlar 1" "castle_passages/ashlar.png" 0 508 128 104 0 0 -12
+image "ashlar 2" "castle_passages/ashlar.png" 128 508 128 104 0 0 -12
+image "ashlar 3" "castle_passages/ashlar.png" 256 508 128 104 0 0 -12
+image "ashlar 4" "castle_passages/ashlar.png" 384 508 34 104 0 0 -12
+image "lancet 5" "castle_passages/lancet.png" 50 510 83 100 0 0 -11
+image "lancet 6" "castle_passages/lancet.png" 180 510 83 100 0 0 -11
+image "lancet 7" "castle_passages/lancet.png" 310 510 83 100 0 0 -11
+image "ashlar 8" "castle_passages/ashlar.png" 456 208 92 64 0 0 -12
+image "ashlar 9" "castle_passages/ashlar.png" 548 208 92 64 0 0 -12
+image "stone 10" "castle_passages/stone.png" 0 416 420 96 0 0 -7
+image "stone 11" "castle_passages/stone.png" 320 226 136 248 0 0 -7
+image "stone 12" "castle_passages/stone.png" 250 216 206 88 0 0 -7
+image "stone 13" "castle_passages/stone.png" 192 124 128 144 0 0 -7
+image "stone 14" "castle_passages/stone.png" 192 112 448 96 0 0 -7
+image "nick 15" "castle_passages/nick.png" 136 456 60 26 0 0 -4
+image "nick 16" "castle_passages/nick.png" 354 442 60 26 0 0 -4
+image "nick 17" "castle_passages/nick.png" 340 248 60 26 0 0 -4
+image "crack 18" "castle_passages/crack.png" 256 236 50 22 0 0 -4
+image "crack 19" "castle_passages/crack.png" 426 170 50 22 0 0 -4
+image "crack 20" "castle_passages/crack.png" 326 160 50 22 0 0 -4
+image "hairline 21" "castle_passages/hairline.png" 538 162 48 28 0 0 -4
+wall 320 208 320 216
+image "stone-edge 22" "castle_passages/stone-edge.png" 318 208 4 8 0 0 -5
+wall 420 474 420 512
+image "stone-edge 23" "castle_passages/stone-edge.png" 418 474 4 38 0 0 -5
+wall 456 216 456 474
+image "stone-edge 24" "castle_passages/stone-edge.png" 454 216 4 258 0 0 -5
+portal 634 112 634 208 "castle_bell_balcony" 54 162 6 0 0
+wall 320 208 640 208
+image "stone-edge 25" "castle_passages/stone-edge.png" 320 206 320 4 0 0 -5
+wall 192 268 250 268
+image "stone-edge 26" "castle_passages/stone-edge.png" 192 266 58 4 0 0 -5
+wall 250 304 320 304
+image "stone-edge 27" "castle_passages/stone-edge.png" 250 302 70 4 0 0 -5
+wall 420 474 456 474
+image "stone-edge 28" "castle_passages/stone-edge.png" 420 472 36 4 0 0 -5
+wall 0 512 420 512
+image "stone-edge 29" "castle_passages/stone-edge.png" 0 510 420 4 0 0 -5
+wall 192 112 640 112
+image "wall-course 30" "castle_passages/wall-course.png" 192 68 128 44 0 0 -6
+image "wall-course 31" "castle_passages/wall-course.png" 320 68 128 44 0 0 -6
+image "wall-course 32" "castle_passages/wall-course.png" 448 68 128 44 0 0 -6
+image "wall-course 33" "castle_passages/wall-course.png" 576 68 64 44 0 0 -6
+wall 310 216 456 216
+wall 456 216 456 172
+wall 456 172 310 172
+wall 310 172 310 216
+restore-obstacle 4 310 172 456 172 456 216 310 216
+image "Stair cheek return" "castle_passages/wall-course.png" 310 172 10 44 0 0 -6
+image "wall-course 34" "castle_passages/wall-course.png" 320 172 128 44 0 0 -6
+image "wall-course 35" "castle_passages/wall-course.png" 448 172 8 44 0 0 -6
+wall 0 416 320 416
+image "wall-course 36" "castle_passages/wall-course.png" 0 372 128 44 0 0 -6
+image "wall-course 37" "castle_passages/wall-course.png" 128 372 128 44 0 0 -6
+image "wall-course 38" "castle_passages/wall-course.png" 256 372 64 44 0 0 -6
+portal 6 416 6 512 "castle_buttress_walk" 900 152 4 0 0
+wall 192 112 192 268
+image "stone-edge 39" "castle_passages/stone-edge.png" 190 112 4 156 0 0 -5
+wall 250 268 250 304
+image "stone-edge 40" "castle_passages/stone-edge.png" 248 268 4 36 0 0 -5
+wall 320 304 320 416
+image "stone-edge 41" "castle_passages/stone-edge.png" 318 304 4 112 0 0 -5
+image "tread 42" "castle_passages/tread.png" 328 308 120 12 0 0 -2
+image "tread 43" "castle_passages/tread.png" 328 320 120 12 0 0 -2
+image "tread 44" "castle_passages/tread.png" 328 332 120 12 0 0 -2
+image "tread 45" "castle_passages/tread.png" 328 344 120 12 0 0 -2
+image "tread 46" "castle_passages/tread.png" 328 356 120 12 0 0 -2
+image "tread 47" "castle_passages/tread.png" 328 368 120 12 0 0 -2
+image "tread 48" "castle_passages/tread.png" 328 380 120 12 0 0 -2
+image "tread 49" "castle_passages/tread.png" 328 392 120 12 0 0 -2
+image "tread 50" "castle_passages/tread.png" 328 404 120 12 0 0 -2
+image "stone-edge 51" "castle_passages/stone-edge.png" 324 308 4 108 0 0 -1
+image "stone-edge 52" "castle_passages/stone-edge.png" 448 308 4 108 0 0 -1
+image "tread 53" "castle_passages/tread.png" 200 158 110 12 0 0 -2
+image "tread 54" "castle_passages/tread.png" 200 170 110 12 0 0 -2
+image "tread 55" "castle_passages/tread.png" 200 182 110 12 0 0 -2
+image "tread 56" "castle_passages/tread.png" 200 194 110 12 0 0 -2
+image "tread 57" "castle_passages/tread.png" 200 206 110 12 0 0 -2
+image "stone-edge 58" "castle_passages/stone-edge.png" 196 158 4 60 0 0 -1
+image "stone-edge 59" "castle_passages/stone-edge.png" 310 158 4 60 0 0 -1
+# Raised stair cheeks permit entry through the first and last treads.
+wall 328 308 328 416
+wall 448 308 448 416
+wall 200 158 200 218
+wall 310 158 310 218
+image "parapet 60" "castle_passages/parapet.png" 4 418 64 32 0 0 1
+image "parapet 61" "castle_passages/parapet.png" 74 418 64 32 0 0 1
+image "parapet 62" "castle_passages/parapet.png" 144 418 64 32 0 0 1
+actor "LinenChestShut" "none" 225 472 1 0 0
+image "LinenChestShut" "castle_passages/chest.png" 225 472 100 76 0 0 0 "" 0
+actor "LinenChestRaised" "none" 225 472 1 0 0
+image "LinenChestRaised" "castle_passages/linen-chest-raised.png" 225 472 100 76 0 0 0 "" 0
+actor "LinenChest" "UpperLandingLinen" 275 477 1 0 2 0 0 1 0
+actorbox "LinenChest" 21 0 0 8 42 0 0 8
+image "lancet 64" "castle_passages/lancet.png" 500 205 76 96 0 0 -3

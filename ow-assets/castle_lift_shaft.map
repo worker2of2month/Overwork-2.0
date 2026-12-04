@@ -1,0 +1,36 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 184 394 2
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Lift Shaft" "castle_lift_shaft.png" 0 0 640 480 0 0 -40
+image "lift_shaft-suspended_cage" "castle_lower_works/lift_shaft-suspended_cage.png" 292 314 120 148 0 0 -39
+image "lift_shaft-catwalk" "castle_lower_works/lift_shaft-catwalk.png" 152 44 488 392 0 0 -38
+image "lift_shaft-stair_rails" "castle_lower_works/lift_shaft-stair_rails.png" 154 134 422 300 0 0 -37
+image "lift_shaft-detail" "castle_lower_works/lift_shaft-detail.png" 422 306 18 26 0 0 -36
+
+wall 152 436 216 436
+wall 216 436 216 316
+wall 216 316 540 316
+wall 540 316 540 172
+wall 540 172 314 172
+wall 314 172 314 140
+wall 314 140 640 140
+wall 640 140 640 66
+wall 640 66 238 66
+wall 238 66 238 224
+wall 238 224 476 224
+wall 476 224 476 262
+wall 476 262 152 262
+wall 152 262 152 436
+actor "LiftBrake" "LowerCastleInspect" 428 308 1 0 1 1 0
+actorbox "LiftBrake" 21 0 0 0 10 0 0 4
+portal 152 426 216 426 "castle_cold_boilerhouse" 480 68 8 0 0
+portal 628 140 628 66 "castle_quartermaster_store" 52 112 6 0 0

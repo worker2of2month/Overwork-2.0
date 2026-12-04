@@ -1,6 +1,7 @@
 -- Gold lanes and translucent projectiles preview their own geometry before a strike.
 local path = "asgore_phase2/"
 local pattern = Encounter.phaseTwoPattern or "roots"
+local repeatedDuet = Encounter.phaseTwoRepeat and pattern
 local spell = Encounter.phaseTwoSpell
 local breach, anchor, chain = spell == "breach", spell == "anchor", spell == "chain"
 local scorch = spell == "scorch"
@@ -10,7 +11,9 @@ local objects, clock, nextCue = {}, 0, 0
 local pi = math.pi
 local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/seed2"}
 local gold, pale = {245, 196, 105}, {178, 248, 201}
-local reprise = (Encounter.phaseTwoRound or 1) > 10
+local round = Encounter.phaseTwoRound
+local tier = round and math.min(5, math.ceil(round / 4)) or Encounter.attackTier or 1
+local reprise = (round or 1) > 10
 
 local function hint(key)
     Encounter.Call("PhaseTwoSignal", key)
@@ -65,7 +68,8 @@ end
 
 local function rootLines(horizontal, aim)
     local half = horizontal and 138 or 72
-    local lanes = breach and {aim - 48, aim + 48} or {aim - 48, aim, aim + 48}
+    local spacing = 48 - 2 * (tier - 1)
+    local lanes = breach and {aim - spacing, aim + spacing} or {aim - spacing, aim, aim + spacing}
     for _, lane in ipairs(lanes) do
         if math.abs(lane) < (horizontal and 70 or 134) then
             line(lane, horizontal, 0.96)
@@ -143,6 +147,11 @@ end
 
 local function orbit(o, t)
     local r, angle = o.radius + o.dr * t, o.angle + o.spin * t
+    if o.fold then r = o.radius + o.fold * math.sin(pi * t / o.duration) end
+    if o.reverseSweep then
+        -- Slow to a stop before the return stroke while the hub keeps moving.
+        angle = o.angle + o.spin * 1.55 * math.sin(pi * t / o.duration)
+    end
     o.p.MoveTo(hubX(o, t) + math.cos(angle) * r, o.cy + math.sin(angle) * r)
     if o.blade then o.p.sprite.rotation = math.deg(angle) - 90 end
 end
@@ -155,13 +164,17 @@ local function orbitPiece(image, cx, cy, r, angle, spin, dr, delay, duration)
     return o
 end
 
-local function halo(x, y, radius, opening, spin, speed, duration)
-    local edge = breach and 5 or 3
-    for i = edge, 24 - edge do
-        local o = orbitPiece("strikes/seed0", x, y, radius, opening + i * pi / 12,
-                             spin, speed, 0.72, duration)
+local function halo(x, y, radius, opening, spin, speed, duration, travel)
+    local halfGap = (breach and 75 or 45) - 3 * (tier - 1)
+    local arc = 360 - 2 * halfGap
+    local steps = math.ceil(arc / 15)
+    for i = 0, steps do
+        local angle = opening + math.rad(halfGap + arc * i / steps)
+        local o = orbitPiece("strikes/seed0", x, y, radius, angle,
+                             spin * (1 + 0.10 * (tier - 1)), speed, 0.72, duration)
+        o.travel = travel
         o.p.sprite.SetAnimation(seedArt, 0.12)
-        if i == edge or i == 24 - edge then o.p.sprite.color32 = pale end
+        if i == 0 or i == steps then o.p.sprite.color32 = pale end
     end
     Audio.PlaySound("blink", 0.36)
 end
@@ -171,14 +184,27 @@ local function ring(direction)
     halo(x, y, 85, x > 0 and pi or 0, direction * 0.29, -33, 2.42)
 end
 
-local function hedgeRow(dir, gap, delay)
-    local opening = breach and 34 or 21
+local function slopingHedge(o, t)
+    local rise = o.drift * (1 - math.cos(pi * t / o.duration)) / 2
+    o.p.MoveTo(o.x + t * o.vx, o.y + rise)
+end
+
+local function hedgeRow(dir, gap, delay, vertical, drift)
+    local opening = (breach and 34 or 21) - (tier - 1)
+    local speed = 143 + 6 * (tier - 1)
+    local edge = vertical and 68 or 134
+    local limit = (vertical and 142 or 76) + math.abs(drift or 0)
     for side = -1, 1, 2 do
-        for offset = opening, 150, 9 do
-            local y = gap + side * offset
-            if math.abs(y) > 76 then break end
-            local o = shot("strikes/briar2", -dir * 134, y, dir * 143, 0, delay, 1.96)
-            o.p.sprite.rotation = dir > 0 and 270 or 90
+        for offset = opening, limit + math.abs(gap), 9 do
+            local across = gap + side * offset
+            if math.abs(across) > limit then break end
+            local x, y = -dir * edge, across
+            local vx, vy = dir * speed, 0
+            if vertical then x, y, vx, vy = y, x, vy, vx end
+            local o = shot("strikes/briar2", x, y, vx, vy, delay, (2 * edge + 12) / speed)
+            if drift then o.drift, o.motion = drift, slopingHedge end
+            if vertical then o.p.sprite.rotation = dir > 0 and 0 or 180
+            else o.p.sprite.rotation = dir > 0 and 270 or 90 end
             o.previewAt = o.start - 0.64
             if offset == opening then o.p.sprite.color32 = pale end
         end
@@ -187,9 +213,12 @@ end
 
 local function hedge(dir, gap)
     local nextGap = gap > 0 and gap - 46 or gap + 46
-    hedgeRow(dir, gap, 0.70)
-    hedgeRow(dir, nextGap, 1.38)
-    if reprise and not breach then hedgeRow(dir, gap, 2.04) end
+    local count = breach and 2 or 4
+    for i = 1, count do
+        local lane = i % 2 == 1 and gap or nextGap
+        local drift = repeatedDuet == "hedge" and (lane > 0 and 24 or -24) or nil
+        hedgeRow(dir, lane, 0.70 + (i - 1) * 0.68, false, drift)
+    end
     Audio.PlaySound("Warning_2", 0.30)
 end
 
@@ -200,23 +229,35 @@ local function bud(x, y, delay)
     o.pulse = true
 end
 
--- The two buds fire through the marked point from opposite edges. Walking
--- along the first volley leaves the SOUL in the path of the second.
-local function crossfire()
+local function aimBud(side, warning)
     local tx, ty = Player.x, Player.y
-    local mark = place(path.."knot", tx, ty, 0, 0.74)
+    local x, y = 131*side, (ty > 0 and -1 or 1) * (side == -1 and 58 or 26)
+    local mark = place(path.."knot", tx, ty, 0, warning)
     mark.p.sprite.color32, mark.pulse = pale, true
-    for side = -1, 1, 2 do
-        local x, y = 131*side, (ty > 0 and -1 or 1) * (side == -1 and 58 or 26)
-        local wait = side == -1 and 0.72 or 0.93
-        bud(x, y, wait)
-        local dx, dy = tx - x, ty - y
-        local dist = math.max(1, math.sqrt(dx*dx + dy*dy))
-        local speed = reprise and 164 or 150
-        local count = breach and 1 or 3
-        for i = 1, count do
-            seed(x, y, dx/dist*speed, dy/dist*speed, wait + (i-1)*0.13, 2.05)
-        end
+    bud(x, y, warning)
+    local aim = math.atan(ty - y, tx - x)
+    local guide = place("px", (tx + x) / 2, (ty + y) / 2, 0, warning)
+    guide.p.sprite.Scale(math.max(1, math.sqrt((tx-x)^2 + (ty-y)^2)), 1)
+    guide.p.sprite.rotation = math.deg(aim)
+    guide.p.sprite.color32, guide.pulse = pale, true
+    local speed = 150 + 6 * (tier - 1)
+    local count = breach and 1 or 3
+    local spread = side == 1 and math.rad(2 * (tier - 1)) or 0
+    for i = 1, count do
+        local angle = aim + (i - (count + 1) / 2) * spread
+        local dx, dy = math.cos(angle), math.sin(angle)
+        seed(x, y, speed * dx, speed * dy, warning + (i-1)*0.13, 2.05)
+    end
+    return mark
+end
+
+local function crossfire()
+    -- Lock the second aim after the first dodge and show its own warning in full.
+    local first = aimBud(-1, 0.72)
+    if tier >= 2 then
+        first.expire = function() aimBud(1, 0.84 - 0.04 * (tier - 2)) end
+    else
+        aimBud(1, 0.93)
     end
     Audio.PlaySound("toss", 0.30)
 end
@@ -234,6 +275,10 @@ local function bloom(x, y, angle)
             local twist = a + pi/n
             local petal = orbitPiece("strikes/seed0", x, y, 11, twist,
                                      angle >= 0 and 0.44 or -0.44, 80, delay+0.38, 2.42)
+            if repeatedDuet == "bloom" then
+                petal.fold = 105
+                petal.p.sprite.color32 = pale
+            end
             petal.p.sprite.SetAnimation(seedArt, 0.12)
             petal.previewAt = petal.start - 0.40
         end
@@ -275,21 +320,43 @@ local function footprint(mark, delay)
     end
 end
 
+local function retrace(trail)
+    local delay = 0.90
+    for i = #trail, 2, -1 do
+        local from, to = trail[i], trail[i-1]
+        local dx, dy = to.x - from.x, to.y - from.y
+        local length = math.sqrt(dx*dx + dy*dy)
+        local duration = math.max(0.35, length / 170)
+        local preview = place("px", (from.x+to.x)/2, (from.y+to.y)/2, 0, delay)
+        preview.p.sprite.Scale(math.max(2, length), 2)
+        preview.p.sprite.rotation = math.deg(math.atan(dy, dx))
+        preview.p.sprite.color32, preview.pulse = pale, true
+        for bead = 0, (breach and 0 or 2) do
+            local o = seed(from.x, from.y, dx/duration, dy/duration, delay+bead*0.12, duration)
+            o.p.sprite.color32 = pale
+        end
+        delay = delay + duration
+    end
+end
+
 local function vents(offset)
     for i = -2, 2 do
         local x = offset + i * 56
         if math.abs(x) < 134 then
-            bud(x, -66, 0.90)
+            -- Every other vent opens in the ceiling, facing its neighbours.
+            local dir = repeatedDuet == "vents" and i % 2 ~= 0 and -1 or 1
+            bud(x, -66 * dir, 0.90)
             line(x, false, 0.90)
             for bead = 0, 4 do
-                local o = shot("thorn", x, -67, 0, 143, 0.90 + bead * 0.15, 1.08)
+                local o = shot("thorn", x, -67 * dir, 0, 143 * dir, 0.90 + bead * 0.15, 1.08)
+                if dir < 0 then o.p.sprite.rotation = 180 end
                 if breach then o.p.sprite.Scale(0.65, 0.80) end
             end
             if not breach then
-                for dir = -1, 1, 2 do
-                    local o = seed(x + 5 * dir, -67, 12 * dir, 118, 1.07, 1.23)
-                    o.p.sprite.color32 = gold
-                end
+                -- Alternate inward and outward pairs: one lane closes as its neighbour opens.
+                local side = i % 2 == 0 and 1 or -1
+                local o = seed(x + 7 * side, -58 * dir, (10 + 2 * tier) * side, 118 * dir, 1.07, 1.15)
+                o.p.sprite.color32 = gold
             end
         end
     end
@@ -313,30 +380,39 @@ local function scythe(x, angle, dir)
             local o = orbitPiece(image, x, 0, r, a + bend,
                                  dir * 1.26, 0, 0.82, 2.35)
             o.blade, o.travel = true, travel
+            o.reverseSweep = repeatedDuet == "scythes"
             o.p.sprite.rotation = math.deg(a + bend) - 90
         end
     end
     Audio.PlaySound("Warning_2", 0.32)
 end
 
+local weaveAmplitude = 35 + 3 * (tier - 1)
 local function ribbon(o, t)
-    local center = 35 * math.sin(o.along / 48 - o.dir * t * 1.72) + o.offset
+    local center = weaveAmplitude * math.sin(o.along / 48 - o.dir * t * 1.72) + o.offset
     if o.vertical then o.p.MoveTo(center, o.along) else o.p.MoveTo(o.along, center) end
 end
 
-local function weave(dir, vertical)
-    local opening, half = breach and 38 or 25, vertical and 72 or 138
+local function weaveStrand(dir, vertical, offset, delay, duration)
+    local half = vertical and 72 or 138
     for at = -half, half, 12 do
-        for side = -1, 1, 2 do
-            local offset = side * opening
-            local center = 35 * math.sin(at / 48) + offset
-            local o = place(path.."strikes/seed0", vertical and center or at, vertical and at or center,
-                            0.96, 2.85, ribbon, "root")
-            o.offset, o.dir, o.along, o.vertical = offset, dir, at, vertical
-            o.p.ppcollision = true
-            o.p.sprite.SetAnimation(seedArt, 0.12)
-            if side > 0 then o.p.sprite.color32 = gold end
-        end
+        local center = weaveAmplitude * math.sin(at / 48) + offset
+        local o = place(path.."strikes/seed0", vertical and center or at, vertical and at or center,
+                        delay, duration, ribbon, "root")
+        o.offset, o.dir, o.along, o.vertical = offset, dir, at, vertical
+        o.p.ppcollision = true
+        o.p.sprite.SetAnimation(seedArt, 0.12)
+        if offset > 0 then o.p.sprite.color32 = gold end
+        if offset == 0 then o.p.sprite.color32 = pale end
+    end
+end
+
+local function weave(dir, vertical)
+    local opening = breach and 38 or 25
+    weaveStrand(dir, vertical, -opening, 0.96, 2.85)
+    weaveStrand(dir, vertical, opening, 0.96, 2.85)
+    if repeatedDuet == "weave" then
+        weaveStrand(-dir, not vertical, 0, 1.68, breach and 1.05 or 1.80)
     end
     Audio.PlaySound("Warning", 0.35)
 end
@@ -406,20 +482,30 @@ local function surface(x, seconds)
 end
 
 local function boomerang(o, t)
-    -- Fast outbound flight eases into a visible turn, then retraces the same ray.
     local travel = math.sin(pi * t / o.duration)
-    o.p.MoveTo(o.x + o.vx * travel, o.y + o.vy * travel)
+    local x, y = o.x + o.vx * travel, o.y + o.vy * travel
+    if o.bend then
+        local offset = o.bend * math.sin(2 * pi * t / o.duration)
+        x, y = x - o.vy * offset, y + o.vx * offset
+    end
+    o.p.MoveTo(x, y)
 end
 
 local function returning(x, y, heading)
     local count = breach and 3 or 5
+    local spacing = breach and 0.52 or 0.39 - 0.02 * (tier - 1)
+    local reach = 180 + 7 * (tier - 1)
     bud(x, y, 0.83)
     for i = 1, count do
-        local a = heading + (i - (count + 1) / 2) * (breach and 0.52 or 0.29)
+        local a = heading + (i - (count + 1) / 2) * spacing
         local dx, dy = math.cos(a), math.sin(a)
-        local o = place(path.."strikes/seed0", x + dx * 10, y + dy * 10, 0.83, 2.38, boomerang, "root")
-        local reach = reprise and 213 or 184
+        -- Separate the rays at the bud so the return lanes can be read before release.
+        local o = place(path.."strikes/seed0", x + dx * 14, y + dy * 14, 0.83, 2.50, boomerang, "root")
         o.vx, o.vy = reach * dx, reach * dy
+        if repeatedDuet == "volley" then
+            o.bend = (x > 0 and -1 or 1) * 0.13
+            o.p.sprite.color32 = pale
+        end
         o.p.sprite.SetAnimation(seedArt, 0.11)
         o.p.ppcollision = true
     end
@@ -503,8 +589,8 @@ local attacks = require "PhaseTwoDuets"
 local moves = {
     cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
     diagonal = diagonal, crossfire = crossfire,
-    ring = ring, halo = halo, hedge = hedge, bloom = bloom, returning = returning, bud = bud,
-    mark = saveMark, recall = recall, footprint = footprint, vents = vents, fire = hangingFire,
+    ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = bloom, returning = returning, bud = bud,
+    mark = saveMark, recall = recall, footprint = footprint, retrace = retrace, vents = vents, fire = hangingFire,
     scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan
 }
 local attack = coroutine.create(function()
@@ -513,16 +599,35 @@ local attack = coroutine.create(function()
     cue(kingFirst and "king" or "flower", 1.0)
     wait(stagger and 0.90 or 0.48)
     if stagger then hint(pattern) end
-    attacks[pattern](moves, kingFirst)
+    attacks[pattern](moves, kingFirst, Encounter.phaseTwoRepeat)
 end)
 
 Arena.MoveToAndResize(320, 80, 276, 144, true, true)
+local teleportCover = CreateSprite("px", "Default")
+local viewScale = math.min(Misc.WindowWidth / 640, Misc.WindowHeight / 480)
+teleportCover.Scale(math.ceil(Misc.WindowWidth / viewScale), math.ceil(Misc.WindowHeight / viewScale))
+teleportCover.MoveTo(320 + Misc.cameraX, 240 + Misc.cameraY)
+teleportCover.color32 = {0, 0, 0}
+Encounter.phaseTwoTeleporting = true
+Player.SetControlOverride(true)
 Player.MoveTo(0, 0, true)
+Audio.PlaySound("transition")
 Player.sprite.alpha = 1
 Encounter.wavetimer = math.huge
 
+local function finishTeleport()
+    teleportCover.Remove()
+    teleportCover = nil
+    Encounter.phaseTwoTeleporting = false
+    Player.SetControlOverride(false)
+end
+
 function Update()
     clock = clock + Time.dt
+    if teleportCover then
+        if clock + 1e-9 < 1 then return end
+        finishTeleport()
+    end
     if surfaceAt and clock >= surfaceAt then
         cue("surface", surfaceSeconds)
         surfaceAt = nil
@@ -596,7 +701,7 @@ function OnHit(projectile)
     end
     local spearHit = danger == "trident"
     local fireHit = danger == "fire"
-    local base = fireHit and 6 or 10
+    local base = spearHit and 16 or (fireHit and 6 or 10)
     local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
     local before = Player.hp
     Player.Hurt(amount, 0.85, false, true)
@@ -609,5 +714,6 @@ function OnHit(projectile)
 end
 
 function EndingWave()
+    if teleportCover then finishTeleport() end
     clear(false)
 end

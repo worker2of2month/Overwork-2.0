@@ -222,6 +222,13 @@ std::optional<bool> readSpellingOption() {
     // The original option is unlocked by any stored value and enabled only by true.
     return file.get()=='T';
 }
+std::optional<double> readPersistentNumber(const char* key) {
+    std::ifstream file(globalPath(key),std::ios::binary);
+    double value;
+    if(file.get()=='N' && file.read(reinterpret_cast<char*>(&value),sizeof(value)) && file.peek()==EOF)
+        return value;
+    return {};
+}
 void writeSpellingOption(bool enabled) {
     GlobalsLock lock;
     writeProfileFile(globalPath(spellingKey),enabled?"T":"F");
@@ -233,7 +240,8 @@ void eraseOverworldSave() {
 void clearAlMightyGlobals(const Settings& settings) {
     GlobalsLock lock;
     const auto root=globalsDirectory();
-    const auto save=globalPath(overworldSaveKey),spelling=globalPath(spellingKey);
+    const auto save=globalPath(overworldSaveKey),epilogue=globalPath(asgoreEpilogueSaveKey),spelling=globalPath(spellingKey);
+    const auto practice=globalPath(practiceEpilogueSaveKey);
     for(fs::recursive_directory_iterator it(root),end;it!=end;++it) {
         const auto& path=it->path();
         const auto status=it->symlink_status();
@@ -243,7 +251,7 @@ void clearAlMightyGlobals(const Settings& settings) {
             key.find_first_not_of("0123456789abcdef",1)==std::string::npos;
         if(directory && (!encoded || key.size()!=81)) it.disable_recursion_pending();
         if(!fs::is_regular_file(status) || !encoded || key.size()>81 || path.extension()!=".value") continue;
-        if(path!=save && path!=spelling) fs::remove(path);
+        if(path!=save && path!=epilogue && path!=practice && path!=spelling) fs::remove(path);
     }
     writeProfileFile(globalPath("CYFSafeMode"),settings.safeMode?"T":"F");
     writeProfileFile(globalPath("CYFRetroMode"),"F");
@@ -260,16 +268,22 @@ bool refreshSpellingMode(lua_State* L) {
     lua_pushboolean(L,enabled);lua_rawsetp(L,LUA_REGISTRYINDEX,&sceneSpellingKey);
     return changed;
 }
-bool hasOverworldSave() {
+std::optional<fs::file_time_type> savedWorldTime(const char* key) {
     // Persistent string values have a one-byte type tag. Check the envelope
     // before enabling Continue; the loader validates map, items and all records.
-    std::ifstream file(globalPath(overworldSaveKey), std::ios::binary);
+    const auto path=globalPath(key);
+    std::ifstream file(path, std::ios::binary);
     constexpr std::string_view header = "SUTPR1\n", ending = "\nend\n";
     char first[header.size()] = {}, last[ending.size()] = {};
-    if (!file.read(first, sizeof(first)) || std::string_view(first, sizeof(first)) != header) return false;
+    if (!file.read(first, sizeof(first)) || std::string_view(first, sizeof(first)) != header) return {};
     file.seekg(-static_cast<std::streamoff>(sizeof(last)), std::ios::end);
-    return file.read(last, sizeof(last)) && std::string_view(last, sizeof(last)) == ending;
+    if (!file.read(last, sizeof(last)) || std::string_view(last, sizeof(last)) != ending) return {};
+    std::error_code ec;
+    auto modified=fs::last_write_time(path,ec);
+    if(ec) return {};
+    return modified;
 }
+bool hasOverworldSave() { return savedWorldTime(overworldSaveKey).has_value(); }
 
 void registerPersistentGlobals(lua_State* L) {
     refreshSpellingMode(L);
@@ -279,6 +293,11 @@ void registerPersistentGlobals(lua_State* L) {
     lua_register(L,"SetAlMightyGlobal",safe<store>);
 }
 void clearRealGlobals() { sharedGlobals.clear(); }
+std::function<void()> suspendRealGlobals() {
+    decltype(sharedGlobals) previous;
+    previous.swap(sharedGlobals);
+    return [previous=std::move(previous)]() mutable { previous.swap(sharedGlobals); };
+}
 bool consumeRealGlobal(const char* key) { return sharedGlobals.erase(key)!=0; }
 void setRealGlobal(const char* key,bool value) { sharedGlobals[key]=value; }
 void setRealGlobal(const char* key,double value) { sharedGlobals[key]=value; }

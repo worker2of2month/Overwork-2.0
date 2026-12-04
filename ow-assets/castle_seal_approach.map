@@ -1,0 +1,57 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 64 180 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Masonry" "castle_depths/castle_seal_approach.png" 0 0 640 480 0 0 -3
+image "lit_lamp 1" "castle_depths/lit_lamp.png" 188 322 18 44 0 0 -2 "" 0
+actor "lit_lamp 1" "CastleBrazier" 197 322 -2 0 1 0 0
+animator "lit_lamp 1" 0 "Fire" "Fire"
+clip "lit_lamp 1" "Fire" 0.095 10 "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03" "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09"
+image "lit_lamp 2" "castle_depths/lit_lamp.png" 360 322 18 44 0 0 -2 "" 0
+actor "lit_lamp 2" "none" 369 322 1 0 0 0
+animator "lit_lamp 2" 0 "Fire" "Fire"
+clip "lit_lamp 2" "Fire" 0.125 10 "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09" "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03"
+image "bench 3" "castle_depths/bench.png" 22 208 90 32 0 0 0 "" 0
+image "suitcase 4" "castle_depths/wide-travelling-chest.png" 430 228 42 36 0 0 0 "" 0
+wall 0 226 162 226
+wall 162 226 162 294
+wall 162 294 400 294
+wall 400 294 400 246
+wall 400 246 532 246
+wall 532 246 532 146
+wall 532 146 640 146
+wall 640 146 640 50
+wall 640 50 484 50
+wall 484 50 484 86
+wall 484 86 380 86
+wall 380 86 380 158
+wall 380 158 240 158
+wall 240 158 240 114
+wall 240 114 0 114
+wall 0 114 0 226
+wall 22 224 110 224
+wall 110 224 110 212
+wall 110 212 22 212
+wall 22 212 22 224
+restore-obstacle 4 22 224 110 224 110 212 22 212
+wall 430 254 466 254
+wall 466 254 466 234
+wall 466 234 430 234
+wall 430 234 430 254
+restore-obstacle 4 430 254 466 254 466 234 430 234
+actor "SealWheel" "CastleDepthsInspect" 280 296 1 0 1 1 0
+actor "SealSave" "ThroneRuinsSave" 558 127 1 0 1 1 0
+actorbox "SealSave" 21 0 0 12 20 0 0 11
+animator "SealSave" 0 "Sparkle" "Sparkle"
+clip "SealSave" "Sparkle" 0.2 2 "SavePoint/0" "SavePoint/1"
+actorbox "SealWheel" 21 0 0 0 48 0 0 4
+portal 8 226 8 114 "castle_infirmary" 576 100 4 0 0
+portal 632 146 632 50 "castle_barrier_chamber" 64 104 6 0 0

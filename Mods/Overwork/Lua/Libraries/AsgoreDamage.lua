@@ -2,11 +2,12 @@ local lightFire = {damage = 1, recovery = 0, ignoreDefense = true, ignites = tru
 local hits = {
     spark   = lightFire,
     fire    = lightFire,
-    falling = {damage = 5, recovery = 0.20, ignites = true},
+    cinder  = {damage = 3, recovery = 0.25, ignites = true},
+    falling = {damage = 7, recovery = 0.20, ignites = true},
     stream  = {damage = 4, recovery = 0.24, ignites = true},
-    blast   = {damage = 4, recovery = 0.18, ignites = true},
+    blast   = {damage = 10, recovery = 0.18, ignites = true},
     trident = {damage = 5, recovery = 0.25, trident = true},
-    heavy   = {damage = 4, recovery = 0.28},
+    heavy   = {damage = 12, recovery = 0.28},
     red     = {damage = 33, recovery = 0.28, trident = true},
     colored = {damage = 6, recovery = 0.15, trident = true}
 }

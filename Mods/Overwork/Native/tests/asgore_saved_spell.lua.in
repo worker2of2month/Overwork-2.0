@@ -61,11 +61,11 @@ local function readSpell()
     assert(AsgoreMagicCharge() == remainingCharge + (spell == "armor" and 10 or 0))
     wave.Update = function() end
     if spell == "armor" then
-        hit(wave, "heavy", 2)
+        hit(wave, "heavy", 6)
         endWave(wave)
         wave = nextWave()
         wave.Update = function() end
-        hit(wave, "heavy", 4)
+        hit(wave, "heavy", 12)
     elseif spell == "endure" then
         hit(wave, "red", 5)
         hit(wave, "red", 33)

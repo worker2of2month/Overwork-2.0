@@ -3,10 +3,10 @@ P.arena(224, 152)
 
 local tier = P.tier
 local windup = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
-local reach = ({145, 170, 179, 185, 190})[tier]
 local volleyCount = ({2, 3, 4, 4, 5})[tier]
 local burn = ({0.68, 0.75, 0.82, 0.88, 0.92})[tier]
 local spacing = 35
+local jetHeight = 0.84 -- Leave room for the soul between two fully lit streams.
 local returnBeat = burn + ({0.42, 0.38, 0.32, 0.28, 0.25})[tier]
 local crossBeat = ({1.35, 1.18, 1.05, 0.84, 0.76})[tier]
 local ignition = {P.art.."jet_ignite0", P.art.."jet_ignite1", P.art.."jet_ignite2"}
@@ -24,7 +24,7 @@ end
 
 local function aim(volley)
     if volley.replyTo then
-        -- The two return jets go through the gaps shown by the first three.
+        -- The return bank fires halfway between the first bank's interior jets.
         volley.side = -volley.replyTo.side
         volley.lane = volley.replyTo.lane
         return
@@ -33,7 +33,7 @@ local function aim(volley)
     local across = volley.vertical and Player.x or Player.y
     if math.abs(along) > 5 then volley.side = along > 0 and 1 or -1 end
     local limit = (volley.vertical and 112 or 76) - spacing - 7
-    -- At the rim, put the outside nozzle on the soul and keep the others inside.
+    -- Shifting by a whole pitch preserves the aimed lane near the rim.
     if across > limit then across = across-spacing
     elseif across < -limit then across = across+spacing end
     volley.lane = math.max(-limit, math.min(limit, across))
@@ -42,20 +42,29 @@ end
 local function openPorts(volley)
     aim(volley)
     volley.ports = {}
-    local scale = (volley.reach - 11) / 160
-    local count = volley.replyTo and 2 or 3
-    for i = 1, count do
-        local lane = volley.lane + (i-(count+1)/2)*spacing
+    local depth = volley.vertical and 76 or 112
+    local rim = (volley.vertical and 112 or 76) - 6
+    -- Extend the solid body of the flame to the opposite wall, beyond its taper.
+    volley.scale = (2 * depth + 18) / 160
+    local function addPort(lane)
         local function piece(image, depth) return mount(image, volley.side, volley.vertical, lane, depth) end
-        local guide = piece("jet_guide", 11)
-        guide.sprite.Scale(scale, 1)
-        local jet = piece("jet_ignite0", 11)
-        jet.sprite.Scale(scale, 1)
+        local guide = piece("jet_guide", 0)
+        guide.sprite.Scale(2 * depth / 160, 1)
+        local jet = piece("jet_ignite0", 0)
+        jet.sprite.Scale(volley.scale, jetHeight)
         jet.ppcollision = true
         jet.sprite.alpha = 0
         local nozzle = piece("jet_nozzle", 0)
-        volley.ports[i] = {guide = guide, jet = jet, nozzle = nozzle}
+        volley.ports[#volley.ports + 1] = {guide = guide, jet = jet, nozzle = nozzle}
     end
+    -- Anchor a nozzle at each wall. Fill the space between them on the aimed
+    -- pitch, merging near-coincident ports into the rim nozzle.
+    local origin = volley.lane + (volley.replyTo and spacing / 2 or 0)
+    addPort(-rim)
+    for k = math.ceil((-rim + 8 - origin) / spacing), math.floor((rim - 8 - origin) / spacing) do
+        addPort(origin + k * spacing)
+    end
+    addPort(rim)
     Audio.PlaySound("trident_pickup", 0.4)
 end
 
@@ -64,11 +73,10 @@ local function begin(round)
     local vertical = round % 2 == 0
     local at = 0
     for i = 1, volleyCount, 2 do
-        local length = vertical and 136 or reach
-        local lead = {at=at, side=round % 2 == 1 and 1 or -1, vertical=vertical, reach=length}
+        local lead = {at=at, side=round % 2 == 1 and 1 or -1, vertical=vertical}
         volleys[i] = lead
         if i < volleyCount then
-            volleys[i+1] = {at=at+returnBeat, vertical=vertical, reach=length, replyTo=lead}
+            volleys[i+1] = {at=at+returnBeat, vertical=vertical, replyTo=lead}
         end
         vertical = not vertical
         at = at + returnBeat + crossBeat
@@ -112,7 +120,7 @@ local function updateVolley(volley, age)
             end
             if lighting then
                 port.guide.sprite.alpha = 0
-                port.jet.sprite.Scale((volley.reach-11)/160, 1)
+                port.jet.sprite.Scale(volley.scale, jetHeight)
                 port.jet.sprite.alpha = 1
                 port.jet.SetVar("type", "stream")
             end
@@ -122,7 +130,7 @@ local function updateVolley(volley, age)
             port.nozzle.sprite.alpha = 0.55 + 0.45*P.ease(age/0.14)
             -- A pilot flame catches inside the mouth before the full jet launches.
             port.jet.sprite.alpha = heat
-            port.jet.sprite.Scale((volley.reach-11)/160 * (0.28 + 0.72*heat), 0.55 + 0.45*heat)
+            port.jet.sprite.Scale(volley.scale * (0.28 + 0.72*heat), jetHeight * (0.55 + 0.45*heat))
         end
     end
 end

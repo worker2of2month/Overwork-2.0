@@ -1,0 +1,52 @@
+map "SmallShock" "Overwork" 1 1
+bounds 640 480
+entry 64 160 6
+animator "Player" 0 "StopDown" ""
+clip "Player" "StopDown" 1 1 "FriskUT/1"
+clip "Player" "StopLeft" 1 1 "FriskUT/5"
+clip "Player" "StopRight" 1 1 "FriskUT/9"
+clip "Player" "StopUp" 1 1 "FriskUT/13"
+clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3"
+clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
+clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
+clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
+image "Lower Cistern" "castle_lower_cistern.png" 0 0 640 480 0 0 -40
+image "lower_cistern-stone_deck" "castle_lower_works/lower_cistern-stone_deck.png" 0 56 640 228 0 0 -39
+image "lower_cistern-dry_tank" "castle_lower_works/lower_cistern-dry_tank.png" 158 132 326 126 0 0 -38
+image "lower_cistern-detail" "castle_lower_works/lower_cistern-detail.png" 404 98 46 22 0 0 -37
+
+wall 0 190 64 190
+wall 64 190 64 240
+wall 64 240 114 240
+wall 114 240 114 284
+wall 114 284 498 284
+wall 498 284 498 240
+wall 498 240 562 240
+wall 562 240 562 170
+wall 562 170 640 170
+wall 640 170 640 112
+wall 640 112 538 112
+wall 538 112 538 78
+wall 538 78 114 78
+wall 114 78 114 114
+wall 114 114 62 114
+wall 62 114 62 130
+wall 62 130 0 130
+wall 0 130 0 190
+wall 158 212 192 246
+wall 192 246 236 258
+wall 236 258 402 258
+wall 402 258 452 242
+wall 452 242 482 212
+wall 482 212 482 178
+wall 482 178 450 150
+wall 450 150 404 134
+wall 404 134 232 134
+wall 232 134 188 150
+wall 188 150 158 178
+wall 158 178 158 212
+restore-obstacle 12 158 212 192 246 236 258 402 258 452 242 482 212 482 178 450 150 404 134 232 134 188 150 158 178
+actor "AshGauge" "LowerCastleInspect" 294 138 1 0 1 1 0
+actorbox "AshGauge" 21 0 0 0 22 0 0 4
+portal 12 190 12 130 "castle_drain_stair" 576 150 4 0 0
+portal 628 170 628 112 "castle_cold_boilerhouse" 52 138 6 0 0

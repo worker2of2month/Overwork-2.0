@@ -141,7 +141,7 @@ local replay = coroutine.create(function()
         checkBar(0)
         frame()
     end
-    hit(wave, "falling", 5, 0)
+    hit(wave, "falling", 7, 0)
     while Player.isHurting do frame() end
     hit(wave, "stream", 4, 0)
     checkSnowflake()
@@ -181,7 +181,7 @@ local replay = coroutine.create(function()
     hit(wave, "stream", 4, 3)
     hit(wave, "stream", 0, 0) -- Overlapping flames during recovery count as one contact.
     while Player.isHurting do frame() end
-    hit(wave, "falling", 5, 1)
+    hit(wave, "falling", 7, 1)
     print("burn timing, health bar and Cold verified", GetLanguage())
     State("DONE")
 end)

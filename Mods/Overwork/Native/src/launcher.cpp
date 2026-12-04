@@ -23,8 +23,9 @@ namespace {
 enum class Screen { home, debug, mods, encounters, attacks, phases, settings, pause, error };
 enum class Action { direct, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
                     language, volume, fullscreen, scale, wasd, safeMode, discord, spelling, resumeGame, title, attacks, selectAttack,
-                    phases, selectPhase, invincibility, resetReal, resetAlMighty, eraseSave };
+                    phases, selectPhase, audience, afterBattle, resumeAfterBattle, invincibility, resetReal, resetAlMighty, eraseSave };
 bool sessionInvincibility=false;
+int audienceDeaths=0;
 bool resetsData(Action action) {
     return action==Action::resetReal || action==Action::resetAlMighty || action==Action::eraseSave;
 }
@@ -117,6 +118,7 @@ class Menu {
     std::vector<Row> rows;
     int selected=0,first=0;
     int practiceTier=5;
+    double lastDeathDigit=-2.;
     bool adjustableAttack(const Row& row) const {
         return row.enabled && row.action==Action::selectAttack && row.name!="ASGORE_phase1_final";
     }
@@ -141,7 +143,7 @@ class Menu {
         case Screen::home: {
             auto encounters=entries(mod/"Lua/Encounters",false);
             fs::path initial=mod/"Lua/Encounters/Encounter Asgore.lua";
-            const bool canResume=fs::is_regular_file(initial) && readAsgoreCheckpoint().has_value();
+            const bool canResume=fs::is_regular_file(initial) && asgoreContinuation()!=AsgoreContinuation::none;
             if(!fs::is_regular_file(initial) && !encounters.empty()) initial=encounters.front();
             rows={{Action::settings,uiText("Settings","Настройки"),""},
                   {Action::resumeBattle,uiText("Resume","Продолжить"),"",canResume,initial},
@@ -152,13 +154,17 @@ class Menu {
         }
         case Screen::debug: {
             const bool saved=hasOverworldSave();
-            rows={{Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
+            rows={{Action::audience,uiText("Meet Asgore","Встреча с Азгором"),"",mod.filename()=="Overwork"},
+                  {Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
                   {Action::phases,uiText("ASGORE phases","Фазы Азгора"),"",fs::is_regular_file(mod/"Lua/Encounters/Encounter Asgore.lua")},
+                  {Action::afterBattle,uiText("After the battle","После боя"),"",mod.filename()=="Overwork"},
                   {Action::invincibility,uiText("Invincibility","Неуязвимость"),sessionInvincibility?uiText("On","Вкл"):uiText("Off","Выкл")},
                   {Action::resumeSave,uiText("Continue","Продолжить"),"Overworld",saved},
                   {Action::newGame,saved?uiText("Save menu","Меню сохранения"):uiText("New game","Новая игра"),"Overworld"},
                   {Action::browse,alternateLabels?"MDO LITS":uiText("Select encounter","Выбор боя"),""},
                   {Action::back,uiText("Back","Назад"),""}};
+            if(mod.filename()=="Overwork" && savedWorldTime(practiceEpilogueSaveKey))
+                rows.insert(rows.begin()+4,{Action::resumeAfterBattle,uiText("Load after battle","Загрузить после боя"),""});
             break;
         }
         case Screen::mods:
@@ -169,14 +175,14 @@ class Menu {
             rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
         case Screen::attacks: {
             const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
-            for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_furrows","ASGORE_phase1_crown","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow"}) {
+            for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_furrows","ASGORE_phase1_crown","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow","ASGORE_phase1_firewheel","ASGORE_phase1_starburst"}) {
                 auto path=mod/"Lua/Waves"/(wave+".lua");
                 const bool available=fs::is_regular_file(path);
                 rows.push_back({Action::selectAttack,wave,"",available,encounter});
             }
             rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",
                             fs::is_regular_file(encounter) && fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_final.lua"),encounter});
-            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein","tridentswing_2"}) {
+            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein","kiln","vise","tridentswing_2"}) {
                 const auto wave="ASGORE_phase1_"+pattern;
                 rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});
             }
@@ -328,7 +334,12 @@ class Menu {
             }
             const std::string value=resetNotice==row.action?(resetDone?uiText("Done","Готово"):uiText("Confirm?","Ещё раз?")):row.value;
             auto name=row.name;shorten(name,value.empty()?485:360,22);label(name,83,y+1,22,c);
-            if(!value.empty()) {
+            if(row.action==Action::audience) {
+                label("<",461,y+2,20,c);
+                auto count=std::to_string(audienceDeaths);
+                label(count,521-int(measureCaptionFont(state.get(),count.c_str(),20,"uidialog"))/2,y+2,20,c);
+                label(">",569,y+2,20,c);
+            } else if(!value.empty()) {
                 int w=int(measureCaptionFont(state.get(),value.c_str(),20,"uidialog"));
                 label(value,577-w,y+3,20,c);
             }
@@ -336,7 +347,10 @@ class Menu {
         if(rows.size()>visible) label(std::to_string(selected+1)+" / "+std::to_string(rows.size()),510,150,14,dim);
         DrawRectangle(42,422,555,1,Color{73,63,54,255});
         std::string hint=uiText("Z / Enter  Select     X  Back","Z / Enter  Выбрать     X  Назад");
-        if(adjustableAttack(rows[selected]))
+        if(rows[selected].action==Action::audience)
+            hint=std::string(uiText("0-9 / < >  Deaths     Enter  ", "0-9 / < >  Смерти     Enter  "))+
+                 (audienceDeaths<directBattleAfterDeaths?uiText("Throne room","В тронный зал"):uiText("Start battle","Сразу в бой"));
+        else if(adjustableAttack(rows[selected]))
             hint=std::string(uiText("< >  Level ", "< >  Уровень "))+std::to_string(practiceTier)+
                  uiText("/5     Z  Select     X  Back", "/5     Z  Выбрать     X  Назад");
         else if(page==Screen::settings && !resetsData(rows[selected].action)) hint=uiText("< >  Change     X  Back","< >  Изменить     X  Назад");
@@ -345,8 +359,8 @@ class Menu {
         EndMode2D();EndDrawing();
     }
 public:
-    Menu(fs::path m,fs::path d,bool pause,const std::string& message)
-        :mod(std::move(m)),defaults(std::move(d)),paused(pause),page(pause?Screen::pause:Screen::home),
+    Menu(fs::path m,fs::path d,bool pause,const std::string& message,bool openDebug=false)
+        :mod(std::move(m)),defaults(std::move(d)),paused(pause),page(pause?Screen::pause:openDebug?Screen::debug:Screen::home),
          returnPage(page),error(message),prefs(activeSettings()) {
         if(!state)throw std::bad_alloc();
         auto* L=state.get();
@@ -408,6 +422,30 @@ public:
                 selectedRow.action=Action::back;activate=true;
             }
             try {
+                if(selectedRow.action==Action::audience && selectedRow.enabled) {
+                    if(click && over && hovered==selected && x>=442) {
+                        delta=x<492?-1:x>=550?1:0;
+                        activate=false;
+                    }
+                    if(!delta) delta=IsKeyPressedRepeat(KEY_LEFT)?-1:IsKeyPressedRepeat(KEY_RIGHT)?1:0;
+                    if(delta) {
+                        audienceDeaths=std::clamp(audienceDeaths+delta,0,maxAudiencePreviewDeaths);
+                        lastDeathDigit=-2.;
+                    }
+                    for(int ch=GetCharPressed();ch;ch=GetCharPressed()) {
+                        if(ch<'0' || ch>'9') continue;
+                        int value=ch-'0';
+                        if(GetTime()-lastDeathDigit<1.5) value+=audienceDeaths*10;
+                        if(value<=maxAudiencePreviewDeaths) audienceDeaths=value;
+                        lastDeathDigit=GetTime();
+                    }
+                    if(activate) {
+                        LaunchChoice choice{LaunchAction::debugAudience};
+                        choice.deaths=audienceDeaths;
+                        return choice;
+                    }
+                    continue;
+                }
                 if(page==Screen::settings && selectedRow.action!=Action::back && selectedRow.enabled && (activate||delta)) {
                     if(resetsData(selectedRow.action)) {
                         if(activate) requestReset(selectedRow.action);
@@ -427,12 +465,15 @@ public:
                     if(mod.filename()=="Overwork" && selectedRow.path.filename()=="Encounter Asgore.lua")
                         return {LaunchAction::castle,{}};
                     return {LaunchAction::battle,selectedRow.path};
-                case Action::resumeBattle:return {LaunchAction::resumeBattle,selectedRow.path};
+                case Action::resumeBattle:
+                    return {LaunchAction::continueAsgore,selectedRow.path};
                 case Action::debug:switchTo(Screen::debug);break;
                 case Action::selectBattle:return {LaunchAction::debugBattle,selectedRow.path};
                 case Action::selectAttack:return {LaunchAction::debugBattle,selectedRow.path,selectedRow.name,{},practiceTier};
                 case Action::attacks:switchTo(Screen::attacks);break;
                 case Action::phases:switchTo(Screen::phases);break;
+                case Action::afterBattle:return {LaunchAction::debugEpilogue,{}};
+                case Action::resumeAfterBattle:return {LaunchAction::resumeDebugEpilogue,{}};
                 case Action::selectPhase: {
                     LaunchChoice choice{LaunchAction::debugBattle,selectedRow.path};
                     choice.phase=selectedRow.value;
@@ -475,9 +516,9 @@ public:
     }
 };
 }
-LaunchChoice showLauncher(const fs::path& mod,const fs::path& defaults,const std::string& error) {
+LaunchChoice showLauncher(const fs::path& mod,const fs::path& defaults,const std::string& error,bool openDebug) {
     bool unused=false;
-    auto choice=Menu(mod,defaults,false,error).choose(unused);
+    auto choice=Menu(mod,defaults,false,error,openDebug).choose(unused);
     choice.invincible=sessionInvincibility;
     return choice;
 }

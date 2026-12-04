@@ -1,10 +1,11 @@
+@seedProgress@
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local previous, defeat, practice = @previous@, @defeat@, @practice@
-local stage = math.min(previous, 3) + 1
+local stage = math.min(@expectedDeaths@ > 0 and @expectedDeaths@ or previous, 5) + 1
 local ru = GetLanguage() == "ru"
-local intros = ru and {"Раньше", "Колокол", "шаги", "тихо"} or {"evenings", "bell", "footsteps", "quietly"}
-local openings = ru and {"Человек", "речь", "надеялся", "Имя"} or {"Human", "speech", "hoped", "tip of my tongue"}
-local losses = ru and {"", "прикрыл", "левее", "Ты цел"} or {"", "covered", "to your left", "Are you hurt"}
+local intros = ru and {"Раньше", "Колокол", "шаги", "тихо", "каблуком", "ветер"} or {"evenings", "bell", "footsteps", "quietly", "heel", "wind"}
+local openings = ru and {"Человек", "речь", "надеялся", "Имя", "Близко", "обеими"} or {"Human", "speech", "hoped", "tip of my tongue", "so close", "Both hands"}
+local losses = ru and {"", "прикрыл", "левее", "Ты цел", "ковра", "Костяшки"} or {"", "covered", "to your left", "Are you hurt", "carpet", "knuckles"}
 local create, update, beginSpeech = CreateText, Update, EnemyDialogueStarting
 local page, finishedPage = 0, 0
 local caption, acted, checkedOpening
