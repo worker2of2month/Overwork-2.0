@@ -9,7 +9,7 @@ function EncounterStarting()
     UI.Hide(true)
     Arena.Hide()
     Player.sprite.alpha = 0
-    stage = require("Animations/asgore_barrier_stage")()
+    stage = require("Animations/asgore_barrier_stage")(92, 2, 145)
 end
 
 function Update()

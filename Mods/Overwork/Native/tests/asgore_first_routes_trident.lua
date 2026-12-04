@@ -19,10 +19,13 @@ end
 
 function routes.trident(tier, wave)
     local warning, rainLane, y = nil, nil, 0
+    -- On the faster throws keep a margin from the rim so the next aim
+    -- does not shift thirty pixels back toward the middle of the arena.
+    local height = tier >= 4 and 36 or 43
     return function()
         if wave.warning and wave.warning.isactive and wave.warning ~= warning then
             warning = wave.warning
-            y = warning.absy - (Player.absy - Player.y) > 0 and -43 or 43
+            y = warning.absy - (Player.absy - Player.y) > 0 and -height or height
         end
         local walls = wave.FireWall
         local row, wallDistance = nearest(walls, 2, Player.y + 3)
@@ -219,17 +222,33 @@ function routes.tridentswing_2(tier, wave, side)
     end
 end
 
-local cues = {
-    {0, 20, 0}, {1.70, -68, -44}, {8.15, -68, 46}, {8.65, -110, 46},
-    {10, -70, 52}, {11.7, -22, 38}, {13.05, -100, -44}, {14.9, -38, -57},
-    {17.3, -102, -15}, {18.25, -105, 46}, {19.65, -40, 46}, {20.7, -90, 23},
-    {23.95, -90, -44}, {24.1, -28, 0}, {26.1, -80, -45}, {27.22, -137, -12},
-    {28.52, -137, -49}, {29.65, -68, -32}, {32.66, -68, -15}, {33.15, -68, -59},
-    {35.05, -100, -59}, {36.1, -68, 15}, {40, -89, 39}, {41.35, -125, -15}, {42.35, -47, -58},
-    {43.66, -12, -55}, {44.75, -66, -24}, {45.8, -66, 77}, {46.94, 60, -69},
-    {49.1, -81, -42}
+local commonCues = {
+    {0, 20, 0}, {1.7, -68, -44}, {8.15, -68, 46}, {10, -70, 52}, {11.7, -22, 38},
+    {13.05, -100, -44}, {14.9, -38, -57}, {17.3, -102, -15}, {18.25, -105, 46},
+    {19.65, -40, 46}, {23.95, -90, -44}, {24.1, -28, 0}, {26.1, -80, -45},
+    {27.22, -137, -12}, {28.52, -137, -49}, {29.65, -68, -32}, {32.66, -68, -15},
+    {33.15, -68, -59}, {35.05, -100, -59}, {36.1, -68, 15}, {40, -89, 39},
+    {41.35, -125, -15}, {43.66, -12, -55}, {46.94, 60, -69}, {49.1, -81, -42}
+}
+-- The different fire fans leave different crossings on each difficulty.
+local crossings = {
+    [1] = {
+        {8.65, -110, 46}, {20.7, -90, 23}, {42.35, -47, -58}, {44.75, -66, -24}, {46, -3, 77}
+    },
+    [3] = {
+        {8.85, -125, 31}, {18.34, -135, 46}, {20.9, -141, 23}, {23.47, -35, 77},
+        {42.35, -47, -58}, {44.75, -66, -24}, {46.2, -77, 48}
+    },
+    [5] = {
+        {8.65, -110, 46}, {20.7, -90, 23}, {22.38, -120, 23}, {42.09, -141, 30},
+        {42.55, 16, -58}, {44.75, 30, -24}, {45.8, 30, 77}
+    },
 }
 function routes.final(tier, wave, side, stopAt)
+    local cues = {table.unpack(commonCues)}
+    local group = tier <= 2 and 1 or (tier <= 4 and 3 or 5)
+    for _, cue in ipairs(crossings[group]) do cues[#cues+1] = cue end
+    table.sort(cues, function(a, b) return a[1] < b[1] end)
     side = side or 1
     if stopAt == "" then stopAt = nil end
     local index, warnedAt, shotCount, slowMovement = 1, -100, 0, false
@@ -244,8 +263,6 @@ function routes.final(tier, wave, side, stopAt)
     return function()
         local t = Time.wave
         local slow = t < 44
-        rawset(Input, "Cancel", slow and (slowMovement and 2 or 1) or (slowMovement and -1 or 0))
-        slowMovement = slow
         while cues[index + 1] and t >= cues[index + 1][1] do index = index + 1 end
         local x, y = cues[index][2] * side, cues[index][3]
         if stopAt == "ceiling" and t >= 46.94 and t < 49.1 then y = 77 end
@@ -262,6 +279,9 @@ function routes.final(tier, wave, side, stopAt)
             end
             x, y = radius*math.cos(angle), radius*math.sin(angle)
         end
+        if group == 1 and math.abs(x-Player.x) > 1 and math.abs(y-Player.y) > 1 then slow = false end
+        rawset(Input, "Cancel", slow and (slowMovement and 2 or 1) or (slowMovement and -1 or 0))
+        slowMovement = slow
         aim(x,y)
     end
 end

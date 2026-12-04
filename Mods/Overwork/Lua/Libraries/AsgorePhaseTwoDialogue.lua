@@ -8,41 +8,41 @@ end
 
 return {
     turns = {
-        {king("Я оттесню человека от капсул.", "I'll draw the human away from the capsules."),
-         flower("Хорошо. Только дай мне вылезти.", "Fine. Give me room to come up.")},
-        {flower("Сверху эти трещины почти не видны, да?", "Hard to see the cracks from up there, huh?")},
-        {king("За моей спиной целый город.", "There's a whole city behind me.")},
-        {flower("Опять смотришь на трезубец. Очень удобно.", "Watching the trident again? Works for me.")},
-        {king("Замри на миг. Дым сейчас осядет.", "Hold still a moment. The smoke will clear.")},
-        {flower("Можешь бить. Ты перед замахом всегда меняешь хват.", "Go ahead. You always shift your grip before you swing.")},
-        {king("Откуда ты знаешь?", "How did you know that?")},
-        {flower("Из-под пола много чего видно.", "You see a lot from under the floor.")},
-        {king("Между нами осталась щель.", "There's a gap between us."),
-         flower("Вижу. Пусть попробует.", "I see it. Let the human try.")},
-        {flower("Ну вот. Всего-то надо было дать тебе место.", "There. All it took was leaving you a little room.")},
-        {king("Слышишь стук?", "Do you hear that tapping?")},
-        {flower("Я думал, это ты по полу стучишь.", "I thought that was you tapping the floor.")},
-        {king("Послушай. Стучат изнутри.", "Listen. It's coming from inside the glass.")},
-        {flower("Сперва в одной. Теперь уже в трёх.", "First one capsule. Now I can hear three.")},
-        {king("Во всех шести.", "All six.")},
-        {flower("Это они сами. Я к стеклу даже не прикасался.", "They did that themselves. I never touched the glass.")},
-        {king("Я помню, как здесь появилась первая капсула.", "I remember when they brought in the first capsule.")},
-        {flower("Думаешь, хоть кто-то из них тебя забыл?", "You think any of them have forgotten you?")},
-        {king("Нет. Я и сам помню каждое лицо.", "No. I still remember every face.")},
-        {flower("Король. У тебя рука соскальзывает.", "King. Your grip's slipping.")},
-        {flower("Я подержу трезубец. Перехвати.", "I'll hold your trident. Get a better grip.")},
-        {king("Держу. Теперь отойди в сторону.", "I've got it. Step to one side.")},
-        {flower("Я и отсюда достану.", "I can reach from here.")},
-        {king("На этот раз удар пойдёт прямо.", "This next strike is coming straight through."),
-         flower("Вижу.", "I see it.")}
+        {king("За мной ещё живые. Дальше хода нет.", "There are still people alive behind me. This is as far as you go."),
+         flower("Слышал, идиот? А корни ты опять не заметил.", "Hear that, idiot? You missed the roots again.")},
+        {flower("Глубже режь. До корня всё равно не достанешь.", "Cut deeper. You'll still never reach the root.")},
+        {king("Ты этот зал уже прошёл однажды.", "You've walked this hall once before.")},
+        {flower("Он помнит, где стоять. И как ты бьёшь.", "He remembers where to stand. How you swing.")},
+        {king("А помнишь чай? Ты грел ладони о стакан.", "Do you remember the tea? You warmed your hands on the cup.")},
+        {flower("Ты ему чай, а он считает шаги до твоей спины.", "You pour the tea. He counts the steps behind your chair.")},
+        {king("Откуда знаешь, что он сделает?", "How do you know what he'll do?")},
+        {flower("Я тоже сбрасывал. Я знал, кто как умрёт.", "I used to reset too. I knew how each of them would die.")},
+        {king("Прикрой разрыв. Он метит между нами.", "Close the gap. He's aiming between us."),
+         flower("Пусть бьёт. Я жду.", "Let him swing. I'm waiting.")},
+        {flower("Опять туда же, идиот. Теперь и я твой ход запомнил.", "Same spot, idiot. Now I know your move too.")},
+        {king("Постой. Ты слышишь стук за спиной?", "Wait. Hear that knocking behind us?")},
+        {flower("Я убрал лозу. А стекло всё дрожит.", "I pulled my vine away. The glass is still shaking.")},
+        {king("Один удар. Ещё один в ответ.", "One knock. Another in reply.")},
+        {flower("Ты тоже слышишь, человек? Рука дрогнула.", "You hear it too, human? Your hand slipped.")},
+        {king("Все шестеро. И каждого я помню.", "All six. I remember every one.")},
+        {flower("Души проснулись. Зря ты потянулся к ним, идиот.", "The souls are awake. You should've kept your hands off them, idiot.")},
+        {king("Шесть раз я опускал трезубец.", "Six times I brought my trident down.")},
+        {flower("А что ты говорил им перед тем, как ударить?", "What did you tell them before you struck?")},
+        {king("«Прости». Одно и то же слово. Все шесть раз.", "“Forgive me.” The same words. All six times.")},
+        {flower("Рано скалишься, идиот. Он ещё держит трезубец.", "Quit grinning, idiot. He's still holding that trident.")},
+        {flower("Дай мне древко, король. Перехвати.", "Let me hold the shaft, King. Get a better grip.")},
+        {king("Держу. Спасибо, друг.", "I've got it. Thank you, friend.")},
+        {flower("Ну же, идиот. Ты ведь хотел добраться до него?", "Come on, idiot. You wanted to get to him, didn't you?")},
+        {king("Флауи, отойди. Он метит в сердце.", "Flowey, step aside. He's aiming for my heart."),
+         flower("Знаю. Потому и стою здесь.", "I know. That's why I'm standing here.")}
     },
     flowerOpening = {
-        flower("На земле осталась дырка. В неё ты и попал.", "See that hole in the floor? That's what you hit."),
-        king("Я здесь, человек.", "Here I am, human.")
+        flower("Идиот. Ты ударил туда, где я был.", "Idiot. You struck the spot I left behind."),
+        king("Смотри на меня, человек. Пусть цветок уйдёт.", "Look at me, human. Let the flower go.")
     },
     quiet = {
-        {king("Я слышу каждый твой шаг.", "I can hear every step you take.")},
-        {flower("Мне-то удобно ждать. Я под землёй.", "I can wait. It's nice down here.")},
-        {king("Даже пепел успел осесть.", "Even the ash has settled.")}
+        {king("Рука устала? Можешь положить оружие.", "Is your arm tired? You can put your weapon down.")},
+        {flower("Что, идиот, ждёшь, кто первым отвернётся?", "What's the matter, idiot? Waiting for one of us to look away?")},
+        {king("Я подожду. Решай, человек.", "I'll wait. It's your choice, human.")}
     }
 }

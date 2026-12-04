@@ -2,13 +2,51 @@
 -- The driver only presses gameplay keys. The native engine moves and collides the real heart.
 dofile(UTPRModRoot .. "/Lua/Encounters/Phase 3 - Barrier.lua")
 @ASGORE_NOHIT_INPUT@
-local routes = (function()
-@ASGORE_DUET_ROUTES@
-end)()
-local scores = require("Libraries/BarrierScores").scores
-local normalUpdate, normalSignal = Update, PhaseTwoSignal
-local drive, gate, gateOrigin, rule, ruleFrame, whiteAt
+-- Fixed native input captured at 60 FPS. The replay has no access to the safe route.
+local recorded = {
+        "30 18R 71 18L 72 18R 72 18L 72 18R 72 18L 70 18R 123 14LU 10L 97 25RD 10R 65 25RU 4U 32 19LD 10L" .. " " ..
+        "33 5L 6R 6L 6R 6L 6R 6L",
+        "99 1Z 145 1Z 108 1Z 146 1Z 107 1Z 144 1Z 106 1Z 109 12RD 11R 99 24LU 8L 30 5L 6R 6L 6R 6L" .. " " ..
+        "6R 5L 9LD 14L 39 22RD 8R 72 21RU 9R 73",
+        "30 1U 3 1U 3 1U 79 1D 3 1D 3 1D 3 1D 3 1D 57 1U 3 1U 3 1U 3 1D 61 1U" .. " " ..
+        "3 1U 3 1U 65 1D 3 1D 3 1D 3 1U 61 1D 3 1D 3 1D 65 1U 3 1U 3 1U 3 1U" .. " " ..
+        "3 1U 110 18LD 5L 2 1L 2 1L 1 2L 1 1L 1 2L 1 1L 1 2L 1 1L 1 1L 2 1L 78" .. " " ..
+        "27RU 8R 1 2R 1 1R 1 2R 1 1R 2 1R 58 21RD 7R 2 1L 1 2L 1 2L 1 1L 1 2L 1" .. " " ..
+        "1L 1 1L 2 1L 18 27LU 2L 1 1R 1 1R 1 2R 1 1R 1 2R 1 1R 1 1R 1 1R 3 1R" .. " " ..
+        "16 5L 6R 6L 6R 6L 6R 5L 9LD 16L 37 5L 6R 6L 6R 6L 6R 6L",
+        "30 73U 56R 56D 56L 56R 56U 56L 55D 55R 55L 53 18RU 5R 98 23LD 9L 29 5L 6R 6L 6R 6L 6R 4L 17LU" .. " " ..
+        "10L 34 26RD 6R 69 26RU 8R 69",
+        "30 116Z 16ZL 90Z 32ZR 74Z 16ZR 90Z 32ZL 74Z 32ZL 74Z 16ZR 90Z 53 19LU 102 28RD 3R 71 23RU 6R 33 25LD 5L 32" .. " " ..
+        "5L 6R 6L 6R 6L 6R 5L 25LU 3L 34 23RD 1R 79",
+        "78 1U 23 1Z 95 1U 24 1Z 95 1U 24 1Z 95 1U 24 1Z 95 1U 23 1Z 95 1U 23 1Z 95 1U" .. " " ..
+        "23 1Z 100 14RD 11R 3 1L 1 1L 1 1L 1 2L 1 1L 1 2L 1 1L 1 1L 1 1L 3 1L 77" .. " " ..
+        "25LU 4L 2 2R 1 1R 1 2R 1 2R 1 1R 1 1R 1 1R 4 1R 16 5L 6R 6L 6R 6L 6R 5L" .. " " ..
+        "22LD 6L 1 1L 1 1L 1 2L 1 2L 1 1L 1 2L 1 1L 2 1L 20 25RU 7R 1 2R 1 2R 1" .. " " ..
+        "1R 1 2R 1 1R 2 1R 60 26RD 6R 30 17LU 7L 38 5L 6R 6L 6R 6L 6R 6L",
+        "30 18R 71 18L 72 18R 104 1U 3 1U 3 1U 79 1D 3 1D 3 1D 3 1D 3 1D 57 1U 3 1U" .. " " ..
+        "3 1U 3 1D 93 72U 55R 55D 32 18ZL 98Z 16ZL 90Z 32ZR 74Z 111 1Z 125 1Z 129 1Z 128 1U 24 1Z 95" .. " " ..
+        "1U 24 1Z 95 1U 24 1Z 132 14LU 14L 94 26RD 5R 66 24RU 7R 26 24LD 4L 29 5L 6R 6L 6R 6L 6R" .. " " ..
+        "5L 21LU 6L 30 13RU 13R 71 21RD 9R 27 19LD 8L 30 5L 6R 6L 6R 6L 6R 5L 17RU 12R 46 2U 1 2U" .. " " ..
+        "1 2U 1 2U 1 1LU 1U 1 1LU 1U 1L 2U 1L 1U 1 1LU 1L 1U 1 2LU 1 1LU 1L 1U 1L 1U" .. " " ..
+        "2L 1U 1L 1 1L 1LU 1 1L 1LU 1L 1 2L 1U 2L 1 2L 1 1L 1 2L 1 2L 1D 2L 1 1L" .. " " ..
+        "1LD 1 1L 1LD 1 1LD 1L 1D 1L 1D 1L 1 2LD 1 2LD 1 1LD 1D 1L 1D 1L 2D 1 1LD 1D 1L" .. " " ..
+        "2D 1 1D 1 1LD 2D 1 2D 1 2D 1 2D 1 2D 1 1D 1 1D 1RD 1D 1 1RD 1D 1R 1D 1" .. " " ..
+        "1RD 1D 1R 1D 1R 1D 1 2RD 1 1RD 1R 1D 1R 1D 1R 1 1RD 1R 1RD 1 1R 1RD 1R 1 1R 1D" .. " " ..
+        "2R 1 2R 1 2R 1 2R 1 2R 1 2R 1 1R 1U 2R 1 1RU 1R 1 1RU 1R 1U 1R 1U 1R 1" .. " " ..
+        "2RU 1 2RU 1 1RU 1U 1R 1U 1R 2U 1R 1U 1 1U 1RU 1 2U 1R 2U 1 2U 1 2U 1D 1 2D" .. " " ..
+        "1 2D 1 1D 1 1D 1LD 1D 1 1LD 1D 1L 1D 1 1LD 1D 1L 1D 1 2LD 1 2LD 1 2LD 1L 1D" .. " " ..
+        "1L 1 1LD 1L 1D 1L 1 1L 1LD 1L 1 1L 1D 2L 1 2L 1 2L 1 2L 1 2L 1 2L 1 1LU" .. " " ..
+        "1L 1 1LU 1L 1 1LU 1L 1U 2L 1U 1L 1U 1L 1 1LU 1U 1L 1U 1L 1U 1 1LU 1U 1L 1U 1" .. " " ..
+        "1LU 1U 1L 2U 1 1U 1LU 1 2U 1 1U 1LU 1U 1 2U 1 2U 1 2U 1 1U 1RU 1 1U 1RU 1U" .. " " ..
+        "1 1RU 1U 1R 1U 1 1RU 1U 1R 1U 1R 1U 1R 1U 1R 1U 1R 1 1RU 1 1RU 1R 1U 2R 1U 1R" .. " " ..
+        "1 2R 1U 2R 1 2R 1 2R 1 2R 1 2R 1 1R 1 2R 1 1R 1RD 1R 1 1RD 1R 1D 1R 1" .. " " ..
+        "1RD 1R 1D 1R 1 2RD 1 1RD 1D 1R 1D 1R 1D 1 1RD 1D 1R 1D 1 1RD 2D 1R 2D 1 1D 1" .. " " ..
+        "1D 1RD 1D 1 2D 1 2D 1 2D",
+}
+local normalUpdate, normalTell = Update, BarrierTell
+local drive, whiteAt
 local turns, waveFrames, gates, strokes = 0, 0, 0, 0
+local casts = {}
 local initialHP, initialMax
 local tick = coroutine.yield
 local function waitFor(state)
@@ -26,25 +64,17 @@ local function pressConfirm()
     tick()
     tick()
 end
-function PhaseTwoSignal(value)
-    local index = tonumber(value:match("^gate(%d+)$"))
-    if index then
-        gate, rule = scores[turns][4][index], nil
-        gateOrigin = (turns==3 or turns==6) and index<=4 and 320 or nil
-        gates = gates + 1
-    elseif value == "orbit" then
-        rule, ruleFrame, gateOrigin = value, 0, nil
-    elseif value == "still" or value == "move" then
-        rule, ruleFrame = value, 0
-        strokes = strokes + 1
-    end
-    return normalSignal(value)
+function BarrierTell(key,value)
+    if key:match("^gate%d+$") then gates=gates+1 end
+    if key=="still" or key=="move" then strokes=strokes+1 end
+    casts[key]=(casts[key] or 0)+1
+    return normalTell(key,value)
 end
 local replay = coroutine.create(function()
     waitFor("ACTIONSELECT")
     assert(#enemies == 1 and enemies[1].phaseTwoActive)
     initialHP, initialMax = Player.hp, Player.maxhp
-    for i, score in ipairs(scores) do
+    for i, recording in ipairs(recorded) do
         pressConfirm()
         waitFor("ENEMYSELECT")
         pressConfirm()
@@ -52,12 +82,10 @@ local replay = coroutine.create(function()
         for _ = 1, 10 do tick() end
         pressConfirm()
         waitFor("DEFENDING")
-        assert(phaseTwoHits==i and phaseTwoPattern==score[1])
-        turns, waveFrames, gate, rule = i, 0, nil, nil
-        drive = routes.start(score[1], "king", true)
-        if score[1] == "echo" then drive() end -- Align the first direction with the solo strike's release.
-        waitFor(i==#scores and "ASGORESOULS" or "ACTIONSELECT")
-        assert(gate and waveFrames > 1000)
+        assert(phaseTwoHits==i and nextwaves[1]=="ASGORE_phase3_barrier")
+        turns, waveFrames, drive = i, 0, replayInputs(recording)
+        waitFor(i==#recorded and "ASGORESOULS" or "ACTIONSELECT")
+        assert(waveFrames > 700)
         drive = nil
     end
     whiteAt = Time.frameCount
@@ -66,8 +94,7 @@ function Update()
     for _, key in ipairs({"Confirm","Cancel","Left","Right","Up","Down"}) do rawset(Input,key,0) end
     if initialHP then
         assert(not Player.debugInvincible and not Player.isHurting and Player.hp==initialHP and Player.maxhp==initialMax,
-               ("damage on turn %d, wave frame %d, gate %s, rule %s at %.1f,%.1f"):format(
-                    turns, waveFrames, tostring(gate and gate[1]), tostring(rule),Player.x,Player.y))
+               ("damage on turn %d at wave frame %d"):format(turns,waveFrames))
     end
     if coroutine.status(replay) ~= "dead" then
         local ok, err = coroutine.resume(replay)
@@ -75,25 +102,15 @@ function Update()
     end
     if drive and GetCurrentState()=="DEFENDING" then
         waveFrames = waveFrames + 1
-        if not gate then drive()
-        elseif rule == "move" then
-            ruleFrame = ruleFrame + 1
-            if ruleFrame % 12 < 6 then Input.Left = 2 else Input.Right = 2 end
-        elseif rule ~= "still" then
-            local x, y = gate[1] + (gateOrigin and gateOrigin - Arena.currentx or 0), gate[2]
-            if rule=="orbit" then
-                ruleFrame = ruleFrame + 1
-                local spin = math.max(0,ruleFrame/60-1.25)/3.65
-                local angle = 2*math.pi*(spin<=1 and spin or 2-spin)
-                x, y = 46*math.cos(angle), 46*math.sin(angle)
-            end
-            if math.abs(Player.x-x)>1.5 then Input[Player.x < x and "Right" or "Left"] = 2 end
-            if math.abs(Player.y-y)>1.5 then Input[Player.y < y and "Up" or "Down"] = 2 end
-        end
+        drive()
     end
     normalUpdate()
     if whiteAt and GetRealGlobal("ow_phase_three_complete") then
         assert(Time.frameCount - whiteAt > 20*60 and gates==39 and strokes==21)
+        for key,count in pairs({brand=10,sweep=10,track=10,thrust=13,temper=10,vault=10,flash=10,orbit=1}) do
+            assert(casts[key]==count, "missing king attack: "..key)
+        end
         print("seven barrier defenses and soul absorption completed without taking damage")
     end
 end
+

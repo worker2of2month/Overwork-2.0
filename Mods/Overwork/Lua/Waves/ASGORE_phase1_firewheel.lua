@@ -14,6 +14,7 @@ local ringWarning = 1.30 - 0.04 * tier
 local embers, hub, turnSign, startX
 local linkFrames = {P.art .. "wheel_link0", P.art .. "wheel_link1", P.art .. "wheel_link2"}
 local fireballFrames = {"firebullet0", "firebullet1"}
+local fireballWarning = 0.55
 local fireballs
 
 local function aimFireball(t, vertical)
@@ -23,14 +24,12 @@ local function aimFireball(t, vertical)
     local depth = (vertical and Arena.height or Arena.width) / 2
     local start = -direction * (depth - 7)
     local x, y = vertical and Player.x or start, vertical and start or Player.y
-    local angle = vertical and direction * 90 or (direction == 1 and 0 or 180)
-    local guide = P.directionGuide(vertical and x or 0, vertical and 0 or y, 2 * depth, angle)
     local shot = P.piece(fireballFrames[1], x, y)
     shot.sprite.SetAnimation(fireballFrames, 0.09)
     shot.sprite.Scale(0.65, 0.65)
     shot.sprite.alpha = 0.65
     shot.ppcollision = true
-    fireballs[#fireballs + 1] = {shot = shot, guide = guide, launch = t + 0.55,
+    fireballs[#fireballs + 1] = {shot = shot, launch = t + fireballWarning,
                                 vertical = vertical, direction = direction, depth = depth, start = start}
     Audio.PlaySound("Warning", 0.35)
 end
@@ -38,10 +37,11 @@ end
 local function advanceFireballs(t)
     for i = #fireballs, 1, -1 do
         local ball = fireballs[i]
-        if t >= ball.launch then
-            if ball.guide then
-                ball.guide.Remove()
-                ball.guide = nil
+        if t < ball.launch then
+            ball.shot.sprite.alpha = 0.65 + 0.35 * P.ease(1 - (ball.launch - t) / fireballWarning)
+        else
+            if not ball.launched then
+                ball.launched = true
                 ball.shot.sprite.alpha = 1
                 ball.shot.SetVar("type", "falling")
                 Audio.PlaySound("toss", 0.48)

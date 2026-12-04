@@ -1,4 +1,5 @@
 #pragma once
+#include "asgore_checkpoint.hpp"
 #include <filesystem>
 #include <string>
 
@@ -14,6 +15,7 @@ struct LaunchChoice {
     std::string phase;
     bool invincible = false;
     int deaths = 0;
+    CampaignDifficulty difficulty = CampaignDifficulty::hard;
 };
 
 LaunchChoice showLauncher(const std::filesystem::path& mod,const std::filesystem::path& defaults,

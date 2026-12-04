@@ -354,7 +354,7 @@ local function finishCounter(wave, phrase)
     wave.EndWave()
     waitFor("ENEMYDIALOGUE", "ACTIONSELECT")
     checkHateButton(true)
-    assert(monster.landedHits == step and monster.hp == hp and impactLabel == "MISS",
+    assert(monster.landedHits == step and monster.hp == hp and impactLabel == (ru and "МИМО" or "MISS"),
            "counter should advance once with Asgore's usual dodge")
     assert(speechCount == speeches + 1, "missing counter dialogue")
     expectSpeech(step, phrase)

@@ -86,8 +86,7 @@ local function makeDodgePlayer()
     local function scoreDirection(vx, vy, obstacles)
         local score = 0
         local maxX, maxY = Arena.width/2 - 9, Arena.height/2 - 9
-        -- Native movement applies the player's speed independently to each held axis.
-        local speed = Player.speed
+        local speed = Player.speed / (vx ~= 0 and vy ~= 0 and math.sqrt(2) or 1)
         for _, t in ipairs(horizons) do
             local x = math.min(maxX, math.max(-maxX, Player.x + vx*speed*t))
             local y = math.min(maxY, math.max(-maxY, Player.y + vy*speed*t))
@@ -740,14 +739,16 @@ local replay = coroutine.create(function()
     for hit = 1, winningHits do
         local target = route=="flowey" and 2 or 1
         if route=="mixed" then
-            local fullHeal = Player.hp <= Player.maxhp / 2 and AsgoreMagicOptions(1)[7].available
+            local baseSpells = AsgoreMagicOptions(1)
+            local armor = hit == winningHits and baseSpells[3].available
+            local fullHeal = Player.hp <= Player.maxhp / 2 and baseSpells[7].available
             local mend = Player.hp <= Player.maxhp - 8 and AsgoreMagicOptions(2)[8].available
-            if dodgePlayer and (fullHeal or mend) then
+            if dodgePlayer and (armor or fullHeal or mend) then
                 chooseButton("HATE")
                 waitFor("ASGOREMAGIC")
-                if fullHeal then press("Menu") end
-                press("Up")
-                if not fullHeal then press("Right") end
+                if armor or fullHeal then press("Menu") end
+                press(armor and "Down" or "Up")
+                if not armor and not fullHeal then press("Right") end
                 press("Confirm")
                 waitFor("ASGORESPELL")
                 press("Confirm")
@@ -861,6 +862,12 @@ function Update()
         Input[lastRound <= 13 and "Up" or "Down"] = 2
     end
     update()
+end
+
+local beforeDeath = BeforeDeath
+function BeforeDeath()
+    beforeDeath()
+    error(("movement replay died in defense %d (%s)"):format(defenses, tostring(pattern)))
 end
 
 function EnteringState(next, old)

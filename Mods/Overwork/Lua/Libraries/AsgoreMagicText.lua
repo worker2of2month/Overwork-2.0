@@ -8,7 +8,7 @@ local ru = {
     cast = {
         cleanse = "Мой максимум вырос на %d ОЗ. Теперь можно лечиться.",
         counter = "Можно бить. Если за весь свой ход Азгор меня не заденет, я ударю ещё раз.",
-        armor = "Броня выдержит четыре атаки Азгора.",
+        armor = "Теперь я под защитой. Ходов брони: %d.",
         endure = "Пусть только заденет меня красным трезубцем.",
         taunt = "Я улыбаюсь. Его взгляд падает на трезубец.",
         extinguish = "Я сбила пламя.",
@@ -22,6 +22,27 @@ local ru = {
         sap = "Я чувствую тёплую каплю на ладони."
     },
     phaseTwoCast = {counter = "Если увернусь от всех атак, ударю в ответ и получу ещё 45 HATE."},
+    barrier = {
+        title = "Магия барьера",
+        names = {scorch = "Отвод жара", sap = "Второе дыхание"},
+        descriptions = {
+            breach = "Расширю проходы между полосами огня\nи зубцами трезубца на один ход.",
+            anchor = "Один раз удержусь на месте, когда барьер\nпотянет меня к центру.",
+            scorch = "Погашу первое задевшее меня пламя\nи огонь рядом с ним.",
+            sap = "Если переживу следующую атаку,\nвосстановлю до 12 ОЗ."
+        },
+        cast = {
+            breach = "Теперь между ударами есть просвет. Я пройду.",
+            anchor = "На этот раз я удержусь на месте.",
+            scorch = "Первое пламя погаснет, как только коснётся меня.",
+            sap = "Дыши. Ещё один удар."
+        }
+    },
+    wardDescriptions = {
+        armor = "Шесть ходов я получаю лишь треть урона\nот попаданий и ожогов.",
+        endure = "Как только трезубец попадёт, этот и все его удары\nдо конца волны нанесут не больше 2 урона.",
+        taunt = "Каждый замах трезубца длится на 0,4 сек. дольше.\nВсю волну я получаю лишь треть урона от него."
+    },
     rootDescriptions = {
         mend = "Сразу восстановлю до 8 ОЗ. Смогу повторить\nпосле трёх атак противника.",
         extinguish = "Собью огонь сейчас. Иначе в начале следующей\nатаки ожог отнимет ещё 2 ОЗ.",
@@ -55,7 +76,7 @@ local en = {
     cast = {
         cleanse = "I got %d max HP back. Now I can heal into it.",
         counter = "I'm ready. I can strike now, then strike again if I dodge everything.",
-        armor = "My armor will last four attacks.",
+        armor = "I'm protected for %d enemy turns.",
         endure = "I'm ready for the red trident.",
         taunt = "I smile. His eyes drop to the trident.",
         extinguish = "I put the fire out.",
@@ -69,6 +90,27 @@ local en = {
         sap = "I feel a warm drop in my palm."
     },
     phaseTwoCast = {counter = "If I dodge every hit, I'll strike back and earn an extra 45 HATE."},
+    barrier = {
+        title = "Barrier magic",
+        names = {scorch = "Quench", sap = "Second Wind"},
+        descriptions = {
+            breach = "For one turn, I'll widen the gaps between\nthe flames and the trident prongs.",
+            anchor = "Once this turn, I'll hold my ground when\nthe barrier pulls me towards the centre.",
+            scorch = "I'll snuff out the first flame that touches me\nand the fire around it.",
+            sap = "If I survive the next attack,\nI'll recover up to 12 HP."
+        },
+        cast = {
+            breach = "There's an opening between his strikes. I can get through.",
+            anchor = "This time I'll hold my ground.",
+            scorch = "The first flame will go out when it touches me.",
+            sap = "Breathe. One more swing."
+        }
+    },
+    wardDescriptions = {
+        armor = "For six enemy turns I'll take only a third\nof the damage from hits and burns.",
+        endure = "Once the trident hits me, that hit and every other\ntrident hit this wave deal at most 2 damage.",
+        taunt = "Each trident windup takes 0.4 seconds longer.\nI'll take a third of its damage for the whole wave."
+    },
     rootDescriptions = {
         mend = "I'll restore up to 8 HP right away. I can cast it\nagain after three enemy attacks.",
         extinguish = "I'll put the fire out. Otherwise the burn costs\n2 more HP when the next attack begins.",

@@ -1,4 +1,3 @@
-local armorDuration = 4
 local baseSpells = {"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}
 local rootSpells = {"breach", "anchor", "chain", "extinguish", "rime", "scorch", "sap", "mend"}
 local rootCosts = {breach = 35, anchor = 25, chain = 110, rime = 40, scorch = 45, sap = 35, mend = 25}
@@ -13,7 +12,8 @@ return function(initialMaxHP)
     }
     local inPhase, tauntedWave, enduredHit = false, false, false
 
-    function magic.enterPhaseTwo()
+    function magic.enterPhaseTwo(barrierBattle)
+        magic.strongWards = not barrierBattle
         magic.capacity, magic.phaseGain = 150, 30
         magic.pages[2] = rootSpells
         for id, cost in pairs(rootCosts) do magic.costs[id] = cost end
@@ -60,7 +60,7 @@ return function(initialMaxHP)
             if Player.maxhp < initialMaxHP then Player.SetMaxHPShift(initialMaxHP, 0, true, false, false) end
             if Player.hp < Player.maxhp then Player.Heal(Player.maxhp - Player.hp) end
         elseif id == "armor" then
-            magic.armorPhases = armorDuration
+            magic.armorPhases = magic.strongWards and 6 or 4
         elseif id == "taunt" then
             magic.tauntPending = true
         elseif id == "counter" or id == "endure" then
@@ -73,9 +73,15 @@ return function(initialMaxHP)
         inPhase = true
         enduredHit = false
         tauntedWave = magic.tauntPending and
-            (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet" or name == "ASGORE_phase2_sixroots")
+            (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet" or
+             name == "ASGORE_phase2_sixroots" or name == "ASGORE_phase3_barrier")
         if tauntedWave then magic.tauntPending = false end
         return tauntedWave
+    end
+
+    function magic.armoredDamage(damage)
+        if magic.armorPhases > 0 then return math.ceil(damage / (magic.strongWards and 3 or 2)) end
+        return damage
     end
 
     function magic.hit(kind, damage, trident)
@@ -83,14 +89,13 @@ return function(initialMaxHP)
         magic.charge = math.min(magic.capacity, magic.charge + magic.hitGain)
         magic.counter = false
         if kind == "red" and magic.endure then
-            damage = math.min(damage, 5)
+            damage = math.min(damage, magic.strongWards and 2 or 5)
             enduredHit = true
         end
         if trident and tauntedWave then
-            damage = math.ceil(damage / 2)
+            damage = math.ceil(damage / (magic.strongWards and 3 or 2))
         end
-        if magic.armorPhases > 0 then damage = math.ceil(damage / 2) end
-        return damage
+        return magic.armoredDamage(damage)
     end
 
     function magic.endPhase(completed)

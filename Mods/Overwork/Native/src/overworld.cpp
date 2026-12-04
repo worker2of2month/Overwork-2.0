@@ -4,6 +4,7 @@
 #include "presence.hpp"
 #include "death.hpp"
 #include "battle_stats.hpp"
+#include "asgore_checkpoint.hpp"
 #include "battle_message.hpp"
 #include "battle.hpp"
 #include "script.hpp"
@@ -988,7 +989,8 @@ void startPage(lua_State *L, World &w, int page) {
     resumePage(L, w);
 }
 
-void save(lua_State*,World&,const Transition* spawn=nullptr);
+enum class SaveTrigger { automatic, player };
+void save(lua_State*,World&,SaveTrigger trigger=SaveTrigger::automatic,const Transition* spawn=nullptr);
 bool epilogueRoom(const std::string& name) {
     const auto& maps=baseMapCatalogue();
     const auto it=maps.find(name);
@@ -1945,10 +1947,7 @@ void startOverworldMap(lua_State *L,const char *name,const std::optional<std::st
     loadMapCatalogue(w);
     if(!w.maps.count(name)) throw std::runtime_error("unknown overworld map: "+std::string(name));
     w.playSeconds=2*60*60;
-    if(newPlayerName) {
-        clearRealGlobals();
-        w.player.name=*newPlayerName;
-    }
+    if(newPlayerName) w.player.name=*newPlayerName;
     w.profileName=w.player.name;
     w.defaults=defaultRoot(L);
     w.imported=true;
@@ -2420,7 +2419,8 @@ void readSavePreview(lua_State* L,World& w) {
     std::istringstream in(data?std::string(data,len):"");lua_pop(L,1);
     w.slot=decodePreview(in,w.maps).value_or(SavePreview{});
 }
-void save(lua_State *L,World &w,const Transition* spawn) {
+void save(lua_State *L,World &w,SaveTrigger trigger,const Transition* spawn) {
+    if(trigger==SaveTrigger::automatic && currentCampaignDifficulty()==CampaignDifficulty::nightmare) return;
     if(w.slotKind!=World::Slot::ordinary && !epilogueRoom(w.map)) return;
     recordPlayerPosition(L,w);
     std::ostringstream out;
@@ -2487,7 +2487,7 @@ int saveAt(lua_State *L) {
     syncActorPosition(L,star);
     try {
         Transition spawn{w.map,star.x,star.y-30,8};
-        save(L,w,&spawn);
+        save(L,w,SaveTrigger::automatic,&spawn);
         return 0;
     } catch(const std::exception& e) {lua_pushstring(L,e.what());}
     return lua_error(L);
@@ -2767,7 +2767,7 @@ void updateModal(lua_State *L,World &w) {
         if(side) w.cursor=1-w.cursor;
         else if(cancel || (yes && w.cursor==1)) w.modal=Modal::none;
         else if(yes) {
-            save(L,w);
+            save(L,w,SaveTrigger::player);
             playEngineSound("OverworldSave","saved");
             w.modal=Modal::saved;
         }

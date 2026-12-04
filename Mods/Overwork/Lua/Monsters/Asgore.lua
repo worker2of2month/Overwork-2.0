@@ -1,19 +1,29 @@
 -- A basic monster script skeleton you can copy and modify for your own creations.
-local phases = require "Libraries/AsgorePhases"
+local phasePlan = require "Libraries/AsgorePhases"
+local phases = phasePlan(3)
+
+function SetFirstBattleDifficulty(difficulty)
+    phases = phasePlan(difficulty)
+end
 local function russian()
     return GetLanguage and GetLanguage() == "ru"
 end
 
+local blockedText
 function RefreshLanguage()
+    local ru = russian()
+    blockedText = ru and "БЛОК" or "BLOCKED"
     if phaseTwoActive then
-        name = russian() and "Азгор" or "Asgore"
+        name = ru and "Азгор" or "Asgore"
         commands = {}
-        defensemisstext = russian() and "БЛОК" or "BLOCKED"
-        noattackmisstext = russian() and "МИМО" or "MISS"
-        check = russian() and "За спиной Азгора горят шесть душ." or "Six SOULs shine behind Asgore."
+        defensemisstext = blockedText
+        noattackmisstext = ru and "МИМО" or "MISS"
+        check = ru and "За спиной Азгора горят шесть душ." or "Six SOULs shine behind Asgore."
         return
     end
-    if russian() then
+    noattackmisstext = ru and "МИМО" or nil
+    defensemisstext = noattackmisstext
+    if ru then
         comments = {"На камнях остаются следы копоти.", "Азгор преграждает путь к Барьеру.", "От трезубца тянет жаром."}
         commands = {"Заговорить", "Прислушаться", "Оглядеться"}
         check = "Король подземелья. Обеими руками держит трезубец."
@@ -150,7 +160,7 @@ function BeforeDamageValues(value)
     end
     if guarding and value == 0 then
         previousMissText = defensemisstext
-        defensemisstext = "BLOCKED"
+        defensemisstext = blockedText
     end
 end
 
@@ -197,8 +207,8 @@ function HandleAttack(attackstatus)
         Encounter.Call("PlayAsgoreMissSplit")
     end
     guarding = false
-    local turn = timedOut and 0 or landedHits
-    if turn == phases.finaleAt then
+    local turn = phases.storyHit(timedOut and 0 or landedHits)
+    if turn == 40 then
         BeginFinalDialogue()
     else
         local entry = (turn == 1 and openingAfterDefeat) or (rematchSpeech and rematchSpeech[turn]) or lines[turn]

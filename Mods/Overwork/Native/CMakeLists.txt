@@ -155,6 +155,9 @@ if(BUILD_TESTING)
     foreach(mode IN ITEMS battle overworld)
         add_test(NAME ${mode}_api COMMAND UTPRmaster ${mode} "${CMAKE_CURRENT_SOURCE_DIR}/tests/${mode}.lua" --frames 180)
     endforeach()
+    add_test(NAME soul_movement COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/soul_movement.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 40)
+    set_tests_properties(soul_movement PROPERTIES PASS_REGULAR_EXPRESSION "equal movement speed in eight directions")
     set(projectile_test_mod "${CMAKE_CURRENT_BINARY_DIR}/projectile-test-mod")
     foreach(asset IN ITEMS Lua/Monsters/Asgore.lua Lua/Libraries/AsgorePhases.lua Sprites/asgoreempty.png Sprites/asgore_phase1/attack/trident_horizontal.png)
         configure_file("../${asset}" "${projectile_test_mod}/${asset}" COPYONLY)
@@ -232,6 +235,11 @@ if(BUILD_TESTING)
     add_test(NAME asgore_progression COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_progression.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 65000)
     set_tests_properties(asgore_progression PROPERTIES PASS_REGULAR_EXPRESSION "40 strikes, tears and three-furrow finale verified")
+    foreach(difficulty RANGE 1 4)
+        add_test(NAME asgore_difficulty_${difficulty} COMMAND ${CMAKE_COMMAND}
+            -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster> "-DGAME_DEFAULT=${utpr_game_root}/Default"
+            -Ddifficulty=${difficulty} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_difficulty.cmake)
+    endforeach()
     add_test(NAME asgore_rematches COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
     add_test(NAME asgore_sixroots COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua"

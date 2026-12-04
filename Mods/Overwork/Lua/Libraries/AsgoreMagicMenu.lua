@@ -55,8 +55,8 @@ local function drawMenu(details)
     locale = GetLanguage()
     wasAtFullHP = Player.hp >= Player.maxhp
     local ru = locale == "ru"
-    local turnMessage
-    options, turnMessage, pages = AsgoreMagicOptions(page)
+    local turnMessage, barrierTitle
+    options, turnMessage, pages, barrierTitle = AsgoreMagicOptions(page)
     local left = math.floor(Arena.currentx - 262)
     local top = math.floor(Arena.currenty + Arena.currentheight - 22)
     local hintColor = {206, 203, 208}
@@ -75,7 +75,7 @@ local function drawMenu(details)
     local title = ru and "Магия" or "Magic"
     local keys = ru and "Z - Описание   X - Назад" or "Z - Details   X - Back"
     if pages > 1 then
-        title = page == 2 and (ru and "Магия корней" or "Root magic") or title
+        title = page == 2 and (barrierTitle or (ru and "Магия корней" or "Root magic")) or title
         title = title .. "  " .. page .. "/" .. pages
         keys = ru and "C - Страница   Z - Описание   X - Назад" or "C - Page   Z - Details   X - Back"
     end

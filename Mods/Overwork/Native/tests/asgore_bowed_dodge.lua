@@ -5,6 +5,9 @@ local bowed = "asgore_phase1/ending/bowed"
 local heads, spread, misses = {}, false, 0
 local meterFrames = 0
 local createText, label, guarded = CreateText, nil, false
+local ru = GetLanguage() == "ru"
+local blockedLabel = ru and "БЛОК" or "BLOCKED"
+local missLabel = ru and "МИМО" or "MISS"
 local function joint(sprite, x, y)
     local angle = math.rad(sprite.rotation)
     return sprite.absx + x * math.cos(angle) - y * math.sin(angle),
@@ -18,7 +21,7 @@ end
 function CreateText(text, ...)
     if type(text) == "string" and text:find("[font:uidamagetext]", 1, true) then
         label = text:match("([^%]]+)$")
-        if label == "BLOCKED" then
+        if label == blockedLabel then
             assert(math.abs(asgoreSpear.rotation - 31.36) < 0.1, "impact before the shaft was level")
             local enemy = enemies[1]
             local body = enemy.monstersprite
@@ -77,10 +80,10 @@ end
 function EnemyDialogueStarting()
     beginDialogue()
     if misses == 0 then
-        assert(label == "MISS" and spread and not guarded)
+        assert(label == missLabel and spread and not guarded)
         assert(not heads[1].isactive and not heads[2].isactive)
     else
-        assert(label == "BLOCKED" and guarded, "confirmed swing did not meet the trident")
+        assert(label == blockedLabel and guarded, "confirmed swing did not meet the trident")
         assert(#heads == 0 and asgoreSpear.rotation == 0 and enemies[1].hp == 1000)
     end
     assert(asgoreHead.alpha == 1 and asgoreHead.spritename == bowed)

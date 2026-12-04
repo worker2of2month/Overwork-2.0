@@ -185,6 +185,7 @@ std::optional<Traveler> continueAsgore(Options& scene) {
         return {};
     }
     if(!checkpoint) throw std::runtime_error("Asgore checkpoint unavailable");
+    setCampaignDifficulty(checkpoint->difficulty);
     const auto defeat=readPersistentNumber("Overwork.Asgore.LastDefeat");
     const auto deaths=readPersistentNumber("Overwork.Asgore.Deaths").value_or(defeat?1:0);
     if(deaths>=0 && deaths<directBattleAfterDeaths && (checkpoint->opening || defeat==checkpoint->attempt)) {
@@ -598,15 +599,21 @@ int application(int argc, char** argv) {
                 scene.practicePhase=choice.phase;
                 scene.invincible=choice.invincible;
                 if(!choice.wave.empty()) scene.practiceTier=choice.practiceTier;
-                if(choice.action==LaunchAction::world) scene.playerName=choice.playerName;
+                if(choice.action==LaunchAction::world) {
+                    scene.playerName=choice.playerName;
+                    clearRealGlobals();
+                }
+                if(choice.action==LaunchAction::castle || choice.action==LaunchAction::world)
+                    setCampaignDifficulty(choice.difficulty);
                 if(scene.battle)scene.mod=scene.script.parent_path().parent_path().parent_path();
                 if(openDebug) previewAudience(scene,choice.deaths);
                 error.clear();
             }
             nav=Navigation::playing;
             const bool practiceEpilogue=(scene.enterEpilogue || scene.resumeEpilogue) && !scene.saveEpilogue;
+            const bool practiceAtBarrier=scene.debugBattle && scene.script.filename()=="Phase 3 - Barrier.lua";
             const bool previewEnding=scene.debugBattle && scene.script.filename()=="Phase 2 - Ending.lua";
-            auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || previewEnding)?suspendRealGlobals():std::function<void()>{};
+            auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || previewEnding || practiceAtBarrier)?suspendRealGlobals():std::function<void()>{};
             try {
                 auto audiencePlayer=scene.continueAsgore?continueAsgore(scene):std::nullopt;
                 if(menu && scene.map && !scene.resume && !scene.resumeEpilogue)

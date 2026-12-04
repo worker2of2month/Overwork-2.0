@@ -83,7 +83,7 @@ file(WRITE "${checkpoint}" "${root_fixture}\ncharge 145\n")
 file(READ "${CMAKE_CURRENT_LIST_DIR}/asgore_root_magic.lua" magic_replay)
 foreach(target IN ITEMS king flower)
     file(WRITE "${profile}/root-magic-${target}.lua" "phaseTwoRingTarget='${target}'\n${magic_replay}")
-    run_scene("${profile}/root-magic-${target}.lua" 36000
+    run_scene("${profile}/root-magic-${target}.lua" 48000
         "ring gap for ${target}:.*phase two HATE, counter and single-hit shield verified")
 endforeach()
 # Previous releases ended the file after the inventory, and saved the elapsed

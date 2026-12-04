@@ -48,6 +48,12 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
     }
     std::string field;
     in>>std::ws;
+    if(in.peek()=='d') {
+        int level;
+        if(!(in>>field>>level) || field!="difficulty" || level<1 || level>3) return {};
+        save.difficulty=static_cast<CampaignDifficulty>(level);
+        in>>std::ws;
+    }
     if(!in.eof() && in.peek()=='b') {
         if(!(in>>field>>count) || field!="box" || count<0 || count>10) return {};
         auto& box=p.box.emplace();
@@ -95,6 +101,7 @@ AsgoreContinuation asgoreContinuation(const std::optional<AsgoreCheckpoint>& che
 }
 
 void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
+    if(save.difficulty==CampaignDifficulty::nightmare) return;
     const auto& p=save.player;
     std::ostringstream out;
     const char* version=signature;
@@ -109,6 +116,8 @@ void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
        <<std::quoted(p.name)<<' '<<std::quoted(p.weapon)<<' '<<std::quoted(p.armor)<<'\n'
        <<p.items.size()<<'\n';
     for(const auto& item:p.items) out<<std::quoted(item)<<'\n';
+    if(save.difficulty!=CampaignDifficulty::hard)
+        out<<"difficulty "<<static_cast<int>(save.difficulty)<<'\n';
     if(p.box) {
         out<<"box "<<p.box->size();
         for(const auto& item:*p.box) out<<' '<<std::quoted(item);

@@ -1,23 +1,23 @@
 -- Each score couples a different SOUL discipline to the king's own finishing stroke.
 local scores = {
-    {"roots", "Кузница затихает. Голубая волна пройдёт сквозь неподвижную душу.", "The forge falls quiet. Hold still for cyan.",
+    {"cold_steel", "За спиной Азгора виден свет барьера.", "The barrier glows behind Asgore.",
         {{-40,20},{16,-16},{52,28},{4,0}}},
-    {"ring", "Оранжевая стена. Рывок на Z пробьёт пламя.", "An orange wall. Dash through the fire with Z.",
+    {"bellows", "В стекле капсул отражается пламя.", "Flames flicker in the glass of the capsules.",
         {{40,-18},{-12,18},{-60,4},{-12,-28},{36,4}}},
-    {"hedge", "Три нити. Меняй линию стрелками вверх и вниз.", "Three threads. Use Up and Down to change lanes.",
+    {"anvil_tracks", "На камне остались три глубокие царапины.", "Three deep scratches mark the stone.",
         {{-36,-26},{8,14},{54,-18},{8,22},{-44,8}}},
-    {"volley", "Зелёный щит. Поверни его навстречу удару.", "A green shield. Face each incoming strike.",
+    {"honor_guard", "Азгор перехватывает трезубец. Лязг металла разносится по залу.", "Asgore shifts his grip. The ring of metal carries through the hall.",
         {{36,26},{-16,-8},{-66,18},{-16,-20},{36,18}}},
-    {"bloom", "Жёлтый свет. Стреляй по бутонам на Z.", "Yellow light. Shoot the buds with Z.",
+    {"tempered_volley", "От жара воздух дрожит. Свет барьера кажется неровным.", "The air shimmers with heat. The light of the barrier wavers.",
         {{-28,28},{20,-14},{64,20},{18,-16},{-32,20},{4,-14}}},
-    {"scythes", "Сердце тяжелеет. Прыгай вверх, отбивай трезубец на Z.", "Gravity sets in. Jump with Up. Parry the trident with Z.",
+    {"hammerfall", "Азгор тяжело дышит. В паузах слышен гул барьера.", "Asgore breathes heavily. Between breaths, you hear the barrier hum.",
         {{44,-20},{-4,16},{-52,-16},{-8,20},{40,-18},{0,8}}},
-    {"echo", "Барьер вернёт тебя к центру. Запоминай цвет каждого замаха.", "The barrier recalls you to the centre. Watch the colour of each swing.",
+    {"last_oath", "На миг Азгор оглядывается на шесть душ. Затем снова поднимает трезубец.", "Asgore glances back at the six SOULs. Then he raises his trident again.",
         {{-48,20},{0,-18},{48,18},{4,-18},{-46,14},{0,32},{48,0},{4,-26}}}
 }
 
 local M = {scores = scores}
-local amber, teal, flame, root = {255,161,53}, {79,225,249}, {255,106,65}, {144,234,157}
+local amber, teal, flame, steel = {255,161,53}, {79,225,249}, {255,106,65}, {195,217,248}
 local function comb(a, horizontal, gap, halfWidth, lead, kind, worldX)
     local limit = horizontal and 72 or 138
     local halfSpan = horizontal and 138 or 72
@@ -32,7 +32,7 @@ local function comb(a, horizontal, gap, halfWidth, lead, kind, worldX)
             local o = a.place("px", x, y, lead, 0.21, worldX and fixToFloor or nil, kind)
             if worldX then o.previewMotion = fixToFloor end
             o.p.sprite.Scale(horizontal and 2 * halfSpan or 4, horizontal and 4 or 2 * halfSpan)
-            o.p.sprite.color32 = horizontal and flame or root
+            o.p.sprite.color32 = horizontal and flame or steel
         end
     end
 end
@@ -88,7 +88,7 @@ function M.coda(a, scoreIndex)
         end
         a.hint("gate" .. i)
         comb(a, true, y, halfWidth, lead + (horizontalFirst and 0 or interval), "fire", worldX)
-        comb(a, false, x, halfWidth, lead + (horizontalFirst and interval or 0), "root", worldX)
+        comb(a, false, x, halfWidth, lead + (horizontalFirst and interval or 0), "trident", worldX)
         Audio.PlaySound("Warning_2", 0.28)
         a.cue("fist", lead)
         a.wait(lead)
@@ -112,3 +112,4 @@ function M.coda(a, scoreIndex)
     if scoreIndex == 7 then moltenOrbit(a) end
 end
 return M
+

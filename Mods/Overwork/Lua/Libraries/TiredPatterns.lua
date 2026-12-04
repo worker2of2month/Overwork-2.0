@@ -27,15 +27,6 @@ function M.bar(x, y, width, height, color, kind)
     return p
 end
 
-local guideFrames = {M.art .. "lane_arrow0", M.art .. "lane_arrow1", M.art .. "lane_arrow2"}
-function M.directionGuide(x, y, length, angle)
-    local guide = M.piece(guideFrames[1], x, y)
-    guide.sprite.SetAnimation(guideFrames, 0.10)
-    guide.sprite.Scale(length / guide.sprite.width, 1)
-    guide.sprite.rotation = angle
-    return guide
-end
-
 function M.flame(x, y, scale, kind, layer)
     local p = M.piece(M.fireFrames[1], x, y, kind, layer)
     p.sprite.Scale(scale, scale)

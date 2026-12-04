@@ -102,7 +102,7 @@ local function largestAngularGap(seeds)
     return gap
 end
 
-local function defend(spell, testHit, expectCounter)
+local function defend(spell, testHit, expectCounter, protectedDamage)
     local startHits = phaseTwoHits
     local round = phaseTwoRound
     local ring = phaseTwoPattern=="ring"
@@ -144,7 +144,7 @@ local function defend(spell, testHit, expectCounter)
             actualHit(probe)
         end
         local expectedDamage = {fire=13, root=16, trident=18}
-        assert(Player.hp == startHP-expectedDamage[testHit] and Player.isHurting, "wrong damage for " .. testHit)
+        assert(Player.hp == startHP-(protectedDamage or expectedDamage[testHit]) and Player.isHurting, "wrong damage for " .. testHit)
         probe.Remove()
     end
     -- Count only income from the wave and Counter at its end; the preceding
@@ -239,6 +239,20 @@ local replay = coroutine.create(function()
     hp=Player.hp
     cast(7); defend("sap")
     assert(Player.hp==math.min(Player.maxhp,hp+12),"sap did not heal after the defense")
+
+    Player.hp = Player.maxhp
+    cast(3,1); defend(nil,"fire",false,5)
+    hp = Player.hp
+    defend(nil)
+    assert(Player.hp == hp-1, "Armor did not reduce the pending burn")
+    cast(4,1); defend(nil,"root",false,6)
+    defend(nil,"trident",false,1) -- Endure waited for the spear and stacked with Armor.
+    defend(nil,"trident",false,6)
+    assert(not AsgoreMagicOptions(1)[3].available)
+    defend(nil,"root",false,6)
+    assert(AsgoreMagicOptions(1)[3].available, "Armor should expire after six defenses")
+    cast(4,1); defend(nil,"trident",false,2)
+    cast(5,1); defend(nil,"trident",false,6)
 
     local function mend() return AsgoreMagicOptions(2)[8] end
     local maxHP = Player.maxhp

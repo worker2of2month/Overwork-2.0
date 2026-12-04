@@ -1,6 +1,6 @@
 local P = require "TiredPatterns"
 
-return function(floor)
+return function(floor, tier)
     local h = Arena.height / 2
     local rockX, rockY = -54, 32
     local mark = P.bar(rockX, rockY - 8, 32, 2, P.gold)
@@ -20,6 +20,11 @@ return function(floor)
         {.48, 59, -42}, {2.80, -42, 59},
         {5.22, 40, -64}, {6.42, 60, 46}, {7.62, -51, 56}, {8.82, -52, -55}
     }
+    if tier <= 2 then
+        vents = {vents[1], vents[3], vents[6]}
+    elseif tier <= 4 then
+        vents = {vents[1], vents[2], vents[3], vents[5], vents[6]}
+    end
     local nextVent, shots = 1, {}
     local fireFrames = {"firebullet0", "firebullet1"}
     local chargeTime, shotSpeed = .68, 154

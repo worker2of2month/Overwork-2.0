@@ -17,15 +17,15 @@ local waryStemFrames = {"idle/flowerWaryRest","idle/flowerWaryLean","idle/flower
                         "idle/flowerWaryLean","idle/flowerWaryRest","idle/flowerWaryRest","idle/flowerWaryLean"}
 local words = {
     ru = {
-        "Шесть душ.[w:8] Я чувствовал удар сквозь них.",
-        "Подними сапог, король. Там мой корень.",
-        "Теперь достанешь до капсул?[w:8] Хорошо. Я держу середину.",
+        "Прах оседает.[w:8] Даже здесь, на рукояти.",
+        "Стряхнёшь потом, король. Он снова поднял нож.",
+        "Тогда держись поближе.[w:8] Встретим его вместе.",
         saved="СОХРАНЕНО", ready="ВТОРАЯ ФАЗА"
     },
     en = {
-        "Six souls.[w:8] I felt the blow through them.",
-        "Lift your boot, king. That's my root.",
-        "Can you reach the capsules now?[w:8] Good. I'll hold the middle.",
+        "The dust is settling.[w:8] Even here, on the haft.",
+        "Brush it off later, King. He's raised his knife again.",
+        "Stay close, then.[w:8] We'll face him together.",
         saved="FILE SAVED", ready="PHASE TWO"
     }
 }
@@ -33,7 +33,7 @@ local words = {
 local ending = {
     {ru="Ты снова заносишь оружие. Флауи замечает замах.", en="You raise your weapon again. Flowey sees it coming."},
     {action="shield"},
-    {speaker="flower", ru="Пригнись!", en="Get down!"},
+    {speaker="flower", ru="Король, пригнись!", en="King, duck!"},
     -- A long pause after the first cut lets the player see him hold his ground.
     -- Each entry aims at the previous pose, then leaves a lower silhouette.
     {action="slash", wound="startled",   x=0,   height=50, cel=0.10,  rest=0.70, shock=true},
@@ -48,12 +48,12 @@ local ending = {
     {action="slash", wound="struckLow",  x=-15, height=22, cel=0.065, rest=0.82, final=true},
     {action="reach"},
     {speaker="flower", voice="v_asriel_memory", pose="recognize", bloom="lastLook", ru="Папа.", en="Dad."},
-    {action="dust", ru="Азриэль.[w:12] Вот чей голос я слышал.", en="Asriel.[w:12] So it was your voice."},
-    {speaker="king", ru="У меня на ладони остался лепесток.", en="There's a petal left in my hand."},
-    {speaker="king", ru="Он помогал мне держать трезубец. Я чувствовал это даже сквозь перчатку.", en="He helped me hold the trident. I could feel it even through my glove."},
+    {action="dust", ru="Азриэль.[w:12] Сынок, я здесь.", en="Asriel.[w:12] I'm here, son."},
+    {speaker="king", ru="Один лепесток... Боюсь разжать ладонь.", en="One petal left... I hardly dare open my hand."},
+    {speaker="king", ru="Только что ты держал мой трезубец.", en="A moment ago you were holding my trident."},
     {action="rise"},
-    {speaker="king", ru="По вечерам я открывал это окно. Слышно было, как внизу зовут детей ужинать.", en="I used to open that window in the evening. I could hear them calling their children in for supper."},
-    {speaker="king", ru="В тех домах ещё горит свет.[w:12] Через этот зал ты к ним не пройдёшь.", en="There are still lights in those houses.[w:12] You won't reach them through this hall."},
+    {speaker="king", ru="Я столько лет хотел услышать этот голос.", en="All these years I longed to hear that voice."},
+    {speaker="king", ru="Помедли, человек.[w:12] Прощай, сынок.", en="Give me a moment, human.[w:12] Goodbye, son."},
     {action="collapse"},
     {action="warMemory"},
     {action="afterDust"}

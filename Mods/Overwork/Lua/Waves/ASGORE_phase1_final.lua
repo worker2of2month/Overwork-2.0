@@ -9,7 +9,14 @@ local width, height = 300, 170
 P.arena(width, height)
 
 local lockAt, throwAt, pinAt = 1.65, 2.65, 3.28
+local tier = Encounter.attackTier or 5
 local dropTimes = {8.4, 11.6, 14.8, 17.9, 20.6, 24.0, 27.1}
+if tier <= 2 then
+    dropTimes = {8.4, 14.8, 20.6, 27.1}
+elseif tier <= 4 then
+    dropTimes = {8.4, 11.6, 17.9, 20.6, 27.1}
+end
+local sparkCount = tier <= 2 and 4 or (tier <= 4 and 6 or 8)
 local wallTimes = {5.4, 10.6, 15.7, 20.6, 25.5}
 local pullTimes = {30.7, 33.65, 36.6}
 local pullOrder = {1, 3, 2}
@@ -203,8 +210,8 @@ local function advanceDrop(dt)
     Audio.PlaySound("plusexplode", 0.65)
     floor.impact(drop.marker.x, drop.marker.y, .9)
     local burst = {lit = false}
-    for ray = 0, 7 do
-        local a = ray * math.pi / 4
+    for ray = 0, sparkCount - 1 do
+        local a = ray * 2 * math.pi / sparkCount
         local p = P.flame(drop.marker.x, drop.marker.y, 0.72, "spark", "ArenaRain")
         sparks[#sparks + 1] = {p = p, vx = math.cos(a) * 174, vy = math.sin(a) * 174, burst = burst}
     end
@@ -245,7 +252,7 @@ end
 
 local function warnWall(index, pulling)
     local gap = index % 2 == 0 and 44 or -44
-    local halfGap = pulling and 19 or 23
+    local halfGap = (pulling and 19 or 23) + (5 - tier) * 4
     local bends = {0, 0, 34, -26, 36, -70, -18, -34}
     local bend = bends[index]
     wall = {at = clock, parts = {}, markers = {}, gap = gap, bend = bend, halfGap = halfGap,
@@ -271,8 +278,8 @@ local function warnWall(index, pulling)
     end
     for y = -height/2 + 3, height/2, 8 do
         local p = P.flame(x, y, 0.84)
-        local tier = #wall.parts % 3
-        p.sprite.color = {1, .63 + tier*.12, .29 + tier*.12}
+        local shade = #wall.parts % 3
+        p.sprite.color = {1, .63 + shade*.12, .29 + shade*.12}
         p.sprite.alpha = math.abs(y - gap) >= halfGap and 0.38 or 0
         wall.parts[#wall.parts + 1] = p
     end
@@ -340,14 +347,14 @@ function Update()
     end
     if dropTimes[nextDrop] and clock >= dropTimes[nextDrop] then
         markDrop()
-        if nextDrop == 1 or nextDrop == 5 then magic.record(clock) end
+        if nextDrop == 1 or (tier == 5 and nextDrop == 5) then magic.record(clock) end
         nextDrop = nextDrop + 1
     end
     if wallTimes[nextWall] and clock >= wallTimes[nextWall] then
         warnWall(nextWall, false)
-        if nextWall == 2 then magic.shove(side * 58)
-        elseif nextWall == 4 then magic.shove(-side * 58)
-        elseif nextWall == 3 then magic.ring(-side, -44) end
+        if nextWall == 2 and tier >= 3 then magic.shove(side * 58)
+        elseif nextWall == 4 and tier == 5 then magic.shove(-side * 58)
+        elseif nextWall == 3 and tier >= 3 then magic.ring(-side, -44) end
         nextWall = nextWall + 1
     end
     if pullTimes[nextPull] and clock >= pullTimes[nextPull] then
@@ -367,7 +374,7 @@ function Update()
     advanceWall()
     if clock < releaseAt then return end
     if not reprise then
-        reprise = startReprise(weapon, side, flyBetween, floor)
+        reprise = startReprise(weapon, side, flyBetween, floor, tier)
         for _, track in ipairs(tracks) do track.line.Remove(); track.notch.Remove() end
     end
     if not catchAt then
@@ -394,7 +401,7 @@ function Update()
     else
         if not shelter then
             Audio.PlaySound("hammerhit", 0.42)
-            shelter, exposed = startShelter(floor)
+            shelter, exposed = startShelter(floor, tier)
         end
         if shelter(age - 1.22) then EndWave() end
     end

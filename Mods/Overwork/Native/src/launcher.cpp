@@ -20,8 +20,8 @@
 
 namespace fs=std::filesystem;
 namespace {
-enum class Screen { home, debug, mods, encounters, attacks, phases, settings, pause, error };
-enum class Action { direct, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
+enum class Screen { home, difficulty, debug, mods, encounters, attacks, phases, settings, pause, error };
+enum class Action { direct, startCampaign, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
                     language, volume, fullscreen, scale, wasd, safeMode, discord, spelling, resumeGame, title, attacks, selectAttack,
                     phases, selectPhase, audience, afterBattle, resumeAfterBattle, invincibility, resetReal, resetAlMighty, eraseSave };
 bool sessionInvincibility=false;
@@ -34,6 +34,22 @@ struct Row {
     std::string name,value;
     bool enabled=true;
     fs::path path{};
+};
+constexpr struct {
+    CampaignDifficulty difficulty;
+    const char* name;
+    const char* hits;
+    const char* englishDescription;
+    const char* russianDescription;
+} campaignLevels[] = {
+    {CampaignDifficulty::easy, "Daddy don't hurt me", "10 + 15",
+     "A shorter fight with gentler attacks (up to 2/5).", "Короткий бой с простыми атаками (до 2/5)."},
+    {CampaignDifficulty::normal, "Standard", "15 + 15",
+     "Dodge denser volleys as attacks reach 4/5.", "Залпы становятся плотнее. Атаки доходят до 4/5."},
+    {CampaignDifficulty::hard, "Hard", "20 + 20",
+     "Full-strength attacks (5/5) with autosaves.", "Атаки в полную силу (5/5). Есть автосохранения."},
+    {CampaignDifficulty::nightmare, "TRUE GENOCIDE", "20 + 20",
+     "Full-strength attacks (5/5). No autosaves.", "Атаки в полную силу (5/5). Без автосохранений."}
 };
 
 constexpr Color ink{248,246,235,255}, gold{255,209,57,255}, dim{156,151,148,255};
@@ -117,6 +133,8 @@ class Menu {
     Screen page,returnPage;
     std::vector<Row> rows;
     int selected=0,first=0;
+    LaunchChoice pendingCampaign;
+    int campaignReturnRow=0;
     int practiceTier=5;
     double lastDeathDigit=-2.;
     bool adjustableAttack(const Row& row) const {
@@ -133,6 +151,11 @@ class Menu {
 
     void label(const std::string& s,int x,int y,int size,Color c=ink) const {
         drawCaptionFont(state.get(),s.c_str(),x,y,size,"uidialog",c);
+    }
+    Row barrierBattle() const {
+        const auto encounter=mod/"Lua/Encounters/Phase 3 - Barrier.lua";
+        return {Action::selectBattle,uiText("Asgore at the barrier","Азгор у барьера"),
+                uiText("Phase 3.0","Фаза 3.0"),fs::is_regular_file(encounter),encounter};
     }
     void fill() {
         rows.clear(); first=selected=0;
@@ -155,6 +178,11 @@ class Menu {
                   {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""}};
             break;
         }
+        case Screen::difficulty:
+            for(const auto& level:campaignLevels)
+                rows.push_back({Action::startCampaign,level.name,level.hits});
+            rows.push_back({Action::back,uiText("Back","Назад"),""});
+            break;
         case Screen::debug: {
             const bool saved=hasOverworldSave();
             rows={{Action::audience,uiText("Meet Asgore","Встреча с Азгором"),"",mod.filename()=="Overwork"},
@@ -170,6 +198,7 @@ class Menu {
                   {Action::back,uiText("Back","Назад"),""}};
             if(mod.filename()=="Overwork" && savedWorldTime(practiceEpilogueSaveKey))
                 rows.insert(rows.begin()+5,{Action::resumeAfterBattle,uiText("Load after battle","Загрузить после боя"),""});
+            if(auto barrier=barrierBattle(); barrier.enabled) rows.insert(rows.begin()+4,barrier);
             break;
         }
         case Screen::mods:
@@ -199,6 +228,7 @@ class Menu {
                   {Action::selectPhase,uiText("Exhausted Asgore","Уставший Азгор"),"1.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_drag.lua"),encounter},
                   {Action::selectPhase,uiText("Asgore and Flowey","Азгор и Флауи"),"2",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
                   {Action::selectPhase,uiText("Six SOULs after 15 hits","Шесть душ после 15 попаданий"),"2.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
+                  barrierBattle(),
                   {Action::back,uiText("Back","Назад"),""}};
             break;
         }
@@ -231,6 +261,13 @@ class Menu {
         page=screen;fill();
         if(!paused && screen==Screen::home) setPresenceScene("Title Screen","",false);
         if(screen==Screen::mods) setPresenceScene("Selecting a Mod","",true);
+    }
+    void chooseDifficulty(LaunchChoice campaign) {
+        pendingCampaign=std::move(campaign);
+        returnPage=page;
+        campaignReturnRow=selected;
+        switchTo(Screen::difficulty);
+        selected=static_cast<int>(CampaignDifficulty::hard)-1;
     }
     void move(int direction) {
         int count=static_cast<int>(rows.size());
@@ -292,6 +329,7 @@ class Menu {
     std::string header() const {
         switch(page) {
         case Screen::home:return "UTPRmaster";
+        case Screen::difficulty:return uiText("Difficulty","Сложность");
         case Screen::debug:return uiText("Debug","Отладка");
         case Screen::mods:return alternateLabels?"MDO LITS":uiText("Select mod","Выбор мода");
         case Screen::attacks:return uiText("ASGORE attacks","Атаки ASGORE");
@@ -349,6 +387,12 @@ class Menu {
                 int w=int(measureCaptionFont(state.get(),value.c_str(),20,"uidialog"));
                 label(value,577-w,y+3,20,c);
             }
+        }
+        if(page==Screen::difficulty && rows[selected].action==Action::startCampaign) {
+            const auto& level=campaignLevels[selected];
+            label(std::string(level.hits)+uiText(" hits on Asgore in phases 1 and 1.5.",
+                                                " попаданий по Азгору в фазах 1 и 1.5."),43,357,18,dim);
+            label(uiText(level.englishDescription,level.russianDescription),43,384,18,ink);
         }
         if(rows.size()>visible) label(std::to_string(selected+1)+" / "+std::to_string(rows.size()),510,150,14,dim);
         DrawRectangle(42,422,555,1,Color{73,63,54,255});
@@ -468,9 +512,14 @@ public:
                 if(!activate||!selectedRow.enabled)continue;
                 switch(selectedRow.action) {
                 case Action::direct:
-                    if(mod.filename()=="Overwork" && selectedRow.path.filename()=="Encounter Asgore.lua")
-                        return {LaunchAction::castle,{}};
+                    if(mod.filename()=="Overwork" && selectedRow.path.filename()=="Encounter Asgore.lua") {
+                        chooseDifficulty({LaunchAction::castle});
+                        break;
+                    }
                     return {LaunchAction::battle,selectedRow.path};
+                case Action::startCampaign:
+                    pendingCampaign.difficulty=campaignLevels[selected].difficulty;
+                    return pendingCampaign;
                 case Action::resumeBattle:
                     return {LaunchAction::continueAsgore,selectedRow.path};
                 case Action::debug:switchTo(Screen::debug);break;
@@ -493,6 +542,11 @@ public:
                         if(IsMusicValid(music)) PlayMusicStream(music);
                         throw;
                     }
+                    if(result.action==LaunchAction::world && mod.filename()=="Overwork") {
+                        if(IsMusicValid(music)) PlayMusicStream(music);
+                        chooseDifficulty(std::move(result));
+                        break;
+                    }
                     if(result.action!=LaunchAction::title) return result;
                     if(IsMusicValid(music)) PlayMusicStream(music);
                     switchTo(Screen::debug);
@@ -507,7 +561,11 @@ public:
                 case Action::selectMod:selectedMod=selectedRow.path;switchTo(Screen::encounters);break;
                 case Action::settings:returnPage=page;switchTo(Screen::settings);break;
                 case Action::back:
-                    if(page==Screen::encounters)switchTo(Screen::mods);
+                    if(page==Screen::difficulty) {
+                        switchTo(returnPage);
+                        selected=campaignReturnRow;
+                        first=std::max(0,selected-visible+1);
+                    } else if(page==Screen::encounters)switchTo(Screen::mods);
                     else if(page==Screen::mods || page==Screen::attacks || page==Screen::phases)switchTo(Screen::debug);
                     else if(page==Screen::settings || page==Screen::error)switchTo(returnPage);
                     else switchTo(Screen::home);

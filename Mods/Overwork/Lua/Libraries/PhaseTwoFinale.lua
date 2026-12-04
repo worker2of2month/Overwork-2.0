@@ -49,7 +49,7 @@ return function(a, kingFirst)
 
     -- The last three exchanges speed up. Each bud blooms on the previous
     -- footprint as the next staff stroke lights up in the other axis.
-    for pass = 1, 3 do
+    for pass = 1, math.ceil(a.maxTier / 2) do
         local mark = a.mark(2.1)
         local across = pass % 2 == 1
         a.cue("flower", 1.8)

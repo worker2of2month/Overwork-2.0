@@ -6,7 +6,7 @@ local slamWindup, slamFall, cycle = 1.1, 0.32, 2.45
 local slamLength, emberSize, flameWidth = 166, 8, 24
 
 -- One weapon throughout: withdraw it, bank it off both rims, then drive it into the floor.
-return function(weapon, side, fly, floor)
+return function(weapon, side, fly, floor, tier)
     local pinnedLength = weapon.sprite.width * weapon.sprite.xscale
     weapon.sprite.Set("asgore_phase1/attack/trident_horizontal")
     weapon.sprite.SetPivot(1, 0.5)
@@ -30,7 +30,8 @@ return function(weapon, side, fly, floor)
     end
     local function scatter(x, y, t)
         local aim = math.atan(Player.y-y, Player.x-x)
-        for i = -2, 2 do
+        local halfFan = tier <= 2 and 1 or (tier <= 4 and 1.5 or 2)
+        for i = -halfFan, halfFan do
             local a = aim + i * .29
             local dx, dy = math.cos(a), math.sin(a)
             local ray = P.bar(x+dx*24, y+dy*24, 38, 1, P.gold)

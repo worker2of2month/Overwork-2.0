@@ -41,9 +41,8 @@ local function begin(round)
         fire.sprite.rotation = side == 1 and 180 or 0
         local shader = fire.sprite.shader
         shader.Set("Asgore", "final_forge")
-        local guide = P.piece(P.art .. "vise_stop_guide", 0, 0)
-        guide.sprite.Scale(1, span / guide.sprite.height)
-        guide.sprite.rotation = (vertical and 90 or 0) + (side == 1 and 180 or 0)
+        local guide = P.bar(vertical and 0 or edge, vertical and edge or 0,
+                            vertical and span or 1, vertical and 1 or span, P.gold)
         jaws[#jaws + 1] = {slab = slab, fire = fire, guide = guide, side = side, edge = edge}
     end
     shiftArrows = {}
@@ -88,10 +87,8 @@ local function tick(round, t, previous)
         shader.SetFloat("beat", t)
         shader.SetFloat("warningDepth", math.max(0, pilot - liveDepth))
         if previous < windup and t >= windup then jaw.slab.SetVar("type", "heavy") end
-        -- The dashed tip ends exactly at the future jaw face, outside the safe slot.
-        local mark = edge + jaw.side * 8.5
-        jaw.guide.MoveTo(vertical and 0 or mark, vertical and mark or 0)
-        jaw.guide.sprite.alpha = t < windup and 0.64 + 0.36 * P.ease(t / windup) or 1 - extension
+        jaw.guide.MoveTo(vertical and 0 or edge, vertical and edge or 0)
+        jaw.guide.sprite.alpha = t < windup and 0.40 + 0.25 * P.ease(t / windup) or 0.65 * (1 - extension)
     end
     for i, arrow in ipairs(shiftArrows) do
         -- Follow the gap with a pair of arrows at the rim, clear of the soul.

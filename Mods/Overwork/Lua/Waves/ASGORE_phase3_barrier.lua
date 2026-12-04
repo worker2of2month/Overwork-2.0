@@ -1,0 +1,407 @@
+-- The king strikes every cue himself. All coordinates are local to the 276 x 144 forge.
+local score = require("BarrierScores")
+local round = math.min(Encounter.phaseTwoRound or 1,#score.scores)
+local spell = Encounter.phaseTwoSpell
+local forge = "asgore_phase1/attack/forge/"
+local colors = {cyan={87,229,253}, orange={255,150,46}, purple={203,110,255},
+    green={93,238,126}, yellow={255,226,73}, blue={37,89,255}}
+local ember, steel, white = {255,118,53}, {170,188,220}, {255,247,193}
+local dirs = {{1,0},{0,1},{-1,0},{0,-1}}
+local keys = {"Right","Up","Left","Down"}
+local objects, blades = {}, {}
+local time, nextBeat = 0, 0
+local mode, guard, rail, facing, jumpSpeed, parryUntil, parryReady, guardShot
+local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
+local oldColor = Player.sprite.color
+local ward, quenchedUntil = spell, -1
+local bait = Encounter.asgoreTauntedWave
+local wait = coroutine.yield
+local function held(key) return (Input[key] or 0)>0 end
+local function clamp(n,a,b) return math.max(a,math.min(b,n)) end
+local function tell(id,value)
+    Encounter.Call("BarrierTell",{id,value or 0})
+end
+local function cast(action,seconds,side)
+    Encounter.Call("PhaseTwoSpear",{action,seconds or 0,side==-1 and "cutLeft" or "cutRight"})
+end
+local function place(image,x,y,delay,duration,motion,danger)
+    local p=CreateProjectile(image,x,y,"ArenaClipped")
+    local o={p=p,x=x,y=y,start=time+delay,duration=duration,motion=motion,danger=danger}
+    p.sprite.alpha=0.36
+    objects[#objects+1]=o
+    return o
+end
+local function shape(image,x,y,w,h,delay,duration,kind,tint,motion)
+    local o=place(image,x,y,delay,duration,motion,kind)
+    if kind and image~="px" then o.p.ppcollision=true end
+    o.p.sprite.Scale(w/o.p.sprite.width,h/o.p.sprite.height)
+    o.p.sprite.color32=tint
+    return o
+end
+local function linear(o,t) o.p.MoveTo(o.x+o.vx*t,o.y+o.vy*t) end
+local function guide(x,y,w,h,life,tint)
+    return shape("px",x,y,w,h,0,life,nil,tint)
+end
+local function windup(seconds,side)
+    local lead = seconds + (bait and 0.4 or 0)
+    bait=false
+    cast("windup",lead,side)
+    Audio.PlaySound("Warning_2",0.30)
+    return lead
+end
+local function clearVolleys()
+    for _,o in ipairs(objects) do
+        if o.danger and o.p.isactive then o.p.Remove() end
+    end
+end
+local function setMode(id)
+    mode=id
+    Player.SetControlOverride(id=="purple" or id=="green" or id=="blue")
+    Player.sprite.color=oldColor
+    if id then Player.sprite.color32=colors[id] end
+    tell(id or "clear")
+    if guard and guard.p.isactive then guard.p.Remove() end
+    guard=nil
+    if id=="green" then
+        facing=2
+        guard=guide(Player.x,Player.y+14,24,4,math.huge,colors.green)
+    elseif id=="purple" then
+        rail=clamp(math.floor(Player.y/42+0.5),-1,1)
+    elseif id=="blue" then
+        jumpSpeed,parryUntil,parryReady,guardShot=0,-1,0,nil
+    end
+end
+
+-- Three teeth are driven through the floor around the last marked position.
+-- The cyan crosscut catches a player who keeps running after clearing the teeth.
+local function coldSteel(count)
+    setMode("cyan")
+    for i=1,count do
+        local x=clamp(Player.x,-111,111)
+        local side=i%2==1 and 1 or -1
+        local lead=windup(0.65,side)
+        tell("brand",side)
+        for j=-1,1 do
+            local at=x+j*13
+            guide(at,0,2,144,lead,white)
+            local p=shape(forge.."prong_glow0",at,0,148,5,lead,0.28,"trident",steel)
+            p.p.sprite.rotation=90
+        end
+        wait(lead)
+        cast("release",0,side)
+        Audio.PlaySound("hammerhit",0.35)
+        wait(0.26)
+        local sweep=shape("px",0,0,276,144,0.36,0.12,"trident",colors.cyan)
+        sweep.previewAlpha,sweep.liveAlpha=0.12,0.42
+        sweep.p.SetVar("barrierStroke","still")
+        tell("halt")
+        wait(0.55)
+    end
+end
+
+-- A complete incandescent front travels across the box. Only the dash crosses it.
+local function bellows(count)
+    setMode("orange")
+    for i=1,count do
+        local dir=i%2==1 and 1 or -1
+        dashDefault=-dir
+        local lead=windup(0.55,dir)
+        local x=-dir*137
+        local wall=shape(forge.."firewall_strip0",x,0,9,144,lead,1.52,"fire",colors.orange,linear)
+        wall.p.sprite.SetAnimation({forge.."firewall_strip0",forge.."firewall_strip1",forge.."firewall_strip2"},0.08)
+        wall.vx,wall.vy=dir*188,0
+        wall.p.SetVar("dashFront",true)
+        tell("sweep",dir)
+        wait(lead)
+        cast("release",0,dir)
+        wait(1.55)
+    end
+end
+
+local function tracks(count)
+    setMode("purple")
+    local lanes={1,-1,0,1,0,-1,1}
+    local grooves={}
+    for lane=-1,1 do grooves[#grooves+1]=guide(0,lane*42,276,2,math.huge,{109,75,135}) end
+    for i=1,count do
+        local safe=lanes[i]
+        local lead=windup(i==1 and 0.78 or 0.54,(-1)^i)
+        tell("track",safe)
+        for lane=-1,1 do
+            if lane~=safe then
+                local y=lane*42
+                guide(0,y,276,2,lead,colors.purple)
+                for side=-1,1,2 do
+                    local tooth=shape(forge.."prong_glow0",side*144,y,145,12,lead,0.63,"trident",steel,
+                        function(o,t) o.p.MoveTo(side*(143-142*math.min(t/0.32,1)),o.y) end)
+                    tooth.p.sprite.rotation=side==1 and 180 or 0
+                end
+            end
+        end
+        wait(lead)
+        cast("release",0,(-1)^i)
+        wait(0.67)
+    end
+    for _,groove in ipairs(grooves) do if groove.p.isactive then groove.p.Remove() end end
+end
+
+local function honorGuard(count)
+    setMode("green")
+    local order={2,1,4,3,1,2,3,4,1,3}
+    for i=1,count do
+        local side=order[i]
+        local dx,dy=table.unpack(dirs[side])
+        -- The shield finds a fixed footing before the king sends his thrusts.
+        local x,y=Player.x,Player.y
+        local reach=(dx~=0 and 140-x*dx or 74-y*dy)
+        local lead=windup(i==1 and 0.65 or 0.36,dx)
+        guide(x+dx*reach/2,y+dy*reach/2,dx~=0 and reach or 2,dy~=0 and reach or 2,lead,white)
+        local lance=shape(forge.."prong_glow0",x+dx*reach,y+dy*reach,26,6,lead,0.58,"trident",white,linear)
+        lance.p.sprite.rotation=math.deg(math.atan(-dy,-dx))
+        lance.vx,lance.vy=-dx*reach/0.43,-dy*reach/0.43
+        lance.p.SetVar("shieldSide",side)
+        tell("thrust",side)
+        wait(lead)
+        cast("release",0,dx)
+        wait(0.55)
+    end
+end
+
+-- A forge press lowers a full rank of tempered blades. Shoot the incandescent
+-- blade to open a passage; the other blades deflect shots.
+local function temperedVolley(count)
+    setMode("yellow")
+    local lanes={0,-1,1,2,0,-2,-1}
+    for i=1,count do
+        local soft=lanes[i]
+        local lead=windup(i==1 and 0.85 or 0.68,soft)
+        tell("temper",soft)
+        blades={}
+        for lane=-4,4 do
+            local o=shape(forge.."kiln_trident",lane*32,65,32,28,lead,1.05,"trident",
+                lane==soft and white or {190,83,60},linear)
+            o.vx,o.vy=0,-143
+            o.soft=lane==soft
+            if o.soft then o.previewAlpha=0.96 end
+            blades[#blades+1]=o
+        end
+        wait(lead)
+        cast("release")
+        Audio.PlaySound("hammerhit",0.3)
+        wait(1.08)
+    end
+    blades={}
+end
+
+-- The two furnace rails are low enough to clear with a real gravity jump.
+-- A separate vertical thrust locks onto the takeoff mark, then flashes for a parry.
+local function hammerfall(count)
+    setMode("blue")
+    for i=1,count do
+        local side=i%2==1 and -1 or 1
+        local lead=windup(0.45,side)
+        local x=Player.x
+        local bar=shape(forge.."firewall_lip",side*138,-61,18,14,lead,1.45,"fire",ember,linear)
+        bar.vx,bar.vy=-side*194,0
+        guide(x,0,2,144,lead+0.88,steel)
+        tell("vault",side)
+        wait(lead)
+        cast("release",0,side)
+        wait(0.66)
+        tell("flash")
+        Audio.PlaySound("eyeflash",0.42)
+        local spear=shape(forge.."kiln_trident",x,65,25,42,0.20,0.39,"trident",colors.cyan,linear)
+        spear.vx,spear.vy=0,-418
+        spear.p.SetVar("parryable",true)
+        guardShot=spear
+        wait(0.61)
+        guardShot=nil
+        wait(0.26)
+    end
+end
+
+local attacks={coldSteel,bellows,tracks,honorGuard,temperedVolley,hammerfall}
+local counts={7,7,7,10,7,7}
+local function recall()
+    setMode(nil)
+    clearVolleys()
+    tell("recall")
+    guide(0,0,24,2,0.54,white)
+    guide(0,0,2,24,0.54,white)
+    Audio.PlaySound("blink",0.38)
+    wait(0.54)
+    if ward~="anchor" then
+        Player.SetControlOverride(true)
+        place("empty",Player.x,Player.y,0,0.32,function(o,t)
+            local remaining=1-math.min(1,t/0.30)
+            Player.MoveTo(o.x*remaining*remaining,o.y*remaining*remaining,true)
+        end)
+        wait(0.33)
+        Player.MoveTo(0,0,true)
+        Player.SetControlOverride(false)
+    end
+end
+local moves={place=place,wait=wait,recall=recall,breach=spell=="breach",
+    hint=function(id) tell(id) end,
+    cue=function(action,seconds) cast(action=="fist" and "windup" or "release",seconds) end}
+local choreography=coroutine.create(function()
+    wait(0.48)
+    if round==7 then
+        -- A single musical phrase changes the SOUL's discipline six times.
+        for _,id in ipairs({1,3,4,5,2,6}) do
+            attacks[id](3)
+            setMode(nil)
+            clearVolleys()
+            wait(0.52)
+        end
+    else attacks[round](counts[round]) end
+    score.coda(moves,round)
+end)
+
+local function fireShot()
+    local o=shape("px",Player.x,Player.y+6,3,9,0,0.65,nil,colors.yellow)
+    o.motion=function(b,t)
+        local y=b.y+300*t
+        b.p.MoveTo(b.x,y)
+        for _,blade in ipairs(blades) do
+            if blade.p.isactive and math.abs(b.x-blade.p.x)<=16 and
+                (b.previousY or b.y)<=blade.p.y+16 and y>=blade.p.y-16 then
+                if blade.soft then blade.p.Remove(); Audio.PlaySound("dang",0.33) end
+                b.p.Remove()
+                break
+            end
+        end
+        b.previousY=y
+    end
+    Audio.PlaySound("toss",0.14)
+end
+local function updateControls(dt)
+    local dx=(held("Right") and 1 or 0)-(held("Left") and 1 or 0)
+    if mode=="green" then
+        for i,k in ipairs(keys) do if held(k) then facing=i;break end end
+        local x,y=table.unpack(dirs[facing])
+        guard.p.MoveTo(Player.x+x*15,Player.y+y*15)
+        guard.p.sprite.Scale(x==0 and 24 or 4,y==0 and 24 or 4)
+    elseif mode=="purple" then
+        if Input.Up==1 then rail=math.min(1,rail+1) end
+        if Input.Down==1 then rail=math.max(-1,rail-1) end
+        Player.MoveTo(clamp(Player.x+dx*Player.speed*dt,-129,129),
+            Player.y+clamp(rail*42-Player.y,-270*dt,270*dt),true)
+    elseif mode=="orange" then
+        if Input.Confirm==1 and time>=dashReady then
+            local dy=(held("Up") and 1 or 0)-(held("Down") and 1 or 0)
+            if dx==0 and dy==0 then dx=dashDefault end
+            local length=math.sqrt(dx*dx+dy*dy)
+            dashX,dashY=dx/length,dy/length
+            dashEnd,dashReady=time+0.19,time+0.62
+            Audio.PlaySound("toss",0.32)
+        end
+        Player.SetControlOverride(time<dashEnd)
+        if time<dashEnd then
+            Player.MoveTo(clamp(Player.x+dashX*290*dt,-129,129),clamp(Player.y+dashY*290*dt,-63,63),true)
+        end
+    elseif mode=="yellow" then
+        if held("Confirm") and time>=fireReady then fireShot();fireReady=time+0.17 end
+    elseif mode=="blue" then
+        if Player.y<=-62.8 and Input.Up==1 then jumpSpeed=238 end
+        jumpSpeed=jumpSpeed-540*dt
+        local y=math.max(-63,Player.y+jumpSpeed*dt)
+        if y==-63 then jumpSpeed=0 end
+        Player.MoveTo(clamp(Player.x+dx*Player.speed*dt,-129,129),y,true)
+        if Input.Confirm==1 and time>=parryReady then
+            parryUntil,parryReady=time+0.18,time+0.53
+            if guardShot and guardShot.p.isactive and time>=guardShot.start-0.18 then
+                guardShot.p.Remove()
+                Audio.PlaySound("dang",0.45)
+            end
+        end
+    end
+end
+Arena.MoveToAndResize(320,80,276,144,true,true)
+Player.MoveTo(0,0,true)
+Player.sprite.alpha=1
+Encounter.wavetimer=math.huge
+
+function Update()
+    time=time+Time.dt
+    if time>=nextBeat then
+        local ok,delay=coroutine.resume(choreography)
+        if not ok then error(delay) end
+        if coroutine.status(choreography)=="dead" then EndWave();return end
+        nextBeat=time+delay
+    end
+    updateControls(Time.dt)
+    for i=#objects,1,-1 do
+        local o=objects[i]
+        local t=time-o.start
+        if not o.p.isactive or t>=o.duration then
+            if o.p.isactive then o.p.Remove() end
+            table.remove(objects,i)
+        elseif t>=0 then
+            if not o.live then
+                o.live=true
+                o.p.SetVar("danger",o.danger)
+                o.p.sprite.alpha=o.liveAlpha or 1
+            end
+            if o.motion then o.motion(o,t) end
+        else
+            if o.previewMotion then o.previewMotion(o) end
+            o.p.sprite.alpha=o.previewAlpha or (0.36+0.18*math.abs(math.sin(t*8)))
+        end
+    end
+end
+
+function OnHit(p)
+    local danger=p.GetVar("danger")
+    if not danger or Player.isHurting or Player.debugInvincible then return end
+    local stroke=p.GetVar("barrierStroke")
+    if (stroke=="still" and not Player.isMoving) or (stroke=="move" and Player.isMoving) then return end
+    if p.GetVar("dashFront") and time<dashEnd then return end
+    if mode=="green" and p.GetVar("shieldSide")==facing then
+        p.Remove()
+        Audio.PlaySound("dang",0.32)
+        return
+    end
+    if p.GetVar("parryable") and time<parryUntil then p.Remove(); return end
+    local coolX=p.GetVar("coolX")
+    if coolX then
+        local x=math.abs(Player.x-coolX)+3
+        local y=math.abs(Player.y-p.GetVar("coolY"))+3
+        if x*x+y*y<=16*16 then return end
+    end
+    if danger=="fire" and time<quenchedUntil then return end
+    if ward=="scorch" and danger=="fire" then
+        ward=nil
+        quenchedUntil=time+0.23
+        for _,o in ipairs(objects) do
+            if o.danger=="fire" and o.p.isactive and
+               (o.p==p or (o.p.x-Player.x)^2+(o.p.y-Player.y)^2<=38^2) then o.p.Remove() end
+        end
+        Audio.PlaySound("blink",0.45)
+        return
+    end
+    if ward=="chain" then
+        ward=nil
+        clearVolleys()
+        if p.isactive then p.Remove() end
+        Audio.PlaySound("dang",0.48)
+        return
+    end
+    local spear=danger=="trident"
+    local base=spear and 18 or 13
+    local recovery=0.62
+    local amount=Encounter.Call("ResolveAsgoreMagicHit",{spear and "red" or "fire",base,spear})
+    local before=Player.hp
+    Player.Hurt(amount,recovery,false,true)
+    if Player.isHurting then
+        Encounter.Call("AddAsgoreHate",{recovery,spear and "trident" or "fire",amount/base})
+        if not spear and Player.hp<before then Encounter.Call("IgnitePlayer") end
+    end
+end
+function EndingWave()
+    Encounter.phaseTwoClearSoulWave=nil
+    setMode(nil)
+    for _,o in ipairs(objects) do if o.p.isactive then o.p.Remove() end end
+    objects={}
+end
+Encounter.phaseTwoClearSoulWave=EndingWave

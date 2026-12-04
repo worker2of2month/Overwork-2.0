@@ -19,7 +19,7 @@ for _, name in ipairs({"normal_eyeflash1", "eyeflash1", "eyeflash3", "eyeflash3"
 end
 eyeFrames[#eyeFrames + 1] = "empty"
 
-local function start(profile, slams, phaseTwo, introductory)
+local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local attack = {fireSpeed = profile.fire}
     local previousColor, previousRotation = Player.sprite.color, Player.sprite.rotation
     local oldX, oldY, oldWidth, oldHeight = Arena.x, Arena.y, Arena.width, Arena.height
@@ -136,7 +136,7 @@ local function start(profile, slams, phaseTwo, introductory)
             eye.SetAnchor(0.5, 0)
             local period = math.max(0.030, 0.15 - 0.04 * speed)
             if phaseTwo then
-                period = introductory and 0.10 or 0.075
+                period = (introductory and 0.10 or 0.075) + extraWarning / 8
                 -- Asgore remains on his own stage. The flash tracks his airborne
                 -- weapon, while the actual king raises and strikes with his staff.
                 eye.MoveToAbs(spear.absx, spear.absy - 72)
@@ -273,8 +273,8 @@ function blueTrident.startPractice()
     local profile = profiles[Encounter.attackTier or 5]
     return start(profile, profile.slams, false)
 end
-function blueTrident.startPhaseTwo(reprise, introductory)
-    if introductory then return start(profiles[3], 1, true, true) end
-    return start(profiles[reprise and 5 or 3], reprise and 4 or 3, true, false)
+function blueTrident.startPhaseTwo(reprise, introductory, extraWarning)
+    if introductory then return start(profiles[3], 1, true, true, extraWarning or 0) end
+    return start(profiles[reprise and 5 or 3], reprise and 4 or 3, true, false, extraWarning or 0)
 end
 return blueTrident

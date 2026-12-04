@@ -1539,6 +1539,7 @@ static int saveAsgoreCheckpoint(lua_State* L) {
     try {
         const auto& s=state(L);
         AsgoreCheckpoint save;
+        save.difficulty=currentCampaignDifficulty();
         save.opening=lua_toboolean(L,5)!=0;
         if(!save.opening) {
             save.charge=static_cast<int>(charge);
@@ -1567,6 +1568,7 @@ static int loadAsgoreCheckpoint(lua_State* L) {
     try {
         auto save=readAsgoreCheckpoint();
         if(!save) throw std::runtime_error("Asgore checkpoint unavailable");
+        setCampaignDifficulty(save->difficulty);
         enterWithPlayer(L,save->player);
         auto& s=state(L);
         s.atk=save->attack; s.speed=save->speed;
@@ -1728,7 +1730,8 @@ static void stepArenaAndPlayer(lua_State* L,Battle& s,double dt) {
         else if(cancel==-1) s.halfSpeed=false;
         double speed=s.speed*(s.halfSpeed?.5:1.);
         double seconds=s.frameBased?1./60:dt;
-        Point p{old.x+dx*seconds*speed,old.y+dy*seconds*speed};
+        const double step=seconds*speed/(dx!=0 && dy!=0 ? std::sqrt(2.) : 1.);
+        Point p{old.x+dx*step,old.y+dy*step};
         constrain(s,p); s.moving=old.x!=p.x || old.y!=p.y; setAbsolute(*s.soul,p);
     }
 }

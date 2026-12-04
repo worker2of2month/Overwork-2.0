@@ -1,0 +1,180 @@
+-- Play the attack meter and observe real wave transitions on the selected setting.
+local boundary, last, cap = @openingHits@, @totalHits@, @maxTier@
+local checkpointRun = "@checkpointRun@"
+local difficultyKey = "Overwork.Asgore.Difficulty"
+if checkpointRun == "resume" then
+    assert(resumeAsgoreCheckpoint and GetRealGlobal(difficultyKey) == @difficulty@,
+           "Continue did not restore difficulty before encounter startup")
+else
+    fromCastleAudience = true
+    if @difficulty@ == 4 then
+        SetAlMightyGlobal("Overwork.Asgore.Attempts", 3)
+        SetAlMightyGlobal("Overwork.Asgore.LastDefeat", 3)
+        SetAlMightyGlobal("Overwork.Asgore.Deaths", 2)
+        SetAlMightyGlobal("Overwork.Asgore.Run", 8)
+        SetRealGlobal("Overwork.Castle.Run", 9)
+    end
+    SetRealGlobal(difficultyKey, @difficulty@)
+end
+dofile(UTPRModRoot .. "/Lua/Encounters/@encounterFile@")
+
+local update = Update
+local previous, age, lastWave, observedHits = nil, 0, nil, nil
+local opening, exhausted, finale, newStrikes = 0, 0, 0, 0
+local missed = checkpointRun == "resume"
+local sawOutro, sawPeak, phaseTwoProbe = false, false, 0
+local row, previousX, observedSpeed
+local drops, sparks = 0, 0
+local sawReady = false
+if @difficulty@ == 4 then
+    local sound, create = Audio.PlaySound, CreateText
+    function Audio.PlaySound(name, ...)
+        assert(name ~= "saved", "played a save sound with autosaves disabled")
+        return sound(name, ...)
+    end
+    function CreateText(content, ...)
+        if type(content) == "string" then
+            assert(not content:find("FILE SAVED", 1, true) and not content:find("СОХРАНЕНО", 1, true))
+            if content:find("PHASE TWO", 1, true) or content:find("ВТОРАЯ ФАЗА", 1, true) then sawReady = true end
+        end
+        return create(content, ...)
+    end
+end
+
+local function countFinaleProjectiles(wave)
+    local spawn = wave.CreateProjectile
+    wave.CreateProjectile = function(image, x, y, layer)
+        if layer == "ArenaRain" then
+            if image == "bigfire" then drops = drops + 1 end
+            if image == "asgore_phase1/attack/forge/fire0" then sparks = sparks + 1 end
+        end
+        return spawn(image, x, y, layer)
+    end
+end
+
+local function checkHedgeSpeed(state)
+    if state == "ACTIONSELECT" then
+        if phaseTwoProbe > 0 then
+            if @difficulty@ == 4 then assert(phaseTwoSoulsActive, "midpoint failed to unlock the six souls") end
+            assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1))) < 0.1,
+                   "wrong high-round hedge speed in stage " .. phaseTwoProbe .. ": " .. tostring(observedSpeed))
+        end
+        if phaseTwoProbe == 2 then
+            if @difficulty@ == 4 then
+                assert(sawReady, "phase two did not show its ready message")
+                BeforeDeath()
+                assert(GetRealGlobal("Overwork.Asgore.Deaths") == 1)
+                assert(GetAlMightyGlobal("Overwork.Asgore.Attempts") == 3)
+                assert(GetAlMightyGlobal("Overwork.Asgore.LastDefeat") == 3)
+                assert(GetAlMightyGlobal("Overwork.Asgore.Deaths") == 2)
+                assert(GetAlMightyGlobal("Overwork.Asgore.Run") == 8)
+            end
+            print(("verified tier %d attack geometry in both Six Roots stages"):format(cap))
+            State("DONE")
+            return
+        end
+        phaseTwoProbe = phaseTwoProbe + 1
+        row, previousX, observedSpeed, lastWave = nil, nil, nil, nil
+        phaseTwoRound, phaseTwoPattern, phaseTwoTarget = 24, "hedge", "king"
+        phaseTwoSoulsActive, phaseTwoRepeat = phaseTwoProbe == 2, true
+        if @difficulty@ == 4 and phaseTwoProbe == 1 then phaseTwoHits = 15 end
+        nextwaves = {"ASGORE_phase2_sixroots"}
+        State("DEFENDING")
+    elseif state == "DEFENDING" then
+        Player.SetMaxHPShift(99, 0, true, false, false)
+        Player.ForceHP(99)
+        local wave = Wave[1]
+        if wave ~= lastWave then
+            lastWave = wave
+            local spawn = wave.CreateProjectile
+            wave.CreateProjectile = function(image, x, y, ...)
+                local p = spawn(image, x, y, ...)
+                if not row and image == "asgore_phase2/strikes/briar2" and math.abs(x) == 134 then row = p end
+                return p
+            end
+        end
+        if row and row.isactive and row.GetVar("danger") and not observedSpeed then
+            if previousX and math.abs(row.x - previousX) > 0.01 then
+                observedSpeed = math.abs(row.x - previousX) / Time.dt
+            end
+            previousX = row.x
+        end
+    end
+end
+
+function Update()
+    update()
+    local state, monster = GetCurrentState(), enemies[1]
+    age = state == previous and age + 1 or 1
+    previous = state
+    rawset(Input, "Confirm", 0)
+    rawset(Input, "Cancel", 0)
+    if phaseTwoProbe > 0 then checkHedgeSpeed(state); return end
+    if state == "ENEMYSELECT" and monster.phaseTwoActive then
+        rawset(Input, "Cancel", 1)
+        return
+    end
+    if state == "ACTIONSELECT" and monster.phaseTwoActive then
+        local expectedStrikes = checkpointRun == "resume" and last - boundary or last
+        assert(sawOutro and sawPeak and newStrikes == expectedStrikes)
+        assert(opening == (checkpointRun == "resume" and 0 or boundary))
+        assert(exhausted == last - boundary and finale == 1)
+        local expectedDrops = ({[2] = 4, [4] = 5, [5] = 7})[cap]
+        local sparksPerDrop = ({[2] = 4, [4] = 6, [5] = 8})[cap]
+        assert(drops == expectedDrops and sparks == expectedDrops * sparksPerDrop,
+               ("tier %d finale produced %d drops and %d sparks"):format(cap, drops, sparks))
+        print(("completed %d + %d strikes, %d new strikes in this process"):format(boundary, last-boundary, newStrikes))
+        checkHedgeSpeed(state)
+        return
+    end
+    local hits = monster.landedHits
+    if observedHits == nil then
+        if checkpointRun == "resume" then
+            assert(hits == boundary and state == "DEFENDING" and monster.exhausted)
+        else assert(hits == 0) end
+    elseif hits ~= observedHits then
+        assert(hits == observedHits + 1 and hits <= last, "strike skipped or counted twice")
+        newStrikes = newStrikes + 1
+    end
+    observedHits = hits
+    assert(monster.exhausted == (hits >= boundary), "exhaustion switched on the wrong strike")
+    if checkpointRun == "write" and hits == boundary and state == "ENEMYDIALOGUE" then
+        assert(newStrikes == boundary and exhausted == 0 and finale == 0)
+        print(("checkpoint at %d confirmed strikes"):format(boundary))
+        State("DONE")
+        return
+    end
+    if state == "DEFENDING" then
+        -- The driver deliberately stands still. Refill HP so every wave can finish.
+        Player.SetMaxHPShift(99, 0, true, false, false)
+        Player.ForceHP(99)
+        if lastWave ~= Wave[1] then
+            lastWave = assert(Wave[1])
+            assert(attackTier <= cap, "phase one exceeded the chosen attack tier")
+            if hits < last and attackTier == cap then sawPeak = true end
+            if hits == last then
+                assert(lastWave.scriptname == "ASGORE_phase1_final" and finale == 0)
+                countFinaleProjectiles(lastWave)
+                finale = finale + 1
+            else
+                assert(lastWave.scriptname ~= "ASGORE_phase1_final")
+                if hits >= boundary then
+                    if exhausted == 0 then assert(hits == boundary and lastWave.scriptname == "ASGORE_phase1_drag") end
+                    exhausted = exhausted + 1
+                else
+                    if opening == 0 then assert(hits == 0 and missed, "a timed-out attack counted as a hit") end
+                    opening = opening + 1
+                end
+            end
+        end
+    elseif state == "ACTIONSELECT" or state == "ENEMYSELECT" then
+        assert(hits < last, "another turn started after the finishing strike")
+        if age == 2 then rawset(Input, "Confirm", 1) end
+    elseif state == "ATTACKING" and missed and age == 36 then
+        rawset(Input, "Confirm", 1)
+    elseif state == "ENEMYDIALOGUE" or state == "ASGOREOUTRO" or state == "ASGORESOULS" then
+        if state == "ENEMYDIALOGUE" and hits == 0 then missed = true end
+        if state == "ASGOREOUTRO" then sawOutro = true end
+        if age % 4 == 0 then rawset(Input, "Confirm", 1) end
+    end
+end

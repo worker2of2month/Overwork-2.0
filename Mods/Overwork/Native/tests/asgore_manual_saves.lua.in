@@ -1,0 +1,32 @@
+local mode = "@mode@"
+local runtime = getmetatable(_ENV).__index
+local finished = false
+
+function EventPage0()
+    if mode == "resume" then
+        assert(GetRealGlobal("Overwork.Asgore.Difficulty") == 4)
+        assert(GetRealGlobal("SaveTest.Marker") == "manual")
+    else
+        SetRealGlobal("Overwork.Asgore.Difficulty", mode == "seed" and 3 or 4)
+        SetRealGlobal("SaveTest.Marker", mode)
+    end
+    runtime.Input = setmetatable({}, {__index = function(_, key)
+        -- Leave after the event coroutine finishes, with a controllable player.
+        if finished and Time.frameCount > 110 then General.TitleScreen() end
+        return key == "Confirm" and Time.frameCount % 8 == 0 and 1 or 0
+    end})
+end
+
+function EventPage1()
+    if mode == "manual" then
+        General.Save()
+        print("confirmed a manual star save")
+    elseif mode == "resume" then
+        print("restored manual TRUE GENOCIDE save")
+    else
+        General.SaveAt("Save")
+        General.Save(true)
+        print("finished automatic saves")
+    end
+    finished = true
+end

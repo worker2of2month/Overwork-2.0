@@ -143,7 +143,7 @@ function M.new(a)
         guard.p.MoveTo(Player.x + 15 * dx, Player.y + 15 * dy)
         guard.p.sprite.Scale(dx == 0 and 24 or 4, dy == 0 and 24 or 4)
     end
-    local function guardStrike(side, king)
+    local function guardStrike(side, king, extraWarning)
         local dx, dy = axis[side][1], axis[side][2]
         local x, y = Player.x, Player.y
         -- Leave enough room to see the incoming projectile near an edge.
@@ -155,7 +155,7 @@ function M.new(a)
         local arrival = 0.72
         local sx, sy = x + dx * distance, y + dy * distance
         a.cue(king and "king" or "flower", 1.4)
-        local o = piece(art .. (king and "lance" or "seed0"), sx, sy, 0.70, arrival + 0.25,
+        local o = piece(art .. (king and "lance" or "seed0"), sx, sy, 0.70 + extraWarning, arrival + 0.25,
             function(b, t)
                 linear(b, t)
                 local ahead = distance * (1 - t / arrival)
@@ -179,8 +179,10 @@ function M.new(a)
         local order = kingFirst and {1, 2, 3, 4} or {3, 4, 1, 2}
         local total = secondLap and 4 or 3
         for i = 1, total do
-            guardStrike(order[secondLap and (i % 4 + 1) or i], (i % 2 == 1) == kingFirst)
-            a.wait(i == total and 1.70 or 1.32)
+            local king = (i % 2 == 1) == kingFirst
+            local extraWarning = king and a.extraSpearWarning or 0
+            guardStrike(order[secondLap and (i % 4 + 1) or i], king, extraWarning)
+            a.wait((i == total and 1.70 or 1.32) + extraWarning)
         end
     end
 

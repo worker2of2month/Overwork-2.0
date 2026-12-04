@@ -32,7 +32,7 @@ local function curtain(a, gap, vertical, dir)
     local span, edge = vertical and 138 or 72, vertical and 75 or 141
     local cross, along = Player.y, Player.x
     if not vertical then cross, along = Player.x, Player.y end
-    local speed, halfGap = 140, a.breach and 39 or 24
+    local speed, halfGap = 140, (a.breach and 39 or 24) + 4 * (5 - a.maxTier)
     local lead = math.max(0.82, (math.abs(along - gap) - halfGap + 12) / Player.speed
                                   - (edge + dir * cross) / speed + 0.36)
     local function bank(sign, openingAt, delay)
@@ -63,20 +63,21 @@ local function curtain(a, gap, vertical, dir)
     return lead
 end
 
--- A bloom locks its fan before firing. Every seed follows its own green guide,
--- at a constant speed. If a proposed mouth is beside the SOUL, use the far bank.
+-- Two short strokes frame the central gap as the bud opens.
 local function slowFan(a, side, y, tilt)
     local x = side * 125
     if (Player.x - x)^2 + (Player.y - y)^2 < 78^2 then x = -x end
     local heading = math.atan(Player.y - y, Player.x - x) + tilt
     local lead, speed = 0.96, 96
-    local pairs = a.breach and 2 or 4
+    local pairs = a.breach and 2 or math.ceil((a.maxTier + 2) / 2)
     a.bud(x, y, lead)
     for sign = -1, 1, 2 do
         for i = 1, pairs do
             local angle = heading + sign * (0.25 + 0.20 * (i - 1))
             local dx, dy = math.cos(angle), math.sin(angle)
-            marker(a, x + dx * 33, y + dy * 33, 38, 1, leaf, lead, math.deg(angle))
+            if i == 1 then
+                marker(a, x + dx * 25, y + dy * 25, 16, 1, leaf, lead, math.deg(angle))
+            end
             local o = projectile(a, petals, x + 12 * dx, y + 12 * dy, lead, 2.85, linear, "root")
             o.vx, o.vy = speed * dx, speed * dy
         end
@@ -87,8 +88,9 @@ end
 -- The pitch and the marked rebound are fixed at launch, as in the forge ricochet.
 local function ricochet(a, dir, rise)
     local x, vx = -135 * dir, 135 * dir
-    for i = 0, (a.breach and 2 or 4) do
-        local y = -48 + i * (a.breach and 48 or 24)
+    local intervals = a.breach and 2 or math.ceil((a.maxTier + 2) / 2)
+    for i = 0, intervals do
+        local y = -48 + i * 96 / intervals
         local vy = rise * (50 + i * 6)
         local lead = 0.84 + i * 0.12
         local rim = 65 * rise

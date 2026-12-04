@@ -3,7 +3,9 @@ local function language()
 end
 
 local statusText = require "Libraries/AsgoreStatusText"
-local phases = require "Libraries/AsgorePhases"
+local history = require "Libraries/AsgoreRunHistory"
+local phasePlan = require "Libraries/AsgorePhases"
+local phases = phasePlan(3)
 local currentLanguage = language()
 local currentStatus, statusPool, statusIndex
 local deaths = 0
@@ -88,7 +90,7 @@ local function statusGroup(groups, hits)
 end
 
 local function advanceStatus()
-    local pool = statusGroup(statusText.phases, enemies[1].landedHits).lines
+    local pool = statusGroup(statusText.phases, phases.storyHit(enemies[1].landedHits)).lines
     local newPhase = pool ~= statusPool
     if newPhase then
         statusPool = pool
@@ -132,7 +134,6 @@ local tiredDeck = false
 local tiredCycle = 0
 local reprises = {"ASGORE_phase1_furrows", "ASGORE_phase1_crown"}
 local tiredAttack = {}
-local maxTier = 5
 possible_attacks = {"ASGORE_phase1_tridentswing", "ASGORE_phase1_furrows", "ASGORE_phase1_crown",
                     "ASGORE_phase1_trident", "ASGORE_phase1_fireballs", "ASGORE_phase1_embertrail",
                     "ASGORE_phase1_tridentshadow", "ASGORE_phase1_firewheel", "ASGORE_phase1_starburst"}
@@ -176,7 +177,8 @@ local function prepareWave(name, tier)
     asgoreTauntedWave = magic.startPhase(name)
     asgoreTiredReprise = tiredDeck and (name == reprises[1] or name == reprises[2])
     nextwaves = {name}
-    attackTier = math.min(tier or maxTier, maxTier)
+    local practice = #possible_attacks == 1 and practiceTier
+    attackTier = math.min(tier or practice or phases.maxTier, phases.maxTier)
     fireballsDifficulty = ({"easy", "normal", "hard", "expert", "master"})[attackTier]
     if name == "ASGORE_phase1_tridentswing" or name == "ASGORE_phase1_tridentswing_2" then
         HideAsgore()
@@ -231,17 +233,19 @@ end
 
 function AsgoreMagicOptions(page)
     local options, words = {}, magicText[language()]
+    local barrier = phaseThreeBattle and words.barrier
     for _, id in ipairs(magic.pages[page or 1] or {}) do
         local available, reason = magic.canCast(id, canTaunt(), isBurning(), phaseThreeBattle and "echo" or phaseTwoPattern)
         options[#options + 1] = {
-            id = id, label = words.names[id], cost = magic.costs[id],
+            id = id, label = barrier and barrier.names[id] or words.names[id], cost = magic.costs[id],
             cooldown = magic.cooldown(id),
-            description = phaseTwo and words.rootDescriptions[id] or words.descriptions[id],
+            description = barrier and barrier.descriptions[id] or magic.strongWards and words.wardDescriptions[id]
+                       or phaseTwo and words.rootDescriptions[id] or words.descriptions[id],
             available = available, reason = spellReason(words, reason),
             charaSpeaking = isCharaReason(reason)
         }
     end
-    return options, magic.castThisTurn and words.reasons.turn or nil, #magic.pages
+    return options, magic.castThisTurn and words.reasons.turn or nil, #magic.pages, barrier and barrier.title
 end
 
 function UseAsgoreMagic(id)
@@ -253,7 +257,8 @@ function UseAsgoreMagic(id)
     if id == "extinguish" or id == "heal" then extinguishPlayer() end
     if id == "rime" then coldProtection = true end
     spellMessage = true
-    local line = phaseTwo and words.phaseTwoCast[id] or words.cast[id]
+    local line = phaseThreeBattle and words.barrier.cast[id] or phaseTwo and words.phaseTwoCast[id] or words.cast[id]
+    if id == "armor" then line = line:format(magic.armorPhases) end
     if id == "cleanse" then line = line:format(Player.maxhp - maxBefore) end
     BattleDialog({"[color:ff0000]" .. line})
     return true
@@ -287,11 +292,6 @@ function IgnitePlayer()
     if not nextBurnTick then nextBurnTick = Time.time + 1 end
 end
 
-local function burnDamageLeft(ticks)
-    if magic.armorPhases > 0 then return math.ceil(ticks / 2) end
-    return ticks
-end
-
 local function updateBurn()
     if not isBurning() then return end
     if Player.hp <= 1 or Player.debugInvincible then
@@ -308,7 +308,7 @@ local function updateBurn()
     local elapsed = Time.time - nextBurnTick + 1e-9
     if elapsed >= 0 then
         local ticks = math.min(burnTicksLeft, 1 + math.floor(elapsed))
-        local damage = burnDamageLeft(burnTicksLeft) - burnDamageLeft(burnTicksLeft - ticks)
+        local damage = magic.armoredDamage(burnTicksLeft) - magic.armoredDamage(burnTicksLeft - ticks)
         burnTicksLeft = burnTicksLeft - ticks
         nextBurnTick = nextBurnTick + ticks
         if damage > 0 then Player.hp = math.max(1, Player.hp - damage) end
@@ -362,7 +362,7 @@ local function updateStatusBar()
     local width = bar.width * bar.xscale
     local health = math.min(Player.hp, Player.maxhp)
     local healthEnd = hpBoundary(health)
-    local safeHealth = math.max(1, Player.hp - burnDamageLeft(burnTicksLeft + pendingBurn))
+    local safeHealth = math.max(1, Player.hp - magic.armoredDamage(burnTicksLeft + pendingBurn))
     local safeEnd = healthEnd
     if safeHealth < health then
         -- Even a single remaining tick needs one visible column on the 46px bar.
@@ -443,6 +443,7 @@ end
 
 local function saveSecondPhase()
     if phaseTwoPractice or practicePhase or debugBattle or not attemptNumber then return false end
+    if GetRealGlobal("Overwork.Asgore.Difficulty") == 4 then return false end
     local progress = {}
     if phaseTwoSoulsActive then
         local tickIn = nextBurnTick and math.min(1, math.max(0, nextBurnTick - Time.time)) or 0
@@ -507,8 +508,7 @@ local function prepareSecondTurn()
         phaseTwoTarget, phaseTwoRepeat = "king", true
         phaseTwoInMenu, phaseTwoCounted, phaseTwoStagger = true, false, false
         phaseTwo.cue("reset", 0)
-        local hits = phaseTwoHits .. "/" .. hitGoal
-        showStatus({line[1] .. "\nУдаров по гарде " .. hits, line[2] .. "\nStrikes on his guard " .. hits})
+        showStatus(line)
         SetAction("FIGHT")
         return
     end
@@ -558,10 +558,11 @@ function OpenPhaseTwoMenu()
 end
 
 function PhaseTwoSignal(hint)
-    if phaseThreeBattle and (hint:match("^gate") or hint == "move" or hint == "still" or hint == "orbit") then
-        phaseTwo.soul(hint:match("^gate") or hint)
-    end
     return phaseTwoHits
+end
+
+function BarrierTell(id, direction)
+    phaseTwo.soul(id:match("^gate") or id, direction)
 end
 
 function PhaseTwoSoulCue(id)
@@ -656,7 +657,7 @@ function Update()
         local skip = Input.Menu == 1 and (state == "ENEMYDIALOGUE" or state == "ASGOREBOW")
         if skip or (finalScene and not Audio.isPlaying) then startFinalAttack() end
     end
-    if not closedPose and UpdateAsgore(exhausted, finalScene, Audio.playtime, hits) then
+    if not closedPose and UpdateAsgore(exhausted, finalScene, Audio.playtime, hits, phases.storyHit(hits)) then
         finalScene = "tears"
         local lastStand = rematch and rematch.lastStand or {"За мной ещё есть живые.", "There are still people alive behind me."}
         enemies[1].currentdialogue = {"[noskip]" .. lastStand[selected == "ru" and 1 or 2]}
@@ -686,8 +687,8 @@ function BeforeDeath()
     if attemptNumber then
         deaths = deaths + 1
         if not previewDeaths then
-            SetAlMightyGlobal(deathsKey, deaths)
-            SetAlMightyGlobal(defeatKey, attemptNumber)
+            history.set(deathsKey, deaths)
+            history.set(defeatKey, attemptNumber)
         end
         local exchange = require("Libraries/AsgoreCharaDeathText")[deaths]
         if exchange and not revive and deathtext == nil then
@@ -706,7 +707,18 @@ function SaveAsgorePhaseCheckpoint(counterTurn)
                          magic.armorPhases, magic.counter, magic.endure, magic.tauntPending, counterTurn, false, magic.healCooldown)
 end
 
+local function applyCampaignDifficulty()
+    local difficulty = 3
+    if not debugBattle and not practicePhase and #possible_attacks > 1 then
+        difficulty = GetRealGlobal("Overwork.Asgore.Difficulty") or 3
+    end
+    phases = phasePlan(difficulty)
+    campaignMaxTier = phases.maxTier
+    enemies[1].Call("SetFirstBattleDifficulty", {difficulty})
+end
+
 function EncounterStarting()
+    applyCampaignDifficulty()
     enemies[1].unkillable = true
     enemies[1].Call("BindToArena", {false, true})
     -- The 318px hitbox is wider than the visible face. Leave room for the 237px balloon.
@@ -766,14 +778,16 @@ function EncounterStarting()
     end
     if phaseThreeBattle then
         hitGoal = 7
-        magic.enterPhaseTwo()
+        magic.enterPhaseTwo(phaseThreeBattle)
         magic.charge = 45
         phaseTwoSoulsActive, phaseTwoHits, phaseTwoRound = true, 0, 1
-        phaseTwo = require("Animations/asgore_barrier_battle")()
+        local kingBaseline, kingScale = 238, 1.4
+        phaseTwo = require("Animations/asgore_barrier_battle")(kingBaseline, kingScale)
         enemies[1].phaseTwoActive = true
         enemies[1].Call("RefreshLanguage")
         enemies[1].Call("BindToArena", {false, false})
-        enemies[1].Call("MoveTo", {320, 320})
+        enemies[1].monstersprite.Scale(kingScale / 2, kingScale / 2)
+        enemies[1].Call("MoveTo", {320, kingBaseline})
         enemies[1].Call("SetDamageUIOffset", {-90, 12})
         setBattleButtons()
         NewAudio.PlayMusic("src","ASGORE_phase3",true,NewAudio.GetVolume("src"))
@@ -807,14 +821,14 @@ function EncounterStarting()
     local retryOpening, counterTurn, resumePhaseTwo = false, false, false
     local restoredHits, restoredRound
     local castleRun = fromCastleAudience and not resumeAsgoreCheckpoint and not debugBattle and GetRealGlobal("Overwork.Castle.Run")
-    if castleRun and castleRun ~= GetAlMightyGlobal("Overwork.Asgore.Run") then
-        SetAlMightyGlobal(attemptKey, nil)
-        SetAlMightyGlobal(deathsKey, 0)
-        SetAlMightyGlobal(defeatKey, nil)
-        SetAlMightyGlobal("Overwork.Asgore.Run", castleRun)
+    if castleRun and castleRun ~= history.get("Overwork.Asgore.Run") then
+        history.set(attemptKey, nil)
+        history.set(deathsKey, 0)
+        history.set(defeatKey, nil)
+        history.set("Overwork.Asgore.Run", castleRun)
     elseif not practicePhase and (resumeAsgoreCheckpoint or #possible_attacks ~= 1) then
         -- Older saves record only the most recent defeat.
-        deaths = previewDeaths or GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
+        deaths = previewDeaths or history.get(deathsKey) or (history.get(defeatKey) and 1 or 0)
     end
     if resumeAsgoreCheckpoint then
         local _, legacyBurning, burnSeconds, charge, armorPhases, counter, endure, tauntPending, healCooldown
@@ -822,6 +836,7 @@ function EncounterStarting()
         attemptNumber, _, legacyBurning, burnSeconds, retryOpening, charge,
             armorPhases, counter, endure, tauntPending, counterTurn, resumePhaseTwo, healCooldown,
             restoredHits, restoredRound, mendCooldown, savedPending, savedTicks, tickIn = LoadAsgoreCheckpoint()
+        applyCampaignDifficulty()
         if resumePhaseTwo then magic.enterPhaseTwo() end
         if not retryOpening then
             magic.charge = math.min(magic.capacity, charge or 0)
@@ -875,16 +890,16 @@ function EncounterStarting()
         setBattleButtons()
         startBattleMusic()
     else
-        local previousAttempts = previewDeaths or GetAlMightyGlobal(attemptKey) or 0
+        local previousAttempts = previewDeaths or history.get(attemptKey) or 0
         attemptNumber = previousAttempts + 1
-        if not previewDeaths then SetAlMightyGlobal(attemptKey, attemptNumber) end
+        if not previewDeaths then history.set(attemptKey, attemptNumber) end
         local stage = rematchStage(previousAttempts)
         showStatus(withDeathReminder(statusText.openings[math.min(stage + 1, #statusText.openings)]))
         local rematches = require("Libraries/AsgoreRematches")
         rematch = rematches[math.min(stage, #rematches)]
         if rematch then
             enemies[1].rematchSpeech = rematch.speech
-            if previewDeaths or retryOpening or GetAlMightyGlobal(defeatKey) == previousAttempts then
+            if previewDeaths or retryOpening or history.get(defeatKey) == previousAttempts then
                 enemies[1].openingAfterDefeat = rematch.afterDefeat
             end
         end
@@ -944,7 +959,7 @@ local function startSecondDefense()
         nextBurnTick = Time.time + 1
     end
     phaseTwoSpell=magic.rootSpell
-    nextwaves={"ASGORE_phase2_sixroots"}
+    nextwaves={phaseThreeBattle and "ASGORE_phase3_barrier" or "ASGORE_phase2_sixroots"}
     wavetimer=math.huge
     asgoreTauntedWave=magic.startPhase(nextwaves[1])
 end

@@ -2,6 +2,10 @@
 #include "travel.hpp"
 #include <optional>
 
+enum class CampaignDifficulty { easy=1, normal, hard, nightmare };
+CampaignDifficulty currentCampaignDifficulty();
+void setCampaignDifficulty(CampaignDifficulty difficulty);
+
 struct AsgorePhaseTwoProgress {
     static constexpr int firstSavedHit=15, lastSavedHit=24;
     int hits=0, round=1, mendCooldown=0, pendingBurn=0, burnTicks=0;
@@ -16,6 +20,7 @@ struct AsgoreCheckpoint {
     bool counter=false, endure=false, tauntPending=false;
     double speed=120, burnElapsed=0;
     std::optional<AsgorePhaseTwoProgress> progress;
+    CampaignDifficulty difficulty=CampaignDifficulty::hard;
 };
 std::optional<AsgoreCheckpoint> readAsgoreCheckpoint();
 enum class AsgoreContinuation { none, battle, epilogue };

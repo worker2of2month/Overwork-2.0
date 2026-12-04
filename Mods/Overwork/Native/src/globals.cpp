@@ -1,4 +1,5 @@
 #include "profile.hpp"
+#include "asgore_checkpoint.hpp"
 #include "settings.hpp"
 #include <lua.hpp>
 #include <atomic>
@@ -26,6 +27,7 @@ namespace fs=std::filesystem;
 namespace {
 using Scalar=std::variant<bool,double,std::string>;
 std::map<std::string,Scalar> sharedGlobals;
+constexpr char difficultyKey[]="Overwork.Asgore.Difficulty";
 int sharedSet(lua_State* L) {
     const char* key=luaL_checkstring(L,1);
     switch(lua_type(L,2)) {
@@ -293,6 +295,20 @@ void registerPersistentGlobals(lua_State* L) {
     lua_register(L,"SetAlMightyGlobal",safe<store>);
 }
 void clearRealGlobals() { sharedGlobals.clear(); }
+CampaignDifficulty currentCampaignDifficulty() {
+    const auto it=sharedGlobals.find(difficultyKey);
+    if(it!=sharedGlobals.end()) {
+        if(const auto level=std::get_if<double>(&it->second)) {
+            if(*level==1) return CampaignDifficulty::easy;
+            if(*level==2) return CampaignDifficulty::normal;
+            if(*level==4) return CampaignDifficulty::nightmare;
+        }
+    }
+    return CampaignDifficulty::hard;
+}
+void setCampaignDifficulty(CampaignDifficulty difficulty) {
+    setRealGlobal(difficultyKey,static_cast<double>(difficulty));
+}
 std::function<void()> suspendRealGlobals() {
     decltype(sharedGlobals) previous;
     previous.swap(sharedGlobals);

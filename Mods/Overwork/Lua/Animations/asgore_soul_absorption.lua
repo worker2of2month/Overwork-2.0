@@ -54,7 +54,7 @@ return function(king, capsules, positions)
     white.Scale(640 / white.width, 480 / white.height)
     white.MoveTo(320, 240)
     white.alpha = 0
-    local chestX, chestY = king.absx, king.absy + 132
+    local chestX, chestY = king.absx, king.absy + 66 * king.yscale
     local started = Time.time
 
     local function update()

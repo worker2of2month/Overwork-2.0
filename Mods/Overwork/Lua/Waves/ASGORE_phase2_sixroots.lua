@@ -12,9 +12,10 @@ local pi = math.pi
 local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/seed2"}
 local gold, pale = {245, 196, 105}, {178, 248, 201}
 local round = Encounter.phaseTwoRound
-local barrier = Encounter.phaseThreeBattle
-local tier = (barrier or Encounter.phaseTwoFinalDefense) and 5 or (round and math.min(5, math.ceil(round / 4)) or Encounter.attackTier or 1)
-local reprise = barrier or (round or 1) > 10
+local extraSpearWarning = taunted and 0.40 or 0
+local maxTier = Encounter.campaignMaxTier or 5
+local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and math.ceil(round / 4) or Encounter.attackTier or 1)
+local reprise = (round or 1) > 10
 
 local function hint(key)
     Encounter.Call("PhaseTwoSignal", key)
@@ -94,7 +95,7 @@ local function spearBeat(at, action, style, seconds)
     spearBeats[#spearBeats+1] = {at=at, action=action, style=style, seconds=seconds or 0}
 end
 local function spearWindup(delay, style)
-    if taunted then delay = delay + 0.40; taunted = false end
+    delay = delay + extraSpearWarning
     if stagger then delay = delay + 0.48; stagger = false end
     Encounter.Call("PhaseTwoSpear", {"windup", delay, style})
     spearBeat(clock+delay, "release", style)
@@ -122,7 +123,7 @@ local function diagonal(dir)
     local intercept = Player.y - Player.x * slope
     local style = dir > 0 and "cutRight" or "cutLeft"
     local warning = spearWindup(reprise and 0.62 or 0.76, style)
-    local passes = reprise and not breach and 2 or 1
+    local passes = reprise and not breach and maxTier > 2 and 2 or 1
     for pass = 1, passes do
         local b = intercept + (pass-1) * (Player.y > 0 and -32 or 32)
         local lead = (pass-1) * 0.38
@@ -214,7 +215,7 @@ end
 
 local function hedge(dir, gap)
     local nextGap = gap > 0 and gap - 46 or gap + 46
-    local count = breach and 2 or 4
+    local count = breach and 2 or math.min(4, maxTier)
     for i = 1, count do
         local lane = i % 2 == 1 and gap or nextGap
         local drift = repeatedDuet == "hedge" and (lane > 0 and 24 or -24) or nil
@@ -237,10 +238,6 @@ local function aimBud(side, warning)
     mark.p.sprite.color32, mark.pulse = pale, true
     bud(x, y, warning)
     local aim = math.atan(ty - y, tx - x)
-    local guide = place("px", (tx + x) / 2, (ty + y) / 2, 0, warning)
-    guide.p.sprite.Scale(math.max(1, math.sqrt((tx-x)^2 + (ty-y)^2)), 1)
-    guide.p.sprite.rotation = math.deg(aim)
-    guide.p.sprite.color32, guide.pulse = pale, true
     local speed = 150 + 6 * (tier - 1)
     local count = breach and 1 or 3
     local spread = side == 1 and math.rad(2 * (tier - 1)) or 0
@@ -505,9 +502,7 @@ local function surface(x, seconds)
     soil.p.sprite.SetPivot(0.5, 0)
     soil.p.sprite.SetAnimation(frames, 0.18)
     soil.expire = function()
-        local art = barrier and "strikes/pod2" or "strikes/sprout2"
-        local head = place(path..art, x, -70, 0, 0.85, rise, "root")
-        if barrier then head.p.sprite.Scale(1.3, 1.4) end
+        local head = place(path.."strikes/sprout2", x, -70, 0, 0.85, rise, "root")
         head.p.sprite.SetPivot(0.5, 0)
         head.p.ppcollision = true
     end
@@ -621,10 +616,12 @@ end
 local withSouls = Encounter.phaseTwoSoulsActive == true
 local attacks = withSouls and require("PhaseTwoDuets") or require("PhaseTwoOpening")
 local damage = {trident = 16, fire = 6, root = 10, recovery = 0.85}
-if Encounter.phaseTwoFinalDefense or (not barrier and not withSouls) then
+if Encounter.phaseTwoFinalDefense or not withSouls then
     damage = {trident = 18, fire = 13, root = 16, recovery = 0.54}
 end
 local moves = {
+    maxTier = maxTier,
+    extraSpearWarning = extraSpearWarning,
     place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
     diagonal = diagonal, crossfire = crossfire,
     ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = bloom, returning = returning, bud = bud,
@@ -647,7 +644,7 @@ function moves.blueTrident(introductory)
     clear(false)
     cue("king", 1.0)
     Encounter.Call("PhaseTwoSoulCue", "blue")
-    blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory)
+    blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory, extraSpearWarning)
     while not blueAttack.update() do wait(0) end
     blueAttack.clear()
     blueAttack = nil
@@ -669,10 +666,6 @@ local attack = coroutine.create(function()
         require("PhaseTwoFinale")(moves, kingFirst)
     else
         attacks[pattern](moves, kingFirst, secondLap)
-    end
-    if barrier then
-        local score = require("BarrierScores")
-        score.coda(moves, math.min(round, #score.scores))
     end
 end)
 
@@ -741,12 +734,6 @@ function OnHit(projectile)
     if not danger or Player.isHurting or Player.debugInvincible then return end
     local stroke = projectile.GetVar("barrierStroke")
     if (stroke == "still" and not Player.isMoving) or (stroke == "move" and Player.isMoving) then return end
-    local coolX = projectile.GetVar("coolX")
-    if coolX then
-        local dx = math.abs(Player.x-coolX) + 3
-        local dy = math.abs(Player.y-projectile.GetVar("coolY")) + 3
-        if dx*dx + dy*dy <= 16*16 then return end
-    end
     if souls and souls.protects(projectile) then return end
     if danger == "root" and clock < rootsClearedUntil then return end
     if danger == "root" and scorch then

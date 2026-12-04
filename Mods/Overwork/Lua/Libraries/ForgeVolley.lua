@@ -15,15 +15,15 @@ return function(warningStyle)
         local p = CreateProjectile(cinders[1], x, y, "ArenaClipped")
         p.SetVar("forgeVolley", true)
         p.ppcollision = true
-        p.sprite.alpha = burner and 0 or 0.6
         p.sprite.rotation = angle
-        local mark = CreateSprite(burner and pods[1] or strikes .. "lance", "ArenaClipped")
-        mark.SetParent(p.sprite)
-        mark.SetAnchor(0.5, 0.5)
-        mark.MoveTo(burner and 0 or 16, 0)
-        -- Both phase-two sprites point up in their source textures.
-        mark.rotation = angle - 90
+        local mark
         if burner then
+            p.sprite.alpha = 0
+            mark = CreateSprite(pods[1], "ArenaClipped")
+            mark.SetParent(p.sprite)
+            mark.SetAnchor(0.5, 0.5)
+            mark.MoveTo(0, 0)
+            mark.rotation = angle - 90
             mark.SetAnimation(pods, warning / #pods)
             mark.loopmode = "ONESHOT"
             local flame = CreateSprite(embers[1], "ArenaClipped")
@@ -33,10 +33,12 @@ return function(warningStyle)
             flame.SetAnimation(embers, 0.10)
             flame.rotation = angle - 90
         else
-            mark.Scale(0.5, 0.5)
+            -- The bright head of the cinder faces along its flight path.
+            p.sprite.SetAnimation(cinders, 0.08)
+            p.sprite.alpha = 0.6
         end
         local heading = math.rad(angle)
-        shots[#shots + 1] = {p = p, mark = mark, age = -warning, x = x, y = y,
+        shots[#shots + 1] = {p = p, mark = mark, age = -warning, warning = warning, x = x, y = y,
                              vx = speed * math.cos(heading), vy = speed * math.sin(heading)}
     end
 
@@ -48,13 +50,16 @@ return function(warningStyle)
                 table.remove(shots, i)
             elseif s.age < 0 then
                 s.p.MoveTo(s.x, s.y)
+                if not burner then s.p.sprite.alpha = 1 + 0.4 * s.age / s.warning end
             else
-                if s.mark then
-                    s.mark.Remove()
-                    s.mark = nil
+                if not s.launched then
+                    if s.mark then
+                        s.mark.Remove()
+                        s.p.sprite.SetAnimation(cinders, 0.08)
+                    end
                     s.p.sprite.alpha = 1
-                    s.p.sprite.SetAnimation(cinders, 0.08)
                     s.p.SetVar("type", "cinder")
+                    s.launched = true
                 end
                 local x, y = s.x + s.age * s.vx, s.y + s.age * s.vy
                 s.p.MoveTo(x, y)

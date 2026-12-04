@@ -63,7 +63,7 @@ return {
         }},
         {from = 7, lines = {
             {"Ты узнаёшь этот взгляд.", "You know that look."},
-            {"Азгор крепче сжимает трезубец.", "Asgore tightens his grip on the trident."},
+            {"Азгор сдвигает руку ближе к острию трезубца.", "Asgore slides one hand up the shaft of his trident."},
             {"Теперь ты успеваешь разглядеть его лицо.", "Now you have time to study his face."},
             {"Ты всё ещё слышишь в голове его вопрос.", "His question is still on your mind."},
             {"Азгор смотрит на тебя поверх трезубца.", "Asgore looks at you over his trident."},

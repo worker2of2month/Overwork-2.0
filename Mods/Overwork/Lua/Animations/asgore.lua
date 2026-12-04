@@ -115,6 +115,7 @@ local started = Time.time
 local lastFrame = 0
 local lastEye = 0
 local endingStarted
+local eyeBeforeBow = 0
 local endingCel
 -- Time in seconds, head cel, and head drop in native sprite pixels.
 local ending = {
@@ -583,9 +584,15 @@ local standingFold = 0
 local function fatiguePose(hits, phase)
     -- The boots stay planted. Shorten the shins about the ankle line and
     -- lower the belt by the distance the tops of the shins actually travel.
-    local strain = math.max(0, math.min(1, (hits - 4) / 35))
-    local sag = (1 - math.cos(2 * math.pi * phase)) / 2
-    standingFold = strain * (0.12 + 0.12 * sag * sag)
+    if hits < 40 then
+        local strain = math.max(0, (hits - 4) / 35)
+        local sag = (1 - math.cos(2 * math.pi * phase)) / 2
+        standingFold = strain * (0.12 + 0.12 * sag * sag)
+    else
+        -- Brace for the last speech, before the scripted fall and rise.
+        -- Standalone finale practice already enters in this standing pose.
+        standingFold = math.max(0, standingFold - 0.6 * Time.dt)
+    end
     asgoreLegs.yscale = 1 - standingFold
     asgoreLegs.y = -math.floor(108 * standingFold + 0.5)
     return -2 * math.floor(33 * standingFold + 0.5) - asgoreLegs.y
@@ -604,10 +611,14 @@ local function updateSweat(hits, elapsed)
     end
 end
 
-function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
+function UpdateAsgore(exhausted, finalScene, introTime, landedHits, storyHit)
+    local hits = landedHits or 0
     if exhausted and not endingStarted then
         stopFlameGesture()
         endingStarted = Time.time
+        -- In the shortest fight the tenth strike also starts the bow. Keep
+        -- the eye visible briefly while this cel still has an open eye.
+        eyeBeforeBow = hits == 10 and 0.5 or 0
         eye.alpha = 0
     end
     local bodyTime = Time.time - started
@@ -616,7 +627,7 @@ function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     local headDrop, dressOffset, stoodUp = 0, 0, false
     if endingStarted then
         local elapsed = Time.time - endingStarted
-        local poseTime = math.min(elapsed, 0.36)
+        local poseTime = math.min(math.max(0, elapsed - eyeBeforeBow), 0.36)
         if finalScene == "memories" then
             local t = introTime
             local fall = math.min(1, t / fallDuration)
@@ -641,13 +652,13 @@ function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     local chest = rise - waist + math.floor(3 * (tiredInhale or 0) + 0.5)
     local grip = math.floor(math.sin(angle) * 0.75 + 0.5)
 
-    local hits = landedHits or 0
+    local fatigue = storyHit or hits
     if not finalScene then
-        dressOffset = fatiguePose(hits, phase)
+        dressOffset = fatiguePose(fatigue, phase)
     elseif finalScene ~= "memories" then
         asgoreLegs.y, asgoreLegs.yscale = 0, 1
     end
-    updateSweat(finalScene and 0 or hits, Time.time - started)
+    updateSweat(finalScene and 0 or fatigue, Time.time - started)
     asgoreDress.y = 2 * waist + dressOffset
     asgoreTorso.y = 2 * chest
     asgoreLeftUpperArm.y = 2 * chest
@@ -662,9 +673,10 @@ function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     SetGlobal("speary", 68 + grip)
 
     eyeLit = hits >= 10
-    eye.alpha = eyeLit and not endingStarted and asgoreFeet.alpha or 0
+    local eyeVisible = not endingStarted or (eyeBeforeBow > 0 and Time.time - endingStarted < eyeBeforeBow)
+    eye.alpha = eyeLit and eyeVisible and asgoreFeet.alpha or 0
     local glow = math.min(3, 1 + math.floor(breath * 2))
-    if not endingStarted and glow ~= lastEye then
+    if eyeVisible and glow ~= lastEye then
         eye.Set(folder .. "eye_" .. glow)
         lastEye = glow
     end

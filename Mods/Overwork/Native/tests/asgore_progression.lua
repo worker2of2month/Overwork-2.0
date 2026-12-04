@@ -17,6 +17,17 @@ local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phas
                ASGORE_phase1_kiln=true, ASGORE_phase1_vise=true}
 local speeches, heard = {}, {}
 local seenStatuses = {}
+-- Rematches can pair any opening with a later status, in either language.
+local statuses = require "Libraries/AsgoreStatusText"
+for language = 1, 2 do
+    local openingLines = {}
+    for _, line in ipairs(statuses.openings) do openingLines[line[language]] = true end
+    for _, phase in ipairs(statuses.phases) do
+        for _, line in ipairs(phase.lines) do
+            assert(not openingLines[line[language]], "phase status repeats a rematch opening: " .. line[language])
+        end
+    end
+end
 local heardBattleVoice = false
 local bowed, knelt, lifted = false, false, false
 local sawOutro = false
