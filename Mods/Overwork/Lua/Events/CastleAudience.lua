@@ -11,8 +11,8 @@ local returns = {
         en = {"I used to grow golden flowers by that window. Shall I tell you about them?", "You didn't even turn your head. You're still watching my hands."},
         faces = {"wistful", "stern"}
     }, {
-        ru = {"Подожди у двери. Хотя бы пока я говорю.", "Слышишь этот стук? Это мой каблук. Я и не заметил, что отступил."},
-        en = {"Wait by the door. At least let me finish speaking.", "Hear that knock? My heel. I didn't even feel myself step back."},
+        ru = {"Подожди у двери. Хотя бы пока я говорю.", "Слышал, как мои когти скребнули по полу? Я и не заметил, что отступил."},
+        en = {"Wait by the door. At least let me finish speaking.", "Did you hear my claws scrape the floor? I didn't even realize I'd stepped back."},
         faces = {"stern", "downcast"}
     }
 }

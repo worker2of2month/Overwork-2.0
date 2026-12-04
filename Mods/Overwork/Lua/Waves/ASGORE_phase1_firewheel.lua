@@ -1,11 +1,17 @@
 local P = require "TiredPatterns"
+local rings = require("DescendingFireRings")()
 P.arena(216, 152)
 
-local spokes = ({2, 2, 3, 3, 4})[P.tier]
-local speed = 0.75 + 0.12 * P.tier
-local windup = 1.15 - 0.07 * P.tier
-local sweep = 3.2
-local embers, hub, turnSign, pivotX
+local tier = P.tier
+local spokes = ({2, 2, 3, 3, 4})[tier]
+local speed = 1.17 + 0.14 * tier
+local reach = ({156, 156, 168, 168, 180})[tier]
+local travel = 17 + 2 * tier
+local windup = 1.15 - 0.07 * tier
+local sweep = 3.8
+local ringCount = ({1, 2, 2, 3, 3})[tier]
+local ringBeats = {0.08, 1.12, 1.97}
+local embers, hub, turnSign, startX, nextRing, firstRingX
 local linkFrames = {P.art .. "wheel_link0", P.art .. "wheel_link1", P.art .. "wheel_link2"}
 local fireballFrames = {"firebullet0", "firebullet1"}
 local fireballs
@@ -51,21 +57,21 @@ local function advanceFireballs(t)
 end
 
 local function begin(round)
-    -- Move the axle on each new windup so the same corner cannot shelter every turn.
-    pivotX = ({-32, 32, 0})[round]
-    hub = P.piece(P.art .. "wheel_axle", pivotX, 0)
+    startX = round % 2 == 1 and -travel or travel
+    hub = P.piece(P.art .. "wheel_axle", startX, 0)
     hub.sprite.Scale(0.7, 0.7)
-    turnSign = P.piece(P.art .. "wheel_turn", pivotX, 0)
+    turnSign = P.piece(P.art .. "wheel_turn", startX, 0)
     turnSign.sprite.Scale(round % 2 == 1 and -1 or 1, 1)
     embers = {}
     fireballs = {}
+    nextRing = 1
     for arm = 1, spokes do
         local angle = (arm - 1) * 2 * math.pi / spokes + round * 0.45
-        for radius = 12, 120, 12 do
-            local flame = P.piece(linkFrames[1], pivotX, 0)
+        for radius = 12, reach, 12 do
+            local flame = P.piece(linkFrames[1], startX, 0)
             flame.sprite.SetAnimation(linkFrames, 0.09)
             flame.sprite.Scale(0.72, 0.72)
-            local hook = P.tier >= 2 and math.max(0, radius - 66) / 170 or 0
+            local hook = tier >= 2 and math.min(0.44, math.max(0, radius - 66) / 170) or 0
             if P.tier >= 4 and arm % 2 == 0 then hook = -hook end
             embers[#embers + 1] = {flame = flame, radius = radius, angle = angle + hook}
         end
@@ -76,9 +82,16 @@ end
 local function tick(round, t, previous)
     local hot = t >= windup
     local direction = round % 2 == 1 and 1 or -1
-    -- A slow preview already turns the way the lit spokes will sweep.
-    local turn = direction * (0.32 * math.min(t, windup) + speed * math.max(0, t - windup))
+    -- The hub winds up in place, then carves a shallow arc to the opposite side.
+    -- Near its axle a soul can keep pace even at the crest of the speed pulse.
+    local age = math.max(0, t - windup)
+    local progress = P.ease(age / sweep)
+    local pivotX = startX * (1 - 2 * progress)
+    local pivotY = direction * (6 + tier) * math.sin(math.pi * progress)
+    local beat = 2 * math.pi * age / sweep
+    local turn = direction * (0.42 * math.min(t, windup) + speed * age - 0.16 * math.sin(beat))
     local alpha = hot and 1 or 0.32 + 0.4 * P.ease(t / windup)
+    hub.MoveTo(pivotX, pivotY)
     hub.sprite.alpha = alpha
     hub.sprite.rotation = math.deg(turn)
     if not hot then
@@ -92,11 +105,28 @@ local function tick(round, t, previous)
     end
     for _, ember in ipairs(embers) do
         local angle = ember.angle + turn
-        ember.flame.MoveTo(pivotX + ember.radius * math.cos(angle), ember.radius * math.sin(angle))
+        ember.flame.MoveTo(pivotX + ember.radius * math.cos(angle), pivotY + ember.radius * math.sin(angle))
         ember.flame.sprite.rotation = math.deg(angle)
         ember.flame.sprite.alpha = alpha
         if hot and previous < windup then ember.flame.SetVar("type", "stream") end
     end
+    if nextRing <= ringCount and age >= ringBeats[nextRing] then
+        local x
+        if nextRing == 1 then
+            firstRingX = math.max(-76, math.min(76, Player.x))
+            x = firstRingX
+        elseif nextRing == 2 then
+            x = firstRingX >= 0 and -48 or 48
+        else
+            x = pivotX
+        end
+        -- Alternating openings face down toward the roomier half of the box.
+        local gapAngle = x > 0 and -132 or -48
+        local radius = 19 + tier
+        rings.drop(x, radius + 3, 103 + 9 * tier, radius, gapAngle, 71 - 3 * tier, 0.72 - 0.035 * tier)
+        nextRing = nextRing + 1
+    end
+    rings.update()
     local first = windup + 0.18
     if P.tier >= 4 and previous < first and t >= first then aimFireball(t, false) end
     local second = windup + 1.38
@@ -105,4 +135,8 @@ local function tick(round, t, previous)
 end
 
 Update = P.play(3, windup + sweep, begin, tick)
-EndingWave, OnHit = P.clear, P.hit
+function EndingWave()
+    rings.clear()
+    P.clear()
+end
+OnHit = P.hit
