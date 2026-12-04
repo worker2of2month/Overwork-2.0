@@ -4,7 +4,7 @@ local choose, step, finish = EnemyDialogueEnding, Update, DefenseEnding
 local tier, current = 1, nil
 local pieces, warnedAt, armedAt, previousLead
 local name, tired
-local wheelShots, thrusts, lastGuide
+local wheelShots, wheelRingLanes, thrusts, lastGuide
 local attackWarnings, longestLead, ringTip, ringCrossed
 
 function EnemyDialogueEnding()
@@ -14,7 +14,7 @@ function EnemyDialogueEnding()
     tired = name == "ASGORE_phase1_kiln" or name == "ASGORE_phase1_vise" or name == "ASGORE_phase1_firepress"
     assert(enemies[1].exhausted == tired)
     current, pieces, warnedAt, armedAt = nil, {}, nil, nil
-    wheelShots, thrusts, lastGuide = {}, {}, nil
+    wheelShots, wheelRingLanes, thrusts, lastGuide = {}, {}, {}, nil
     attackWarnings, longestLead, ringTip, ringCrossed = {}, 0, nil, false
 end
 
@@ -39,6 +39,8 @@ function Update()
             end
             if name == "ASGORE_phase1_firewheel" and image == "firebullet0" then
                 wheelShots[#wheelShots + 1] = {p = p, x = x, y = y, warning = Time.wave}
+            elseif name == "ASGORE_phase1_firewheel" and image == "asgore_phase1/attack/forge/falling_ring_warning" then
+                wheelRingLanes[#wheelRingLanes + 1] = x
             elseif name == "ASGORE_phase1_kiln" then
                 if image == "asgore_phase1/attack/forge/kiln_lane0" then
                     lastGuide = Time.wave
@@ -65,7 +67,8 @@ function Update()
     end
     if ringTip and ringTip.p.isactive then
         if ringTip.p.GetVar("type") then
-            assert(Time.wave - ringTip.at >= 0.5 and math.abs(ringTip.p.x - ringTip.x) < 0.01)
+            local minLead = name == "ASGORE_phase1_firewheel" and 1.08 or 0.5
+            assert(Time.wave - ringTip.at >= minLead and math.abs(ringTip.p.x - ringTip.x) < 0.01)
             if ringTip.p.y < -10 then ringCrossed = true end
         else
             assert(math.abs(ringTip.p.y - ringTip.y) < 0.01, "ring moved during its warning")
@@ -113,6 +116,11 @@ function DefenseEnding()
     end
     assert(lead > 0.6 and (not previousLead or lead < previousLead), "incorrect windup for tier " .. tier)
     if name == "ASGORE_phase1_firewheel" then
+        assert(#wheelRingLanes == 3, "expected one ring for each of the three sweeps")
+        for i, x in ipairs(wheelRingLanes) do
+            local side = i % 2 == 1 and -1 or 1
+            assert(side * x >= 70, "ring must fall on the alternating outer lane")
+        end
         assert(#wheelShots == ({0, 0, 0, 3, 6})[tier], "wrong fireball count on tier " .. tier)
         for i, shot in ipairs(wheelShots) do
             assert(shot.crossed == (tier == 5 and i % 2 == 0 and "vertical" or "horizontal"),

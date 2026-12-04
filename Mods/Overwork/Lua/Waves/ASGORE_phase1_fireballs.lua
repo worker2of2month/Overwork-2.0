@@ -13,8 +13,9 @@ local presets = {
         laneInterval = 3.65, laneWarning = 0.85, streamSpeed = 665, followUpInterval = 1.27, volleys = 5
     },
     master = {
-        pointWarning = 0.58, fallTime = 0.18, dropInterval = 1.02, dropCount = 21, sparkSpeed = 335,
-        laneInterval = 3.40, laneWarning = 0.79, streamSpeed = 710, followUpInterval = 1.24, volleys = 6
+        pointWarning = 0.72, fallTime = 0.20, dropInterval = 1.08, dropCount = 21, sparkSpeed = 290,
+        laneInterval = 3.40, laneWarning = 1.05, streamSpeed = 570, followUpInterval = 1.42, volleys = 6,
+        counterDelay = 0.70
     }
 }
 local names = {"easy", "normal", "hard", "expert", "master"}
@@ -66,6 +67,8 @@ local function blastWave(x)
             for column = 0, columns - 1 do
                 local offset = (column / (columns - 1) - 0.5) * spread + math.random(-8, 8)
                 local y = -direction * (halfHeight + row * 28 + math.random(0, 32))
+                -- On master the floor answers after the ceiling's last row clears.
+                if direction > 0 and settings.counterDelay then y = y - settings.streamSpeed * settings.counterDelay end
                 flame("stream", "ArenaClipped", x + offset, y, 0, direction * settings.streamSpeed, 1)
             end
         end
@@ -101,6 +104,7 @@ local falling, spawnY, fallStart, impactAt
 local blastAt, followUpAt
 local firstLane = settings.followUpInterval and nextDrop + 2 * settings.dropInterval or math.max(3, nextDrop + settings.dropInterval)
 local nextLane, lanesStarted = firstLane, 0
+local previousLaneX, nextRainWindow, nextLaneWindow = nil, 0, 0
 
 function Update()
     local dt = Time.dt
@@ -108,13 +112,16 @@ function Update()
     if push and push(dt) then push = nil end
     updateFlames(dt)
 
-    if round < #dropPoints and elapsed >= nextDrop and not pointMarker then
+    local mainVolley = lanesStarted < volleys and elapsed >= nextLane
+    local followUp = followUpAt and elapsed >= followUpAt
+    local rainReady = not settings.counterDelay or (elapsed >= nextRainWindow and not mainVolley)
+    if round < #dropPoints and elapsed >= nextDrop and not pointMarker and rainReady then
         round = round + 1
         local point = dropPoints[round]
         pointMarker = warning(point.x, point.y, 26, 26, 0.375, {1, 0.35, 0.15})
         fallStart = elapsed + settings.pointWarning
         impactAt = fallStart + fallTime
-        nextDrop = nextDrop + settings.dropInterval
+        nextDrop = (settings.counterDelay and elapsed or nextDrop) + settings.dropInterval
     end
     if pointMarker and elapsed >= fallStart then
         -- Aim at the original world-space mark even while the arena moves under it.
@@ -134,14 +141,21 @@ function Update()
             pointMarker, falling = nil, nil
         end
     end
-    local mainVolley = lanesStarted < volleys and elapsed >= nextLane
-    local followUp = followUpAt and elapsed >= followUpAt
-    if not laneMarker and (mainVolley or followUp) then
+    local laneReady = not settings.counterDelay or (elapsed >= nextLaneWindow and (followUp or not pointMarker))
+    if not laneMarker and (mainVolley or followUp) and laneReady then
         local laneX = Player.x < -laneWidth / 2 and -laneWidth or (Player.x > laneWidth / 2 and laneWidth or 0)
+        if followUp and settings.counterDelay then laneX = previousLaneX - Arena.currentx end
         laneMarker = warning(laneX, 0, laneWidth, Arena.height, 0.65, {1, 0.85, 0.15})
         Audio.PlaySound("Warning")
         Encounter.Call("PlayAsgoreFlameGesture")
         blastAt = elapsed + settings.laneWarning
+        if settings.counterDelay then nextLaneWindow = elapsed + settings.followUpInterval end
+        if settings.counterDelay and not followUp then
+            previousLaneX = laneMarker.absx
+            -- Let the player leave the warned third before the next fireball falls.
+            -- The answer uses the same world-space lane, even after the palm shove.
+            nextRainWindow = blastAt + 0.20 - settings.pointWarning
+        end
         if followUp then
             followUpAt = nil
         else

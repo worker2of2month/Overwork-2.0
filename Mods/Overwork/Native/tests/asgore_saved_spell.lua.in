@@ -48,7 +48,7 @@ local function writeSpell()
     assert(UseAsgoreMagic(spell))
     waitFor("ACTIONSELECT")
     assert(AsgoreMagicCharge() == remainingCharge)
-    if spell == "armor" then endWave(nextWave()) end -- Save one remaining phase.
+    if spell == "armor" then endWave(nextWave()) end -- Save three remaining waves.
     enemies[1].landedHits = 19
     enemies[1].Call("HandleAttack", {1})
     assert(enemies[1].landedHits == 20)
@@ -61,14 +61,16 @@ local function readSpell()
     assert(AsgoreMagicCharge() == remainingCharge + (spell == "armor" and 10 or 0))
     wave.Update = function() end
     if spell == "armor" then
-        hit(wave, "heavy", 6)
-        endWave(wave)
-        wave = nextWave()
-        wave.Update = function() end
+        for _ = 1, 3 do
+            hit(wave, "heavy", 6)
+            endWave(wave)
+            wave = nextWave()
+            wave.Update = function() end
+        end
         hit(wave, "heavy", 12)
     elseif spell == "endure" then
         hit(wave, "red", 5)
-        hit(wave, "red", 33)
+        hit(wave, "red", 5)
     elseif spell == "counter" then
         wave.EndWave()
         waitFor("ENEMYDIALOGUE")
@@ -84,7 +86,7 @@ local function readSpell()
         assert(wave.scriptname == "ASGORE_phase1_ricochet" and asgoreTauntedWave)
         wave.Update = function() end
         hit(wave, "trident", 3)
-        hit(wave, "trident", 5)
+        hit(wave, "trident", 3)
     end
 end
 

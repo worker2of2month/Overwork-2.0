@@ -1,4 +1,4 @@
-local armorDuration = 2
+local armorDuration = 4
 local baseSpells = {"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}
 local rootSpells = {"breach", "anchor", "chain", "extinguish", "rime", "scorch", "sap", "mend"}
 local rootCosts = {breach = 35, anchor = 25, chain = 110, rime = 40, scorch = 45, sap = 35, mend = 25}
@@ -11,7 +11,7 @@ return function(initialMaxHP)
         pages = {baseSpells}, armorPhases = 0, healCooldown = 0, mendCooldown = 0,
         counter = false, endure = false, tauntPending = false, castThisTurn = false
     }
-    local inPhase, tauntedFirstHit = false, false
+    local inPhase, tauntedWave, enduredHit = false, false, false
 
     function magic.enterPhaseTwo()
         magic.capacity, magic.phaseGain = 150, 30
@@ -64,17 +64,18 @@ return function(initialMaxHP)
         elseif id == "taunt" then
             magic.tauntPending = true
         elseif id == "counter" or id == "endure" then
-            magic[id] = true -- Counter or Endure lasts until used or the defense ends.
+            magic[id] = true
         end
         return true
     end
 
     function magic.startPhase(name)
         inPhase = true
-        tauntedFirstHit = magic.tauntPending and
+        enduredHit = false
+        tauntedWave = magic.tauntPending and
             (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet" or name == "ASGORE_phase2_sixroots")
-        if tauntedFirstHit then magic.tauntPending = false end
-        return tauntedFirstHit
+        if tauntedWave then magic.tauntPending = false end
+        return tauntedWave
     end
 
     function magic.hit(kind, damage, trident)
@@ -82,12 +83,11 @@ return function(initialMaxHP)
         magic.charge = math.min(magic.capacity, magic.charge + magic.hitGain)
         magic.counter = false
         if kind == "red" and magic.endure then
-            damage = 5
-            magic.endure = false
+            damage = math.min(damage, 5)
+            enduredHit = true
         end
-        if trident and tauntedFirstHit then
+        if trident and tauntedWave then
             damage = math.ceil(damage / 2)
-            tauntedFirstHit = false
         end
         if magic.armorPhases > 0 then damage = math.ceil(damage / 2) end
         return damage
@@ -103,13 +103,14 @@ return function(initialMaxHP)
             end
             magic.healCooldown = math.max(0, magic.healCooldown - 1)
             magic.mendCooldown = math.max(0, magic.mendCooldown - 1)
+            magic.armorPhases = math.max(0, magic.armorPhases - 1)
             local bonus = counter and magic.pages[2] and 45 or 0
             magic.charge = math.min(magic.capacity, magic.charge + magic.phaseGain + bonus)
         end
-        magic.armorPhases = math.max(0, magic.armorPhases - 1)
-        magic.counter, magic.endure = false, false
+        if enduredHit then magic.endure = false end
+        magic.counter = false
         magic.rootSpell = nil
-        inPhase, tauntedFirstHit = false, false
+        inPhase, tauntedWave = false, false
         return counter
     end
 

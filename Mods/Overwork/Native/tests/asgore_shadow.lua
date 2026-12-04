@@ -80,7 +80,10 @@ function Update()
         return
     end
     local left, right = wave.ShadowBounds(Player.y)
-    if dodgeY and math.abs(dodgeY - Player.y) > 1 then Input[dodgeY > Player.y and "Up" or "Down"] = 2 end
+    -- On master, give the player a quarter second to read each targeting line.
+    if dodgeY and (tier ~= 5 or Time.wave-lastAim >= 0.25) and math.abs(dodgeY-Player.y) > 1 then
+        Input[dodgeY > Player.y and "Up" or "Down"] = 2
+    end
     if left then
         local distance = (left + right) / 2 - Player.x
         if math.abs(distance) > 1 then Input[distance > 0 and "Right" or "Left"] = 2 end
@@ -91,7 +94,7 @@ function DefenseEnding()
     if tier == 6 then return end
     assert(Player.hp == Player.maxhp and asgoreSpear.alpha == 1)
     assert(signChanges == ({0, 2, 11, 11, 14})[tier] and swept == (tier > 1))
-    assert(sparkCount == ({2, 6, 12, 16, 25})[tier])
+    assert(sparkCount == ({2, 6, 12, 16, 20})[tier])
     tier, side, signChanges, swept = tier + 1, nil, 0, false
     State("ENEMYDIALOGUE")
 end

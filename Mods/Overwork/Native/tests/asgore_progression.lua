@@ -22,9 +22,11 @@ local bowed, knelt, lifted = false, false, false
 local sawOutro = false
 
 local eye, create = nil, CreateSprite
+local drops, seenDrop = {}, {}
 function CreateSprite(name, ...)
     local sprite = create(name, ...)
     if name == "asgore_phase1/eye_0" then eye = sprite end
+    if name == "asgore_phase1/sweat" then drops[#drops + 1] = sprite end
     return sprite
 end
 
@@ -59,8 +61,16 @@ function Update()
     local state, monster = GetCurrentState(), enemies[1]
     if state=="ASGORESOULS" then State("DONE"); return end -- Phase two has its own replay.
     if state == "ENEMYDIALOGUE" and asgoreFeet.alpha > 0 then
-        if monster.landedHits < 5 or monster.exhausted then assert(eye.alpha == 0)
+        if monster.landedHits < 10 or monster.exhausted then assert(eye.alpha == 0)
         else assert(eye.alpha > 0) end
+        if monster.landedHits <= 4 then assert(asgoreLegs.yscale == 1)
+        elseif monster.landedHits < 40 then assert(asgoreLegs.yscale < 1 and asgoreLegs.y <= 0) end
+    end
+    if state == "DEFENDING" and asgoreFeet.alpha > 0 then
+        for i, threshold in ipairs({7, 24}) do
+            if monster.landedHits < threshold then assert(drops[i].alpha == 0)
+            elseif monster.landedHits == threshold and drops[i].alpha > 0.5 then seenDrop[i] = true end
+        end
     end
     if state ~= prevState then age, prevState = 0, state end
     age = age + 1
@@ -188,6 +198,7 @@ function EnteringState(new, old)
             assert((volleys[hit] == true) == expectsVolley[hit], "unexpected volley pattern on hit " .. hit)
         end
         assert(enemies[1].landedHits == 40 and sawOutro)
+        assert(seenDrop[1] and seenDrop[2], "sweat did not appear at both stages")
         for hit = 1, 40 do assert(speeches[hit], "skipped speech after strike "..hit) end
         local relativeDuration = defenseFrames[2] / defenseFrames[1]
         assert(relativeDuration >= 0.8 and relativeDuration <= 1.2, "phase 1.5 defense time diverged from phase 1")

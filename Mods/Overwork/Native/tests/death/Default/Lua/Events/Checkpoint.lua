@@ -144,8 +144,9 @@ function EventPage1()
     Player.SetGold(999)
     Inventory.RemoveItem(1)
     SetRealGlobal("checkpoint", false)
+    local skipFrame = Time.frameCount + 300
     runtime.Input = setmetatable({}, {__index = function(_, key)
-        return key == "Confirm" and Time.frameCount % 10 == 0 and 1 or 0
+        return key == "Menu" and Time.frameCount == skipFrame and 1 or 0
     end})
     General.GameOver({"[instant]First", "[instant]Second"}, "mus_gameover")
     error("The event that ended the game resumed")

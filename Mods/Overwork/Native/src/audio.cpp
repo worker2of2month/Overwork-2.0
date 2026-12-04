@@ -291,6 +291,11 @@ void fadeGameOverMusic(double volume) {
     gameOverMusic.volume=std::clamp(volume,0.,1.);
     if(volume<=0) gameOverMusic={};
 }
+void stopGameOverAudio() {
+    std::lock_guard<std::mutex> lock(mixer);
+    effects.clear();
+    gameOverMusic={};
+}
 void enterMapMusic(bool kept,const std::string& track) {
     const auto* selected=kept?"StaticKeptAudio":"src";
     {

@@ -271,6 +271,15 @@ void updateInput(lua_State*,bool window) {
     hasWindow = window;
     inputFrame.sample(utpr::input::pollButtons(window));
 }
+int inputState(lua_State* L,const char* name) {
+    lua_getglobal(L,"Input");
+    int v=0;
+    if(lua_istable(L,-1) || lua_isuserdata(L,-1)) {
+        lua_getfield(L,-1,name); v=static_cast<int>(lua_tointeger(L,-1)); lua_pop(L,1);
+    }
+    lua_pop(L,1);
+    return v;
+}
 void showScene(lua_State* L,const fs::path& mod,const fs::path& defaults,bool battle,bool encounter,bool shop) {
     lua_getglobal(L,"UTPRModRoot");
     modSprites=(lua_isstring(L,-1)?fs::u8path(lua_tostring(L,-1)):mod)/"Sprites";

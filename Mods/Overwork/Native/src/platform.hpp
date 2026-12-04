@@ -9,6 +9,7 @@ struct lua_State;
 const std::filesystem::path& applicationDirectory();
 void registerPlatform(lua_State*, bool wave);
 void updateInput(lua_State*, bool window);
+int inputState(lua_State*,const char* name);
 double advanceClock(lua_State*, double elapsed);
 std::function<void()> suspendClock();
 std::function<void()> suspendDisplay();
@@ -56,6 +57,7 @@ void playEngineSound(const char* channelBase,const char* sound,bool restart=fals
 void playGameOverSound(const char* sound);
 void playGameOverMusic(const std::string& name,double volume);
 void fadeGameOverMusic(double volume);
+void stopGameOverAudio();
 void enterMapMusic(bool kept,const std::string& track);
 void closeAudio();
 void registerOverworld(lua_State*);

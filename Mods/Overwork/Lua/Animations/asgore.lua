@@ -27,6 +27,9 @@ asgoreHead = part("ending/ready", asgoreTorso)
 local eye = part("eye_0", asgoreHead)
 local eyeLit = false
 eye.alpha = 0
+local sweat = {part("sweat", asgoreHead), part("sweat", asgoreHead)}
+local sweatOpacity = {0, 0}
+for _, drop in ipairs(sweat) do drop.alpha = 0 end
 asgoreLeftForearm = part("forearm_left", asgoreTorso)
 asgoreRightForearm = part("forearm_right", asgoreTorso)
 asgoreSpear = part("trident", asgoreTorso)
@@ -53,6 +56,7 @@ function CreateAsgoreMissSplit(cloak)
             local source = entry.sprite
             local copy = CreateSprite(source.spritename, "AsgoreMiss")
             copy.SetPivot(source.xpivot, source.ypivot)
+            copy.Scale(source.xscale, source.yscale)
             copy.MoveTo(source.absx + direction * 2, source.absy)
             copy.color32 = color
             copy.alpha = entry.alpha
@@ -212,10 +216,11 @@ local function updateMemory(elapsed)
     memorySprite.shader.SetFloat("dissolve", math.min(1, math.max(0, (age - 1.82) / 0.92)))
 end
 
-local function kneelingPose(depth)
+local function kneelingPose(depth, standingFold)
     -- On the shared canvas the shins end 108 px below centre, the hem of the cape at 116 px.
     -- Fold both toward the floor while the armoured torso and weapon keep their proportions.
-    local legFold, capeFold = 0.68 * depth, 0.30 * depth
+    standingFold = standingFold or 0
+    local legFold, capeFold = 0.68 * depth + standingFold, 0.30 * depth
     asgoreLegs.yscale = 1 - legFold
     asgoreLegs.y = -math.floor(108 * legFold + 0.5)
     asgoreCape.yscale = 1 - capeFold
@@ -233,7 +238,7 @@ local function kneelingPose(depth)
         ShowAsgore()
     end
     -- The dress is parented to the shins and carries the whole upper body.
-    return -math.floor(46 * depth + 0.5) - asgoreLegs.y
+    return -math.floor(46 * depth + 66 * standingFold + 0.5) - asgoreLegs.y
 end
 
 function FinishAsgoreMemories()
@@ -428,6 +433,7 @@ function ShowAsgore()
         sprite.alpha = 1
     end
     if endingStarted or not eyeLit then eye.alpha = 0 end
+    for i, drop in ipairs(sweat) do drop.alpha = sweatOpacity[i] end
     if flameCel ~= 0 then
         for _, sprite in ipairs(normalArms) do sprite.alpha = 0 end
     end
@@ -573,6 +579,31 @@ local function poseWeapon(grip)
     asgoreRightForearm.MoveTo((x + 110 * (c - 1) + 42 * s) / 2, (y + 110 * s - 42 * (c - 1)) / 2)
 end
 
+local standingFold = 0
+local function fatiguePose(hits, phase)
+    -- The boots stay planted. Shorten the shins about the ankle line and
+    -- lower the belt by the distance the tops of the shins actually travel.
+    local strain = math.max(0, math.min(1, (hits - 4) / 35))
+    local sag = (1 - math.cos(2 * math.pi * phase)) / 2
+    standingFold = strain * (0.12 + 0.12 * sag * sag)
+    asgoreLegs.yscale = 1 - standingFold
+    asgoreLegs.y = -math.floor(108 * standingFold + 0.5)
+    return -2 * math.floor(33 * standingFold + 0.5) - asgoreLegs.y
+end
+
+local function updateSweat(hits, elapsed)
+    local interval = 3.8 - 1.4 * math.min(1, hits / 39)
+    for i, drop in ipairs(sweat) do
+        local age = (elapsed / interval + (i - 1) * 0.5) % 1
+        local visible = hits >= (i == 1 and 7 or 24)
+        -- Condense at the temple, then run down the outside of the beard.
+        local slide = math.max(0, (age - 0.24) / 0.66)
+        drop.MoveTo(i == 1 and 93 or 43, 61 - 2 * math.floor(9 * slide * slide))
+        sweatOpacity[i] = visible and math.max(0, math.min(1, age / 0.12, (0.94 - age) / 0.12)) or 0
+        drop.alpha = sweatOpacity[i] * asgoreFeet.alpha
+    end
+end
+
 function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     if exhausted and not endingStarted then
         stopFlameGesture()
@@ -591,7 +622,7 @@ function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
             local fall = math.min(1, t / fallDuration)
             local rise = math.max(0, math.min(1, (t - riseAt) / riseDuration))
             local easedRise = rise * rise * (3 - 2 * rise)
-            dressOffset = kneelingPose(fall * fall * (1 - easedRise))
+            dressOffset = kneelingPose(fall * fall * (1 - easedRise), standingFold * (1 - fall * fall))
             updateMemory(t - firstMemoryAt)
             poseTime = 0.36 + 0.80 * easedRise
             stoodUp = rise == 1
@@ -610,6 +641,13 @@ function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     local chest = rise - waist + math.floor(3 * (tiredInhale or 0) + 0.5)
     local grip = math.floor(math.sin(angle) * 0.75 + 0.5)
 
+    local hits = landedHits or 0
+    if not finalScene then
+        dressOffset = fatiguePose(hits, phase)
+    elseif finalScene ~= "memories" then
+        asgoreLegs.y, asgoreLegs.yscale = 0, 1
+    end
+    updateSweat(finalScene and 0 or hits, Time.time - started)
     asgoreDress.y = 2 * waist + dressOffset
     asgoreTorso.y = 2 * chest
     asgoreLeftUpperArm.y = 2 * chest
@@ -623,7 +661,7 @@ function UpdateAsgore(exhausted, finalScene, introTime, landedHits)
     updateFlameGesture()
     SetGlobal("speary", 68 + grip)
 
-    eyeLit = (landedHits or 0) >= 5
+    eyeLit = hits >= 10
     eye.alpha = eyeLit and not endingStarted and asgoreFeet.alpha or 0
     local glow = math.min(3, 1 + math.floor(breath * 2))
     if not endingStarted and glow ~= lastEye then

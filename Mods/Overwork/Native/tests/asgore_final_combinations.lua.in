@@ -2,23 +2,15 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local encounterUpdate = Update
 local side = @final_side@
 local stopAt = "@final_stop@"
--- Arena-relative waypoints. The driver presses the same directional buttons as a player.
-local cues = {
-    {0, 20, 0}, {1.70, -68, -44}, {8.15, -68, 46}, {8.65, -110, 46},
-    {10, -70, 52}, {11.7, -22, 38}, {13.05, -100, -44}, {14.9, -38, -57},
-    {17.3, -102, -15}, {18.25, -105, 46}, {19.65, -40, 46}, {20.7, -90, 23},
-    {23.95, -90, -44}, {24.1, -28, 0}, {26.1, -80, -45}, {27.22, -137, -12},
-    {28.52, -137, -49}, {29.65, -68, -32}, {32.66, -68, -15}, {33.15, -68, -59},
-    {35.05, -100, -59}, {36.1, -68, 15}, {40, -89, 39}, {41.35, -125, -15}, {42.35, -47, -58},
-    {43.66, -12, -55}, {44.75, -66, -24}, {45.8, -66, 77}, {46.94, 60, -69},
-    {49.1, -81, -42}
-}
-local index, watched, observed = 1, {}, {}
-local slowMovement = false
+local tridentRoutes = (function()
+@ASGORE_FIRST_TRIDENT_ROUTES@
+end)()
+local watched, observed = {}, {}
+local drive
 local initialHP, originX, originY, originalColor
-local igniteAt, firstLap, secondLap = 54.64, 5.20, 4.55
+local igniteAt, firstLap = 54.64, 5.20
 local previousAngle, travelled = nil, 0
-local shotCount, launches, warnedAt = 0, 0, -100
+local launches = 0
 local fastLaunches, lastFastLaunch = 0, nil
 local firstVent, lastVent = {}, {}
 local samples = {
@@ -28,10 +20,6 @@ local samples = {
     ["asgore_phase1/attack/forge/basalt"] = "slab",
     ["asgore_phase1/attack/forge/gust"] = "wind"
 }
-
-local function steer(key, down)
-    rawset(Input, key, down and 2 or 0)
-end
 
 function Update()
     rawset(Input, "Menu", GetCurrentState() == "ENEMYDIALOGUE" and 1 or 0)
@@ -55,14 +43,11 @@ function Update()
         return
     end
     if state ~= "DEFENDING" or not Wave[1] then return end
-    -- Hold the precision-movement button through the fire walls and ricochets.
-    local slow = Time.wave < 44
-    rawset(Input, "Cancel", slow and (slowMovement and 2 or 1) or (slowMovement and -1 or 0))
-    slowMovement = slow
     if not initialHP then
         initialHP, originX, originY = Player.hp, Arena.currentx, Arena.currenty
         originalColor = Player.sprite.color32
         local wave = Wave[1]
+        drive = tridentRoutes.start("final", attackTier, wave, false, side, stopAt)
         local hit = wave.OnHit
         wave.OnHit = function(p)
             local kind = p.GetVar("type")
@@ -77,9 +62,8 @@ function Update()
         wave.CreateProjectile = function(image, x, y, layer)
             local p = create(image, x, y, layer)
             if image == "firebullet0" and Time.wave >= igniteAt then
-                shotCount, warnedAt = shotCount+1, Time.wave
                 local a = math.atan(Player.y-y, Player.x-x)
-                watched[#watched+1] = {p=p, name="lava", at=warnedAt, x=x, y=y, dx=math.cos(a), dy=math.sin(a)}
+                watched[#watched+1] = {p=p, name="lava", at=Time.wave, x=x, y=y, dx=math.cos(a), dy=math.sin(a)}
             elseif samples[image] then
                 if samples[image] == "plume" then assert(y < -75, "a flame appeared away from its vent") end
                 watched[#watched+1] = {p=p, name=samples[image]}
@@ -161,31 +145,12 @@ function Update()
         assert(math.abs(Arena.currentx - originX) < 0.1 and Arena.currenty == originY)
     end
     local t = Time.wave
-    while cues[index + 1] and t >= cues[index + 1][1] do index = index + 1 end
-    local x, y = cues[index][2] * side, cues[index][3]
     if t >= 46.65 and t < 46.94 and Player.y > 75 then observed.reachedCeiling = true end
-    if stopAt == "ceiling" and t >= 46.94 and t < 49.1 then y = 77 end
-    -- Both versions enter cover behind the same slab, then run around the hub.
-    if t >= 49.1 then x = -81 end
-    if t >= 53.04 and stopAt ~= "rock" then
-        local age = math.max(0, t-igniteAt)
-        local laps = math.min(1, age/firstLap) + math.max(0, math.min(1, (age-firstLap)/secondLap))
-        local angle = math.rad(-144) + (stopAt == "island" and 0 or 2*math.pi*laps)
-        local radius = 58
-        if stopAt == "" and t-warnedAt >= .22 and t-warnedAt < 1.18 then
-            -- Allow ordinary reaction time, then alternate inside/outside on successive shots.
-            radius = radius + (shotCount%2 == 1 and side or -side)*14
-        end
-        x, y = radius*math.cos(angle), radius*math.sin(angle)
-    end
+    drive()
     if t >= igniteAt then
         local angle = math.atan(Player.y, Player.x)
         if previousAngle then travelled = travelled + (angle-previousAngle+math.pi)%(2*math.pi)-math.pi end
         previousAngle = angle
     end
-    steer("Left", Player.x > x + 1)
-    steer("Right", Player.x < x - 1)
-    steer("Down", Player.y > y + 1)
-    steer("Up", Player.y < y - 1)
     if t > 45.7 and t < 46 and math.abs(Player.y+24) < 2 then observed.heldHeight = true end
 end

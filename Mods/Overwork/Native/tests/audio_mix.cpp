@@ -58,6 +58,10 @@ int main(int argc,char** argv) {
         playGameOverSound("heartbeatbreaker");
         run(L,"assert(not NewAudio.Exists('MusicPlaySound1')); NewAudio.StopAll()");
         check(sample()==warning,"breaking the soul must play the aliased one-shot at its original volume");
+        playGameOverMusic("mus_gameover",.901);
+        playGameOverSound("heartbeatbreaker");
+        stopGameOverAudio();
+        check(silent(sample()),"death music or heart sound survived the skip");
         enterMapMusic(true,"Audio/ASGORE_phase1.ogg");
         run(L,"assert(NewAudio.isStopped('src')); NewAudio.SetPlayTime('StaticKeptAudio',2)");
         enterMapMusic(true,"ASGORE_phase1");

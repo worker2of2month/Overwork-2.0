@@ -5,7 +5,7 @@ local settings = ({
     {pulses = 3, warning = 1.45, blast = 1.65, shelter = 11, aim = 0.52, speed = 190, shots = {0.05, 0.90}},
     {pulses = 4, warning = 1.25, blast = 2.45, shelter = 8, aim = 0.40, speed = 235, shots = {0, 0.82, 1.62}},
     {pulses = 4, warning = 1.12, blast = 2.45, shelter = 8, aim = 0.38, speed = 255, shots = {0, 0.65, 1.30, 1.95}},
-    {pulses = 5, warning = 1.00, blast = 2.60, shelter = 8, aim = 0.36, speed = 280, shots = {0, 0.58, 1.16, 1.74, 2.32}}
+    {pulses = 5, warning = 1.18, blast = 2.60, shelter = 12, aim = 0.54, speed = 240, shots = {0.14, 0.84, 1.54, 2.24}}
 })[tier]
 local width, height, band = 208, 144, 4
 local feet = Encounter.GetVar("asgoreFeet")

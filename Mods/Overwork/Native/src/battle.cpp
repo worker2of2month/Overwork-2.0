@@ -584,15 +584,6 @@ void animate(lua_State* L,Battle& s,Node& n,float time) {
     n.blankFrame=blank;
     applySpriteScale(L,s,n,n.scale);
 }
-int inputState(lua_State* L,const char* name) {
-    lua_getglobal(L,"Input");
-    int v=0;
-    if(lua_istable(L,-1) || lua_isuserdata(L,-1)) {
-        lua_getfield(L,-1,name); v=static_cast<int>(lua_tointeger(L,-1)); lua_pop(L,1);
-    }
-    lua_pop(L,1);
-    return v;
-}
 bool held(lua_State* L,const char* name) {
     int state=inputState(L,name);
     return state==1 || state==2;

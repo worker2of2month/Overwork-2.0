@@ -41,6 +41,13 @@ function Update()
                 return palm
             end
             if image == "bigfire" then shots.drops = shots.drops + 1 end
+            if tier == 5 and image == "firebullet0" and layer == "ArenaClipped"
+               and current.scriptname == "ASGORE_phase1_fireballs" then
+                local bullet = create(image, x, y, layer)
+                shots.stream = shots.stream or {}
+                shots.stream[#shots.stream + 1] = {bullet = bullet, side = y > 0 and "top" or "bottom"}
+                return bullet
+            end
             if image == "firebullet0" and layer == "ArenaRain" then shots.sparks = shots.sparks + 1 end
             return create(image, x, y, layer)
         end
@@ -50,6 +57,22 @@ function Update()
                 throws[#throws + 1] = x < Arena.currentx and "left" or "right"
             end
             return absolute(image, x, y, layer)
+        end
+    end
+    if shots.stream then
+        local top, bottom = false, false
+        for i = #shots.stream, 1, -1 do
+            local entry = shots.stream[i]
+            if not entry.bullet.isactive then
+                table.remove(shots.stream, i)
+            elseif math.abs(entry.bullet.y) <= Arena.height / 2 + 8 then
+                if entry.side == "top" then top = true else bottom = true end
+            end
+        end
+        assert(not (top and bottom), "opposing streams crossed inside the arena")
+        if top or bottom then
+            shots.sawTop = shots.sawTop or top
+            shots.sawBottom = shots.sawBottom or bottom
         end
     end
     local offset = math.abs(Arena.currentx - startX)
@@ -80,6 +103,7 @@ function DefenseEnding()
     if current.scriptname == "ASGORE_phase1_fireballs" then
         assert(shots.drops == ({8, 10, 16, 18, 21})[tier])
         assert(shots.sparks == 8 * shots.drops)
+        if tier == 5 then assert(shots.sawTop and shots.sawBottom, "both streams must reach the arena") end
     elseif current.scriptname == "ASGORE_phase1_tridentswing_2" then
         assert(flashes == ({3, 4, 4, 5, 6})[tier])
         assert(current.fireballsSpeed == ({1.25, 2.15, 2.50, 2.78, 3.05})[tier])

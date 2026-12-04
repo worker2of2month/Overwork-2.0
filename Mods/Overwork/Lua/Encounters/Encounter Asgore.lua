@@ -287,6 +287,11 @@ function IgnitePlayer()
     if not nextBurnTick then nextBurnTick = Time.time + 1 end
 end
 
+local function burnDamageLeft(ticks)
+    if magic.armorPhases > 0 then return math.ceil(ticks / 2) end
+    return ticks
+end
+
 local function updateBurn()
     if not isBurning() then return end
     if Player.hp <= 1 or Player.debugInvincible then
@@ -303,9 +308,10 @@ local function updateBurn()
     local elapsed = Time.time - nextBurnTick + 1e-9
     if elapsed >= 0 then
         local ticks = math.min(burnTicksLeft, 1 + math.floor(elapsed))
+        local damage = burnDamageLeft(burnTicksLeft) - burnDamageLeft(burnTicksLeft - ticks)
         burnTicksLeft = burnTicksLeft - ticks
         nextBurnTick = nextBurnTick + ticks
-        Player.hp = math.max(1, Player.hp - ticks)
+        if damage > 0 then Player.hp = math.max(1, Player.hp - damage) end
         if Player.hp == 1 then extinguishPlayer()
         elseif burnTicksLeft == 0 then nextBurnTick = nil end
     end
@@ -356,7 +362,7 @@ local function updateStatusBar()
     local width = bar.width * bar.xscale
     local health = math.min(Player.hp, Player.maxhp)
     local healthEnd = hpBoundary(health)
-    local safeHealth = math.max(1, Player.hp - burnTicksLeft - pendingBurn)
+    local safeHealth = math.max(1, Player.hp - burnDamageLeft(burnTicksLeft + pendingBurn))
     local safeEnd = healthEnd
     if safeHealth < health then
         -- Even a single remaining tick needs one visible column on the 46px bar.

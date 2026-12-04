@@ -146,7 +146,6 @@ end
 local function releaseThrow()
     local startX = Arena.currentx - direction * (Arena.currentwidth / 2 + 20)
     bullet = CreateProjectileAbs("asgore_phase1/attack/trident_attack", startX, warning.absy, "ArenaClipped")
-    bullet.sprite.Set("asgore_phase1/attack/forge/throw_tempered")
     bullet.sprite.Scale(tridentScale, tridentScale)
     bullet.sprite.SetPivot(1, 47.5 / bullet.sprite.height)
     bullet.sprite.rotation = direction == 1 and 0 or 180

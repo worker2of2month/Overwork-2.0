@@ -9,10 +9,9 @@ local reach = ({156, 156, 168, 168, 180})[tier]
 local travel = 17 + 2 * tier
 local windup = 1.15 - 0.07 * tier
 local sweep = 3.8
-local ringCount = ({1, 2, 2, 3, 3})[tier]
-local ringBeats = {0.08, 1.00, 1.78}
-local ringWarning = ({1.10, 0.82, 0.75, 0.66, 0.58})[tier]
-local embers, hub, turnSign, startX, nextRing, firstRingX
+local ringAt = windup + 0.66
+local ringWarning = 1.30 - 0.04 * tier
+local embers, hub, turnSign, startX
 local linkFrames = {P.art .. "wheel_link0", P.art .. "wheel_link1", P.art .. "wheel_link2"}
 local fireballFrames = {"firebullet0", "firebullet1"}
 local fireballs
@@ -65,7 +64,6 @@ local function begin(round)
     turnSign.sprite.Scale(round % 2 == 1 and -1 or 1, 1)
     embers = {}
     fireballs = {}
-    nextRing = 1
     for arm = 1, spokes do
         local angle = (arm - 1) * 2 * math.pi / spokes + round * 0.45
         for radius = 12, reach, 12 do
@@ -111,21 +109,12 @@ local function tick(round, t, previous)
         ember.flame.sprite.alpha = alpha
         if hot and previous < windup then ember.flame.SetVar("type", "stream") end
     end
-    if nextRing <= ringCount and age >= ringBeats[nextRing] then
-        local x
-        if nextRing == 1 then
-            firstRingX = math.max(-76, math.min(76, Player.x))
-            x = firstRingX
-        elseif nextRing == 2 then
-            x = firstRingX >= 0 and -48 or 48
-        else
-            x = pivotX
-        end
-        -- Alternating openings face down toward the roomier half of the box.
-        local gapAngle = x > 0 and -132 or -48
+    if previous < ringAt and t >= ringAt then
+        -- One outer lane per sweep. Leave the space around the moving axle
+        -- open for following the spokes, with the break in the ring facing in.
         local radius = 19 + tier
-        rings.drop(x, radius + 3, 103 + 9 * tier, radius, gapAngle, 71 - 3 * tier, ringWarning)
-        nextRing = nextRing + 1
+        rings.drop(-76 * direction, radius + 3, 94 + 5 * tier, radius,
+                   -90 + direction * 38, 84 - tier, ringWarning)
     end
     rings.update()
     local first = windup + 0.18

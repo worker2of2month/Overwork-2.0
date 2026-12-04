@@ -131,6 +131,25 @@ void openText(lua_State *L,Death &d) {
 void centered(Texture2D t,float x,float y,Color tint) {
     if(t.id) DrawTexture(t,int(std::round(x-t.width*.5f)),int(std::round(y-t.height*.5f)),tint);
 }
+bool battleRevivalRequested(lua_State* L) {
+    lua_getglobal(L,"revive");
+    bool revive=lua_toboolean(L,-1);
+    lua_pop(L,1);
+    return revive;
+}
+bool finishScreen(lua_State* L,Death& d,bool skipped) {
+    if(d.text!=LUA_NOREF) {
+        lua_rawgeti(L,LUA_REGISTRYINDEX,d.text);
+        lua_getfield(L,-1,"Remove");call(L,0);lua_pop(L,1);
+        luaL_unref(L,LUA_REGISTRYINDEX,d.text);d.text=LUA_NOREF;
+    }
+    stopGameOverAudio();
+    if(!d.revive) {audioMethod(L,"NewAudio","StopAll");call(L,0);}
+    d.active=false;
+    d.musicVolume=1;
+    d.returnFade=d.revive && !skipped ? 1 : 0;
+    return true;
+}
 } // namespace
 
 void startOverworldDeathScreen(lua_State *L,double x,double y,
@@ -163,6 +182,11 @@ bool finishBattleRevival(lua_State* L) {
 bool stepDeathScreen(lua_State *L,double dt) {
     auto *d=get(L);
     if(!d || !d->active) return false;
+    if(inputState(L,"Menu")==1) {
+        if(d->battle && d->time<1) d->revive=battleRevivalRequested(L);
+        if(d->revive && d->time<5) setSoulAlpha(L,1);
+        return finishScreen(L,*d,true);
+    }
     double prior=d->time;
     d->time+=std::max(0.,dt);
     auto crossed=[&](double t) {return prior<t && d->time>=t;};
@@ -170,7 +194,7 @@ bool stepDeathScreen(lua_State *L,double dt) {
         playGameOverSound("heartbeatbreaker");
         if(d->battle) {
             setSoulAlpha(L,0);
-            lua_getglobal(L,"revive");d->revive=lua_toboolean(L,-1);lua_pop(L,1);
+            d->revive=battleRevivalRequested(L);
         }
     }
     if(d->revive) {
@@ -194,11 +218,7 @@ bool stepDeathScreen(lua_State *L,double dt) {
     d->fade+=dt;
     if(!d->revive && d->fade>=2) fadeGameOverMusic(d->musicVolume-(d->fade-2));
     if(d->fade<3.) return false;
-    if(!d->revive) {audioMethod(L,"NewAudio","StopAll");call(L,0);}
-    d->active=false;
-    d->musicVolume=1;
-    if(d->revive) d->returnFade=1;
-    return true;
+    return finishScreen(L,*d,false);
 }
 void advanceRevivalFade(lua_State* L,double dt) {
     if(auto* d=get(L)) d->returnFade=std::max(0.,d->returnFade-dt*.5);
@@ -228,5 +248,6 @@ void drawDeathScreen(lua_State *L,void (*drawSprite)(const BattleSpriteView&)) {
         }
     }
     if(d->text!=LUA_NOREF) drawOnlyText(L,d->text);
+    drawCaptionFont(L,uiText("C - Skip","C - Пропустить"),16,450,16,"uidialog",GRAY);
     if(d->revive && d->fade>=0) DrawRectangle(0,0,640,480,Fade(WHITE,float(std::clamp(d->fade*.5,0.,1.))));
 }
