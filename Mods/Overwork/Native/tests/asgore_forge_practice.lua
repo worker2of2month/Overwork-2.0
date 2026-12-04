@@ -5,6 +5,7 @@ local tier, current = 1, nil
 local pieces, warnedAt, armedAt, previousLead
 local name
 local wheelShots, thrusts, lastGuide
+local attackWarnings, longestLead, ringTip, ringCrossed
 
 function EnemyDialogueEnding()
     choose()
@@ -13,6 +14,7 @@ function EnemyDialogueEnding()
     assert(enemies[1].exhausted == (name == "ASGORE_phase1_kiln" or name == "ASGORE_phase1_vise"))
     current, pieces, warnedAt, armedAt = nil, {}, nil, nil
     wheelShots, thrusts, lastGuide = {}, {}, nil
+    attackWarnings, longestLead, ringTip, ringCrossed = {}, 0, nil, false
 end
 
 function Update()
@@ -29,6 +31,11 @@ function Update()
         local create = wave.CreateProjectile
         wave.CreateProjectile = function(image, x, y, ...)
             local p = create(image, x, y, ...)
+            if image == "asgore_phase1/attack/forge/wheel_axle" or image == "asgore_phase1/attack/forge/starburst_shell0" then
+                attackWarnings[#attackWarnings + 1] = {p = p, at = Time.wave}
+            elseif image == "asgore_phase1/attack/forge/falling_ring_tip" and not ringTip then
+                ringTip = {p = p, x = x, y = y, at = Time.wave}
+            end
             if name == "ASGORE_phase1_firewheel" and image == "firebullet0" then
                 wheelShots[#wheelShots + 1] = {p = p, x = x, y = y, warning = Time.wave}
             elseif name == "ASGORE_phase1_kiln" then
@@ -40,8 +47,27 @@ function Update()
                     lastGuide = nil
                 end
             end
-            if not armedAt then pieces[#pieces + 1] = p end
+            if not armedAt and (name == "ASGORE_phase1_kiln" or name == "ASGORE_phase1_vise") then
+                pieces[#pieces + 1] = p
+            end
             return p
+        end
+    end
+    -- Simultaneous rings and fireballs have their own cues. Time the actual
+    -- shell detonation / wheel ignition from that object's first appearance.
+    for i = #attackWarnings, 1, -1 do
+        local warning = attackWarnings[i]
+        if not warning.p.isactive or warning.p.GetVar("type") == "stream" then
+            longestLead = math.max(longestLead, Time.wave - warning.at)
+            table.remove(attackWarnings, i)
+        end
+    end
+    if ringTip and ringTip.p.isactive then
+        if ringTip.p.GetVar("type") then
+            assert(Time.wave - ringTip.at >= 0.5 and math.abs(ringTip.p.x - ringTip.x) < 0.01)
+            if ringTip.p.y < -10 then ringCrossed = true end
+        else
+            assert(math.abs(ringTip.p.y - ringTip.y) < 0.01, "ring moved during its warning")
         end
     end
     if not armedAt then
@@ -77,8 +103,13 @@ function Update()
 end
 
 function DefenseEnding()
-    assert(warnedAt and armedAt, "missing warning or live hazard")
-    local lead = armedAt - warnedAt
+    local lead = longestLead
+    if name == "ASGORE_phase1_starburst" or name == "ASGORE_phase1_firewheel" then
+        assert(ringCrossed, "missing descending fire ring")
+    else
+        assert(warnedAt and armedAt, "missing warning or live hazard")
+        lead = armedAt - warnedAt
+    end
     assert(lead > 0.6 and (not previousLead or lead < previousLead), "incorrect windup for tier " .. tier)
     if name == "ASGORE_phase1_firewheel" then
         assert(#wheelShots == ({0, 0, 0, 3, 6})[tier], "wrong fireball count on tier " .. tier)

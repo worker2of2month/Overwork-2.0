@@ -58,7 +58,7 @@ end
 local function begin(round)
     bursts = {aimBurst(round, false)}
     local side = round % 2 == 1 and -1 or 1
-    local x = clamp(Player.x + side * (34 - 4 * tier), 82)
+    local x = clamp(Player.x + side * (round % 3 == 1 and 58 or 34 - 4 * tier), 82)
     dropRing(x, x > 0 and -1 or 1)
 end
 
@@ -123,7 +123,12 @@ local function tick(round, t, previous)
     rings.update()
 end
 
-Update = P.play(4 + tier, echoAt + echoFuse + (beats - 1) * beatInterval + 206 / (speed * 1.15), begin, tick)
+local play = P.play(4 + tier, echoAt + echoFuse + (beats - 1) * beatInterval + 206 / (speed * 1.15), begin, tick)
+local entry = 0
+function Update()
+    entry = entry + Time.dt
+    if entry >= 0.10 then play() end
+end
 function EndingWave()
     rings.clear()
     P.clear()

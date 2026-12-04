@@ -129,15 +129,19 @@ local function steerTo(x, y)
     if math.abs(Player.y - y) > 2 then key(Player.y < y and "Up" or "Down", 2) end
 end
 
-local hub, spoke
+local hub, spoke, wheelShots
 local function dodgeWheel(wave)
     if age == 1 then
-        hub, spoke = nil, nil
+        hub, spoke, wheelShots = nil, nil, {}
         local create = wave.CreateProjectile
         wave.CreateProjectile = function(image, ...)
             local p = create(image, ...)
             if image == "asgore_phase1/attack/forge/wheel_axle" then hub, spoke = p, nil
-            elseif image == "asgore_phase1/attack/forge/wheel_link0" and not spoke then spoke = p end
+            elseif image == "asgore_phase1/attack/forge/wheel_link0" and not spoke then spoke = p
+            elseif image == "asgore_phase1/attack/forge/falling_ring0"
+                or image == "asgore_phase1/attack/forge/falling_ring_tip" or image == "firebullet0" then
+                wheelShots[#wheelShots + 1] = {p = p, x = p.x, y = p.y}
+            end
             return p
         end
     end
@@ -147,30 +151,75 @@ local function dodgeWheel(wave)
     local arm = math.atan(spoke.y - hub.y, spoke.x - hub.x)
     local player = math.atan(Player.y - hub.y, Player.x - hub.x)
     local angle = arm + (math.floor((player - arm) / step) + 0.5) * step
-    steerTo(hub.x + 43 * math.cos(angle), hub.y + 43 * math.sin(angle))
-end
-
-local rays
-local function dodgeStarburst(wave)
-    if age == 1 then
-        rays, targetX, targetY = {}, 60, 35
-        local create = wave.CreateProjectile
-        wave.CreateProjectile = function(image, x, y, ...)
-            if image == "asgore_phase1/attack/forge/starburst_ray" then rays[#rays + 1] = {x = x, y = y} end
-            return create(image, x, y, ...)
+    -- Slide in or out within that sector when a hoop or a cross-shot is approaching.
+    for i = #wheelShots, 1, -1 do
+        local shot = wheelShots[i]
+        if not shot.p.isactive then table.remove(wheelShots, i)
+        else
+            local x, y = shot.p.x, shot.p.y
+            shot.aheadX, shot.aheadY = x + (x - shot.x) * 13, y + (y - shot.y) * 13
+            shot.x, shot.y = x, y
         end
     end
-    if #rays > 1 then
+    local best, targetX, targetY = -math.huge
+    for radius = 27, 59, 8 do
+        local x, y = hub.x + radius * math.cos(angle), hub.y + radius * math.sin(angle)
+        local clear = 32
+        for _, shot in ipairs(wheelShots) do
+            clear = math.min(clear, math.sqrt((x - shot.aheadX)^2 + (y - shot.aheadY)^2))
+        end
+        local score = clear - 0.18 * math.abs(radius - 43)
+        if score > best then best, targetX, targetY = score, x, y end
+    end
+    steerTo(targetX, targetY)
+end
+
+local rays, fallingRings, latestShard
+local function dodgeStarburst(wave)
+    if age == 1 then
+        rays, fallingRings, latestShard, targetX, targetY = {}, {}, nil, Player.x, Player.y
+        local create = wave.CreateProjectile
+        local tip
+        wave.CreateProjectile = function(image, x, y, ...)
+            local p = create(image, x, y, ...)
+            if image == "asgore_phase1/attack/forge/starburst_ray" then rays[#rays + 1] = {x = x, y = y} end
+            if image == "asgore_phase1/attack/forge/starburst_shard0" then latestShard = {p = p, x = x, y = y} end
+            if image == "asgore_phase1/attack/forge/falling_ring_tip" then tip = p end
+            if image == "asgore_phase1/attack/forge/falling_ring_warning" then
+                fallingRings[#fallingRings + 1] = {x = x, tip = tip}
+            end
+            return p
+        end
+    end
+    local clear = true
+    if latestShard and latestShard.p.isactive then
+        -- Wait for the previous spokes to pass the soul before changing sectors.
+        local s = latestShard
+        local front = (s.p.x - s.x)^2 + (s.p.y - s.y)^2
+        local reach = math.sqrt((Player.x - s.x)^2 + (Player.y - s.y)^2) + 10
+        clear = front >= reach^2
+    end
+    if #rays > 1 and clear then
         local x, y = 0, 0
         for _, ray in ipairs(rays) do x, y = x + ray.x, y + ray.y end
         x, y = x / #rays, y / #rays
-        -- Pick the gap that leaves the most room to step away from the blast.
+        -- Choose an open sector that can be reached without crossing a descending rim.
         local best = -math.huge
         for _, ray in ipairs(rays) do
             local angle = math.atan(ray.y - y, ray.x - x) + math.pi / #rays
-            local tx, ty = x + 53 * math.cos(angle), y + 53 * math.sin(angle)
-            local room = math.min(Arena.width / 2 - math.abs(tx), Arena.height / 2 - math.abs(ty))
-            if room > best then best, targetX, targetY = room, tx, ty end
+            for radius = 48, 80, 8 do
+                local tx, ty = x + radius * math.cos(angle), y + radius * math.sin(angle)
+                local room = math.min(Arena.width / 2 - math.abs(tx), Arena.height / 2 - math.abs(ty))
+                if room >= 8 then
+                    local safety = 42
+                    for _, ring in ipairs(fallingRings) do
+                        if ring.tip.isactive then safety = math.min(safety, math.abs(tx - ring.x)) end
+                    end
+                    local walk = math.sqrt((Player.x - tx)^2 + (Player.y - ty)^2)
+                    local score = safety - 0.45 * walk
+                    if score > best then best, targetX, targetY = score, tx, ty end
+                end
+            end
         end
         rays = {}
     end

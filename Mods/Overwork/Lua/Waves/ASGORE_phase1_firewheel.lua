@@ -10,7 +10,8 @@ local travel = 17 + 2 * tier
 local windup = 1.15 - 0.07 * tier
 local sweep = 3.8
 local ringCount = ({1, 2, 2, 3, 3})[tier]
-local ringBeats = {0.08, 1.12, 1.97}
+local ringBeats = {0.08, 1.00, 1.78}
+local ringWarning = ({1.10, 0.82, 0.75, 0.66, 0.58})[tier]
 local embers, hub, turnSign, startX, nextRing, firstRingX
 local linkFrames = {P.art .. "wheel_link0", P.art .. "wheel_link1", P.art .. "wheel_link2"}
 local fireballFrames = {"firebullet0", "firebullet1"}
@@ -123,7 +124,7 @@ local function tick(round, t, previous)
         -- Alternating openings face down toward the roomier half of the box.
         local gapAngle = x > 0 and -132 or -48
         local radius = 19 + tier
-        rings.drop(x, radius + 3, 103 + 9 * tier, radius, gapAngle, 71 - 3 * tier, 0.72 - 0.035 * tier)
+        rings.drop(x, radius + 3, 103 + 9 * tier, radius, gapAngle, 71 - 3 * tier, ringWarning)
         nextRing = nextRing + 1
     end
     rings.update()
