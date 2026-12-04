@@ -343,19 +343,28 @@ local function vents(offset)
     for i = -2, 2 do
         local x = offset + i * 56
         if math.abs(x) < 134 then
-            -- Every other vent opens in the ceiling, facing its neighbours.
+            -- The ceiling vents rake the spaces between the floor jets.
             local dir = repeatedDuet == "vents" and i % 2 ~= 0 and -1 or 1
+            local shift = dir < 0 and (x > 0 and -26 or 26) or 0
+            local vx = shift * 143 / 134
             bud(x, -66 * dir, 0.90)
-            line(x, false, 0.90)
+            if dir < 0 then
+                local guide = place("px", x+shift/2, 0, 0, 0.90)
+                guide.p.sprite.Scale(math.sqrt(134^2 + shift^2), 2)
+                guide.p.sprite.rotation = math.deg(math.atan(-134, shift))
+                guide.p.sprite.color32, guide.pulse = gold, true
+            else
+                line(x, false, 0.90)
+            end
             for bead = 0, 4 do
-                local o = shot("thorn", x, -67 * dir, 0, 143 * dir, 0.90 + bead * 0.15, 1.08)
-                if dir < 0 then o.p.sprite.rotation = 180 end
+                local o = shot("thorn", x, -67 * dir, vx, 143 * dir, 0.90 + bead * 0.15, 1.08)
+                if dir < 0 then o.p.sprite.rotation = math.deg(math.atan(-143, vx)) - 90 end
                 if breach then o.p.sprite.Scale(0.65, 0.80) end
             end
             if not breach then
                 -- Alternate inward and outward pairs: one lane closes as its neighbour opens.
                 local side = i % 2 == 0 and 1 or -1
-                local o = seed(x + 7 * side, -58 * dir, (10 + 2 * tier) * side, 118 * dir, 1.07, 1.15)
+                local o = seed(x + 7 * side, -58 * dir, (10 + 2 * tier) * side + shift*118/134, 118 * dir, 1.07, 1.15)
                 o.p.sprite.color32 = gold
             end
         end

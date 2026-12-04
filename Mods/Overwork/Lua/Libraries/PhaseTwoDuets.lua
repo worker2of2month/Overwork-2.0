@@ -6,14 +6,13 @@ local function aimX(a) return a.clamp(Player.x, -129, 129) end
 local function aimY(a) return a.clamp(Player.y, -63, 63) end
 
 function duets.roots(a, kingFirst, secondLap)
-    local function lastRow(horizontal)
-        a.root(horizontal, horizontal and aimY(a) or aimX(a))
+    local function fork(horizontal, lane)
+        a.root(horizontal, lane)
         if secondLap then
             -- The first dodge picks the position of the perpendicular row.
             a.wait(0.52)
             a.root(not horizontal, horizontal and aimX(a) or aimY(a))
         end
-        a.wait(horizontal and 1.76 or 1.72)
     end
     if kingFirst then
         local tooth = aimX(a)
@@ -23,7 +22,7 @@ function duets.roots(a, kingFirst, secondLap)
         a.tunnel(-128, tooth, 1.15)
         a.wait(1.25)
         a.surface(tooth, 1.5)
-        a.root(false, tooth)
+        fork(false, tooth)
         a.wait(0.70)
         a.crossfire()
         a.wait(0.92)
@@ -41,10 +40,11 @@ function duets.roots(a, kingFirst, secondLap)
         a.wait(1.60)
         a.cue("flower", 1.76)
         a.hint("roots")
-        lastRow(true)
+        fork(true, aimY(a))
+        a.wait(1.76)
     else
         local bed = aimX(a)
-        a.root(false, bed)
+        fork(false, bed)
         a.wait(0.96)
         a.root(true, aimY(a))
         a.wait(0.68)
@@ -66,7 +66,8 @@ function duets.roots(a, kingFirst, secondLap)
         a.wait(1.65)
         a.cue("flower", 1.72)
         a.hint("roots")
-        lastRow(false)
+        fork(false, aimX(a))
+        a.wait(1.72)
     end
 end
 
