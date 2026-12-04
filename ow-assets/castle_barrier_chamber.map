@@ -1,5 +1,6 @@
-map "SmallShock" "Overwork" 1 1
-bounds 2832 3640
+map "mus_toomuch" "Overwork" 1 1
+bounds 1652 2220
+camera-bounds -1180 0 1652 2220
 entry 64 104 6
 animator "Player" 0 "StopDown" ""
 clip "Player" "StopDown" 1 1 "FriskUT/1"
@@ -10,28 +11,28 @@ clip "Player" "MovingDown" 0.13 4 "FriskUT/0" "FriskUT/1" "FriskUT/2" "FriskUT/3
 clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7"
 clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
 clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
-image "Open terrace and cave road" "castle_depths/barrier_cave_trail.png" 0 0 1616 1720 0 0 -3
-image "Northern audience hall" "castle_depths/barrier_audience_hall.png" 0 2400 2832 1240 0 0 -3
-image "Private western entrance" "castle_depths/barrier_kings_gate.png" 546 2628 2260 678 0 0 -1
-image "Western arch stonework" "castle_depths/barrier_kings_gate_front.png" 634 3126 198 180 0 0 0 "" 0
-image "Hall pier 1 shadow" "castle_depths/barrier_hall_pier_shadow.png" 980 2782 130 38 0.5 0 -1
-image "Hall pier 1" "castle_depths/barrier_hall_pier.png" 980 2794 130 232 0.5 0 0 "" 0
-image "Hall pier 2 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1114 3146 130 38 0.5 0 -1
-image "Hall pier 2" "castle_depths/barrier_hall_pier.png" 1114 3158 130 232 0.5 0 0 "" 0
-image "Hall pier 3 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1338 3210 130 38 0.5 0 -1
-image "Hall pier 3" "castle_depths/barrier_hall_pier.png" 1338 3222 130 232 0.5 0 0 "" 0
-image "Hall pier 4 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1868 3210 130 38 0.5 0 -1
-image "Hall pier 4" "castle_depths/barrier_hall_pier.png" 1868 3222 130 232 0.5 0 0 "" 0
-image "Hall pier 5 shadow" "castle_depths/barrier_hall_pier_shadow.png" 2202 3146 130 38 0.5 0 -1
-image "Hall pier 5" "castle_depths/barrier_hall_pier.png" 2202 3158 130 232 0.5 0 0 "" 0
-image "Hall pier 6 shadow" "castle_depths/barrier_hall_pier_shadow.png" 2382 2782 130 38 0.5 0 -1
-image "Hall pier 6" "castle_depths/barrier_hall_pier.png" 2382 2794 130 232 0.5 0 0 "" 0
-image "Hall pier 7 shadow" "castle_depths/barrier_hall_pier_shadow.png" 2552 2966 130 38 0.5 0 -1
-image "Hall pier 7" "castle_depths/barrier_hall_pier.png" 2552 2978 130 232 0.5 0 0 "" 0
-image "Hall pier 8 shadow" "castle_depths/barrier_hall_pier_shadow.png" 2084 2682 130 38 0.5 0 -1
-image "Hall pier 8" "castle_depths/barrier_hall_pier.png" 2084 2694 130 232 0.5 0 0 "" 0
-image "Hall pier 9 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1498 2682 130 38 0.5 0 -1
-image "Hall pier 9" "castle_depths/barrier_hall_pier.png" 1498 2694 130 232 0.5 0 0 "" 0
+image "Open terrace and cave road" "castle_depths/barrier_cave_trail.png" 0 0 1616 1720 0 0 -4
+image "Northern audience hall" "castle_depths/barrier_audience_hall.png" -1180 980 2832 1240 0 0 -3
+image "Private western entrance" "castle_depths/barrier_kings_gate.png" -634 1208 2260 678 0 0 -1
+image "Western arch stonework" "castle_depths/barrier_kings_gate_front.png" -546 1706 198 180 0 0 0 "" 0
+image "Hall pier 1 shadow" "castle_depths/barrier_hall_pier_shadow.png" -200 1362 130 38 0.5 0 -1
+image "Hall pier 1" "castle_depths/barrier_hall_pier.png" -200 1374 130 232 0.5 0 0 "" 0
+image "Hall pier 2 shadow" "castle_depths/barrier_hall_pier_shadow.png" -66 1726 130 38 0.5 0 -1
+image "Hall pier 2" "castle_depths/barrier_hall_pier.png" -66 1738 130 232 0.5 0 0 "" 0
+image "Hall pier 3 shadow" "castle_depths/barrier_hall_pier_shadow.png" 158 1790 130 38 0.5 0 -1
+image "Hall pier 3" "castle_depths/barrier_hall_pier.png" 158 1802 130 232 0.5 0 0 "" 0
+image "Hall pier 4 shadow" "castle_depths/barrier_hall_pier_shadow.png" 688 1790 130 38 0.5 0 -1
+image "Hall pier 4" "castle_depths/barrier_hall_pier.png" 688 1802 130 232 0.5 0 0 "" 0
+image "Hall pier 5 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1022 1726 130 38 0.5 0 -1
+image "Hall pier 5" "castle_depths/barrier_hall_pier.png" 1022 1738 130 232 0.5 0 0 "" 0
+image "Hall pier 6 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1202 1362 130 38 0.5 0 -1
+image "Hall pier 6" "castle_depths/barrier_hall_pier.png" 1202 1374 130 232 0.5 0 0 "" 0
+image "Hall pier 7 shadow" "castle_depths/barrier_hall_pier_shadow.png" 1372 1546 130 38 0.5 0 -1
+image "Hall pier 7" "castle_depths/barrier_hall_pier.png" 1372 1558 130 232 0.5 0 0 "" 0
+image "Hall pier 8 shadow" "castle_depths/barrier_hall_pier_shadow.png" 904 1262 130 38 0.5 0 -1
+image "Hall pier 8" "castle_depths/barrier_hall_pier.png" 904 1274 130 232 0.5 0 0 "" 0
+image "Hall pier 9 shadow" "castle_depths/barrier_hall_pier_shadow.png" 318 1262 130 38 0.5 0 -1
+image "Hall pier 9" "castle_depths/barrier_hall_pier.png" 318 1274 130 232 0.5 0 0 "" 0
 image "Low cave vaults" "castle_depths/barrier_cave_vaults.png" 0 0 1616 1720 0 0 1
 image "Limestone stair threshold" "castle_depths/barrier_stair_threshold.png" 1132 1114 160 136 0 0 -1
 actor "TerraceVista" "CaveTerraceVista" 415 494 1 0 2 0 0 1 3 4
@@ -53,17 +54,6 @@ image "lit_lamp 4" "castle_depths/lit_lamp.png" 518 240 18 44 0 0 -2 "" 0
 actor "lit_lamp 4" "none" 527 240 1 0 0 0
 animator "lit_lamp 4" 0 "Fire" "Fire"
 clip "lit_lamp 4" "Fire" 0.105 10 "Overworld/Brazier/09" "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03" "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08"
-wall 1137 1388 1160 1375
-wall 1160 1375 1228 1375
-wall 1228 1375 1264 1363
-wall 1264 1363 1276 1363
-wall 1276 1363 1320 1375
-wall 1320 1375 1362 1359
-wall 1362 1359 1385 1314
-wall 1385 1314 1389 1256
-wall 1389 1256 1361 1208
-wall 1361 1208 1314 1185
-wall 1314 1185 1281 1148
 wall 1281 1148 1287 1088
 wall 1287 1088 1269 1046
 wall 1269 1046 1267 994
@@ -235,219 +225,230 @@ wall 1139 1020 1154 1015
 wall 1154 1015 1155 1028
 wall 1155 1028 1147 1074
 wall 1147 1074 1163 1116
-wall 1163 1116 1165 1178
-wall 1165 1178 1126 1213
-wall 1126 1213 1074 1223
-wall 1074 1223 1043 1270
-wall 1043 1270 1047 1316
-wall 1047 1316 1081 1364
-wall 1081 1364 1088 1369
-wall 1088 1369 1137 1388
-wall 1635 3302 1734 3297
-wall 1734 3297 1736 3295
-wall 1736 3295 1846 3295
-wall 1846 3295 1848 3297
-wall 1848 3297 1924 3297
-wall 1924 3297 1926 3299
-wall 1926 3299 2088 3299
-wall 2088 3299 2090 3297
-wall 2090 3297 2252 3295
-wall 2252 3295 2270 3291
-wall 2270 3291 2500 3265
-wall 2500 3265 2576 3225
-wall 2576 3225 2631 3160
-wall 2631 3160 2631 3046
-wall 2631 3046 2666 3045
-wall 2666 3045 2668 3047
-wall 2668 3047 2715 3042
-wall 2715 3042 2715 2962
-wall 2715 2962 2670 2961
-wall 2670 2961 2668 2959
-wall 2668 2959 2646 2965
-wall 2646 2965 2631 2966
-wall 2631 2966 2631 2884
-wall 2631 2884 2583 2802
-wall 2583 2802 2539 2768
-wall 2539 2768 2514 2709
-wall 2514 2709 2384 2693
-wall 2384 2693 2308 2645
-wall 2308 2645 2306 2647
-wall 2306 2647 2166 2649
-wall 2166 2649 2164 2651
-wall 2164 2651 2088 2651
-wall 2088 2651 1964 2623
-wall 1964 2623 1962 2625
-wall 1962 2625 1928 2625
-wall 1928 2625 1926 2627
-wall 1926 2627 1892 2627
-wall 1892 2627 1890 2629
-wall 1890 2629 1856 2629
-wall 1856 2629 1854 2631
-wall 1854 2631 1820 2631
-wall 1820 2631 1782 2635
-wall 1782 2635 1712 2637
-wall 1712 2637 1710 2639
-wall 1710 2639 1666 2639
-wall 1666 2639 1550 2617
-wall 1550 2617 1520 2621
-wall 1520 2621 1376 2629
-wall 1376 2629 1340 2583
-wall 1340 2583 1276 2577
-wall 1276 2577 1210 2567
-wall 1210 2567 1096 2587
-wall 1096 2587 1083 2632
-wall 1083 2632 1080 2635
-wall 1080 2635 1004 2635
-wall 1004 2635 1002 2633
-wall 1002 2633 950 2679
-wall 950 2679 846 2689
-wall 846 2689 794 2725
-wall 794 2725 791 2728
-wall 791 2728 791 2746
-wall 791 2746 793 2748
-wall 793 2748 795 2802
-wall 795 2802 761 2864
-wall 761 2864 767 2974
-wall 767 2974 741 3024
-wall 741 3024 739 3036
-wall 739 3036 722 3037
-wall 722 3037 676 3029
-wall 676 3029 612 3047
-wall 612 3047 554 3047
-wall 554 3047 527 3074
-wall 527 3074 527 3130
-wall 527 3130 560 3149
-wall 560 3149 602 3141
-wall 602 3141 605 3146
-wall 605 3146 611 3182
-wall 611 3182 642 3189
-wall 642 3189 649 3196
-wall 649 3196 649 3214
-wall 649 3214 684 3239
-wall 684 3239 700 3235
-wall 700 3235 728 3233
-wall 728 3233 753 3206
-wall 753 3206 761 3196
-wall 761 3196 767 3182
-wall 767 3182 770 3181
-wall 770 3181 814 3219
-wall 814 3219 904 3227
-wall 904 3227 962 3261
-wall 962 3261 1070 3285
-wall 1070 3285 1182 3269
-wall 1182 3269 1202 3269
-wall 1202 3269 1298 3297
-wall 1298 3297 1512 3297
-wall 1512 3297 1514 3299
-wall 1514 3299 1635 3302
-wall 947 2794 1005 2794
-wall 1005 2794 1025 2804
-wall 1025 2804 1025 2816
-wall 1025 2816 1003 2826
-wall 1003 2826 949 2826
-wall 949 2826 927 2816
-wall 927 2816 927 2804
-wall 927 2804 947 2794
+wall 1166 1150 1168 1204
+wall 1168 1204 1156 1243
+wall 1284 1283 1264 1214
+wall 1264 1214 1266 1174
+wall 1266 1174 1281 1148
+wall 1163 1116 1166 1150
+wall 455 1882 554 1877
+wall 554 1877 556 1875
+wall 556 1875 666 1875
+wall 666 1875 668 1877
+wall 668 1877 744 1877
+wall 744 1877 746 1879
+wall 746 1879 908 1879
+wall 908 1879 910 1877
+wall 910 1877 1072 1875
+wall 1072 1875 1090 1871
+wall 1090 1871 1320 1845
+wall 1320 1845 1396 1805
+wall 1396 1805 1451 1740
+wall 1451 1740 1451 1626
+wall 1451 1626 1486 1625
+wall 1486 1625 1488 1627
+wall 1488 1627 1535 1622
+wall 1535 1622 1535 1542
+wall 1535 1542 1490 1541
+wall 1490 1541 1488 1539
+wall 1488 1539 1466 1545
+wall 1466 1545 1451 1546
+wall 1451 1546 1451 1464
+wall 1451 1464 1403 1382
+wall 1403 1382 1359 1348
+wall 1359 1348 1334 1289
+wall 1334 1289 1284 1283
+wall 1156 1243 1128 1225
+wall 1128 1225 1126 1227
+wall 1126 1227 986 1229
+wall 986 1229 984 1231
+wall 984 1231 908 1231
+wall 908 1231 784 1203
+wall 784 1203 782 1205
+wall 782 1205 748 1205
+wall 748 1205 746 1207
+wall 746 1207 712 1207
+wall 712 1207 710 1209
+wall 710 1209 676 1209
+wall 676 1209 674 1211
+wall 674 1211 640 1211
+wall 640 1211 602 1215
+wall 602 1215 532 1217
+wall 532 1217 530 1219
+wall 530 1219 486 1219
+wall 486 1219 370 1197
+wall 370 1197 340 1201
+wall 340 1201 196 1209
+wall 196 1209 160 1163
+wall 160 1163 96 1157
+wall 96 1157 30 1147
+wall 30 1147 -84 1167
+wall -84 1167 -97 1212
+wall -97 1212 -100 1215
+wall -100 1215 -176 1215
+wall -176 1215 -178 1213
+wall -178 1213 -230 1259
+wall -230 1259 -334 1269
+wall -334 1269 -386 1305
+wall -386 1305 -389 1308
+wall -389 1308 -389 1326
+wall -389 1326 -387 1328
+wall -387 1328 -385 1382
+wall -385 1382 -419 1444
+wall -419 1444 -413 1554
+wall -413 1554 -439 1604
+wall -439 1604 -441 1616
+wall -441 1616 -458 1617
+wall -458 1617 -504 1609
+wall -504 1609 -568 1627
+wall -568 1627 -626 1627
+wall -626 1627 -653 1654
+wall -653 1654 -653 1710
+wall -653 1710 -620 1729
+wall -620 1729 -578 1721
+wall -578 1721 -575 1726
+wall -575 1726 -569 1762
+wall -569 1762 -538 1769
+wall -538 1769 -531 1776
+wall -531 1776 -531 1794
+wall -531 1794 -496 1819
+wall -496 1819 -480 1815
+wall -480 1815 -452 1813
+wall -452 1813 -427 1786
+wall -427 1786 -419 1776
+wall -419 1776 -413 1762
+wall -413 1762 -410 1761
+wall -410 1761 -366 1799
+wall -366 1799 -276 1807
+wall -276 1807 -218 1841
+wall -218 1841 -110 1865
+wall -110 1865 2 1849
+wall 2 1849 22 1849
+wall 22 1849 118 1877
+wall 118 1877 332 1877
+wall 332 1877 334 1879
+wall 334 1879 455 1882
+wall -233 1374 -175 1374
+wall -175 1374 -155 1384
+wall -155 1384 -155 1396
+wall -155 1396 -177 1406
+wall -177 1406 -231 1406
+wall -231 1406 -253 1396
+wall -253 1396 -253 1384
+wall -253 1384 -233 1374
+wall -99 1738 -41 1738
+wall -41 1738 -21 1748
+wall -21 1748 -21 1760
+wall -21 1760 -43 1770
+wall -43 1770 -97 1770
+wall -97 1770 -119 1760
+wall -119 1760 -119 1748
+wall -119 1748 -99 1738
+wall 125 1802 183 1802
+wall 183 1802 203 1812
+wall 203 1812 203 1824
+wall 203 1824 181 1834
+wall 181 1834 127 1834
+wall 127 1834 105 1824
+wall 105 1824 105 1812
+wall 105 1812 125 1802
+wall 655 1802 713 1802
+wall 713 1802 733 1812
+wall 733 1812 733 1824
+wall 733 1824 711 1834
+wall 711 1834 657 1834
+wall 657 1834 635 1824
+wall 635 1824 635 1812
+wall 635 1812 655 1802
+wall 989 1738 1047 1738
+wall 1047 1738 1067 1748
+wall 1067 1748 1067 1760
+wall 1067 1760 1045 1770
+wall 1045 1770 991 1770
+wall 991 1770 969 1760
+wall 969 1760 969 1748
+wall 969 1748 989 1738
+wall 1169 1374 1227 1374
+wall 1227 1374 1247 1384
+wall 1247 1384 1247 1396
+wall 1247 1396 1225 1406
+wall 1225 1406 1171 1406
+wall 1171 1406 1149 1396
+wall 1149 1396 1149 1384
+wall 1149 1384 1169 1374
+wall 1339 1558 1397 1558
+wall 1397 1558 1417 1568
+wall 1417 1568 1417 1580
+wall 1417 1580 1395 1590
+wall 1395 1590 1341 1590
+wall 1341 1590 1319 1580
+wall 1319 1580 1319 1568
+wall 1319 1568 1339 1558
+wall 871 1274 929 1274
+wall 929 1274 949 1284
+wall 949 1284 949 1296
+wall 949 1296 927 1306
+wall 927 1306 873 1306
+wall 873 1306 851 1296
+wall 851 1296 851 1284
+wall 851 1284 871 1274
+wall 285 1274 343 1274
+wall 343 1274 363 1284
+wall 363 1284 363 1296
+wall 363 1296 341 1306
+wall 341 1306 287 1306
+wall 287 1306 265 1296
+wall 265 1296 265 1284
+wall 265 1284 285 1274
+wall -544 1708 -520 1708
+wall -520 1708 -516 1714
+wall -516 1714 -497 1722
+wall -497 1722 -497 1726
+wall -497 1726 -515 1728
+wall -515 1728 -546 1728
+wall -546 1728 -548 1714
+wall -548 1714 -544 1708
+wall -348 1714 -350 1728
+wall -350 1728 -381 1728
+wall -381 1728 -399 1726
+wall -399 1726 -399 1722
+wall -399 1722 -380 1714
+wall -380 1714 -376 1708
+wall -376 1708 -352 1708
+wall -352 1708 -348 1714
+# These checks run in the coordinates of the old hall, before the saved player is moved.
 restore-obstacle 8 947 2794 1005 2794 1025 2804 1025 2816 1003 2826 949 2826 927 2816 927 2804
-wall 1081 3158 1139 3158
-wall 1139 3158 1159 3168
-wall 1159 3168 1159 3180
-wall 1159 3180 1137 3190
-wall 1137 3190 1083 3190
-wall 1083 3190 1061 3180
-wall 1061 3180 1061 3168
-wall 1061 3168 1081 3158
 restore-obstacle 8 1081 3158 1139 3158 1159 3168 1159 3180 1137 3190 1083 3190 1061 3180 1061 3168
-wall 1305 3222 1363 3222
-wall 1363 3222 1383 3232
-wall 1383 3232 1383 3244
-wall 1383 3244 1361 3254
-wall 1361 3254 1307 3254
-wall 1307 3254 1285 3244
-wall 1285 3244 1285 3232
-wall 1285 3232 1305 3222
 restore-obstacle 8 1305 3222 1363 3222 1383 3232 1383 3244 1361 3254 1307 3254 1285 3244 1285 3232
-wall 1835 3222 1893 3222
-wall 1893 3222 1913 3232
-wall 1913 3232 1913 3244
-wall 1913 3244 1891 3254
-wall 1891 3254 1837 3254
-wall 1837 3254 1815 3244
-wall 1815 3244 1815 3232
-wall 1815 3232 1835 3222
 restore-obstacle 8 1835 3222 1893 3222 1913 3232 1913 3244 1891 3254 1837 3254 1815 3244 1815 3232
-wall 2169 3158 2227 3158
-wall 2227 3158 2247 3168
-wall 2247 3168 2247 3180
-wall 2247 3180 2225 3190
-wall 2225 3190 2171 3190
-wall 2171 3190 2149 3180
-wall 2149 3180 2149 3168
-wall 2149 3168 2169 3158
 restore-obstacle 8 2169 3158 2227 3158 2247 3168 2247 3180 2225 3190 2171 3190 2149 3180 2149 3168
-wall 2349 2794 2407 2794
-wall 2407 2794 2427 2804
-wall 2427 2804 2427 2816
-wall 2427 2816 2405 2826
-wall 2405 2826 2351 2826
-wall 2351 2826 2329 2816
-wall 2329 2816 2329 2804
-wall 2329 2804 2349 2794
 restore-obstacle 8 2349 2794 2407 2794 2427 2804 2427 2816 2405 2826 2351 2826 2329 2816 2329 2804
-wall 2519 2978 2577 2978
-wall 2577 2978 2597 2988
-wall 2597 2988 2597 3000
-wall 2597 3000 2575 3010
-wall 2575 3010 2521 3010
-wall 2521 3010 2499 3000
-wall 2499 3000 2499 2988
-wall 2499 2988 2519 2978
 restore-obstacle 8 2519 2978 2577 2978 2597 2988 2597 3000 2575 3010 2521 3010 2499 3000 2499 2988
-wall 2051 2694 2109 2694
-wall 2109 2694 2129 2704
-wall 2129 2704 2129 2716
-wall 2129 2716 2107 2726
-wall 2107 2726 2053 2726
-wall 2053 2726 2031 2716
-wall 2031 2716 2031 2704
-wall 2031 2704 2051 2694
 restore-obstacle 8 2051 2694 2109 2694 2129 2704 2129 2716 2107 2726 2053 2726 2031 2716 2031 2704
-wall 1465 2694 1523 2694
-wall 1523 2694 1543 2704
-wall 1543 2704 1543 2716
-wall 1543 2716 1521 2726
-wall 1521 2726 1467 2726
-wall 1467 2726 1445 2716
-wall 1445 2716 1445 2704
-wall 1445 2704 1465 2694
 restore-obstacle 8 1465 2694 1523 2694 1543 2704 1543 2716 1521 2726 1467 2726 1445 2716 1445 2704
-wall 636 3128 660 3128
-wall 660 3128 664 3134
-wall 664 3134 683 3142
-wall 683 3142 683 3146
-wall 683 3146 665 3148
-wall 665 3148 634 3148
-wall 634 3148 632 3134
-wall 632 3134 636 3128
 restore-obstacle 8 636 3128 660 3128 664 3134 683 3142 683 3146 665 3148 634 3148 632 3134
-wall 832 3134 830 3148
-wall 830 3148 799 3148
-wall 799 3148 781 3146
-wall 781 3146 781 3142
-wall 781 3142 800 3134
-wall 800 3134 804 3128
-wall 804 3128 828 3128
-wall 828 3128 832 3134
 restore-obstacle 8 832 3134 830 3148 799 3148 781 3146 781 3142 800 3134 804 3128 828 3128
 portal 8 154 8 66 "castle_seal_approach" 576 94 4 0 0
-image "Threshold" "castle_depths/barrier_cave_trail.png" 1600 2620 2240 1280 0.5 0 -2
-actor "Threshold" "BarrierApproach" 1600 2620 1 0 2 0 0 1 3 3
+actor "BarrierSave" "ThroneRuinsSave" 692 1642 1 0 1 1 0
+actorbox "BarrierSave" 21 0 0 12 20 0 0 11
+animator "BarrierSave" 0 "Sparkle" "Sparkle"
+clip "BarrierSave" "Sparkle" 0.2 2 "SavePoint/0" "SavePoint/1"
+actor "BarrierBox" "RefugeStorage" 750 1642 1 0 1 1 0
+actorbox "BarrierBox" 21 0 0 11 22 0 0 11
+animator "BarrierBox" 0 "Closed" "Closed"
+clip "BarrierBox" "Closed" 1 1 "spr_chestbox_0"
+image "Threshold" "castle_depths/barrier_cave_trail.png" 420 1200 2240 1280 0.5 0 -2
+actor "Threshold" "BarrierApproach" 420 1200 1 0 2 0 0 1 3 3
 animator "Threshold" 0 "Light" "Light"
 clip "Threshold" "Light" 1 1 "px"
-actor "Asgore" "CastleBarrierAsgore" 1520 3268 1 0 1 1 0
+actor "Asgore" "CastleBarrierAsgore" 340 1848 1 0 3 0 0 1 3 2 2
 actorbox "Asgore" 21 0 0 9 37 0 0 10
 animator "Asgore" 8 "WalkStopUp" "Walk"
 clip "Asgore" "WalkStopDown" 1 1 "Overworld/Asgore/post_battle/cloaked"
 clip "Asgore" "WalkStopRight" 1 1 "Overworld/Asgore/post_battle/right-1"
 clip "Asgore" "WalkStopLeft" 1 1 "Overworld/Asgore/post_battle/left-1"
 clip "Asgore" "WalkStopUp" 1 1 "Overworld/Asgore/post_battle/back-1"
+actor "ThroneStairWest" "BarrierHallInspect" -32 1200 1 0 1 1 0
+actor "ThroneStairCenter" "BarrierHallInspect" 36 1200 1 0 1 1 0
+actor "ThroneStairEast" "BarrierHallInspect" 104 1200 1 0 1 1 0
+actor "CrestedArch" "BarrierHallInspect" -448 1724 1 0 1 1 0

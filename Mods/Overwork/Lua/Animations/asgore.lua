@@ -158,12 +158,12 @@ end
 
 local memories = {
     -- Match the standing silhouettes, keeping one scale through each character's collapse.
-    {x = 72, y = 349, scale = 1, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
-    {x = 474, y = 343, scale = 1, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
-    {x = 510, y = 340, scale = 0.9, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
-    {x = 88, y = 343, scale = 0.875, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
+    {x = 72, bottomPad = 1, scale = 1, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
+    {x = 530, bottomPad = 1, scale = 1, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
+    {x = 552, bottomPad = 1, scale = 0.78, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
+    {x = 88, bottomPad = 1, scale = 0.875, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
     -- Sans battle cels from Dazz and asym's sheet, The Spriters Resource asset 76017.
-    {x = 88, y = 343, scale = 0.75, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
+    {x = 88, bottomPad = 2, scale = 0.75, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
                                 {1.02, "SansClutch"}, {1.54, "SansSpent"}}}
 }
 local memorySprite, kneelingSprite
@@ -172,6 +172,11 @@ local fallDuration, firstMemoryAt, montageDuration = 0.42, 0.70, 11.60
 local memoryDuration = montageDuration / #memories
 local riseAt = firstMemoryAt + montageDuration + 0.24
 local riseDuration = 0.78
+
+-- The floor is eight pixels above the bottom of the standing pose's canvas.
+local function memoryFloorY()
+    return asgoreFeet.absy - asgoreFeet.height / 2 + 8
+end
 
 local function removeMemory()
     if memorySprite then
@@ -201,7 +206,7 @@ local function updateMemory(elapsed)
         end
         memorySprite.shader.SetTexture("spritePixels", name)
         memorySprite.Scale(memory.scale, memory.scale)
-        memorySprite.MoveTo(memory.x, memory.y)
+        memorySprite.MoveTo(memory.x, memoryFloorY() - memory.bottomPad * memory.scale)
     end
     memorySprite.alpha = math.min(1, age / 0.25)
     memorySprite.shader.SetFloat("dissolve", math.min(1, math.max(0, (age - 1.82) / 0.92)))
@@ -221,7 +226,7 @@ local function kneelingPose(depth)
         HideAsgore()
         kneelingSprite = CreateSprite(folder .. "ending/kneeling", "BelowArena")
         kneelingSprite.SetPivot(0.5, 0)
-        kneelingSprite.MoveTo(asgoreFeet.absx + 66, asgoreFeet.absy - asgoreFeet.height / 2 + 6)
+        kneelingSprite.MoveTo(asgoreFeet.absx + 66, memoryFloorY() - 2)
     elseif depth < 0.72 and kneelingSprite then
         kneelingSprite.Remove()
         kneelingSprite = nil

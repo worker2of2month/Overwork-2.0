@@ -206,7 +206,7 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_shadow PROPERTIES PASS_REGULAR_EXPRESSION "stationary, alternating and sweeping shadows verified")
     add_test(NAME asgore_volley_direction COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_volley_direction.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 30)
-    set_tests_properties(asgore_volley_direction PROPERTIES PASS_REGULAR_EXPRESSION "fireball directions match their warning arrows")
+    set_tests_properties(asgore_volley_direction PROPERTIES PASS_REGULAR_EXPRESSION "fireball directions match their warning sprites")
     foreach(pattern IN ITEMS vise kiln)
         foreach(entry IN ITEMS -1 0 1)
             set(dodge_test "asgore_dodge_${pattern}_${entry}")
@@ -216,7 +216,7 @@ if(BUILD_TESTING)
             set_tests_properties(${dodge_test} PROPERTIES PASS_REGULAR_EXPRESSION "master forge cleared without damage")
         endforeach()
     endforeach()
-    foreach(pattern IN ITEMS firewheel starburst kiln vise)
+    foreach(pattern IN ITEMS firewheel starburst kiln vise firepress)
         add_test(NAME asgore_forge_${pattern} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_forge_practice.lua"
             --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --attack ASGORE_phase1_${pattern} --attack-tier 1 --frames 11000)
         set_tests_properties(asgore_forge_${pattern} PROPERTIES PASS_REGULAR_EXPRESSION "verified five tiers of ASGORE_phase1_${pattern}")
@@ -238,8 +238,36 @@ if(BUILD_TESTING)
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
     set_tests_properties(asgore_sixroots PROPERTIES PASS_REGULAR_EXPRESSION "25 confirmed hits: mixed, 13/12")
     add_test(NAME asgore_duet_repeats COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_duet_repeats.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
-    set_tests_properties(asgore_duet_repeats PROPERTIES PASS_REGULAR_EXPRESSION "verified distinct second laps for all ten duets and both targets")
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 200000)
+    set_tests_properties(asgore_duet_repeats PROPERTIES PASS_REGULAR_EXPRESSION "verified both targets and laps in the opening and SOUL decks")
+    add_test(NAME asgore_soul_controls COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_soul_controls.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 11000)
+    set_tests_properties(asgore_soul_controls PROPERTIES PASS_REGULAR_EXPRESSION "verified five SOUL controls and restored movement")
+    add_test(NAME asgore_blue_parry COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_blue_parry.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 4500)
+    set_tests_properties(asgore_blue_parry PROPERTIES PASS_REGULAR_EXPRESSION "verified blue parry, recoil, missed input and both cleanups")
+    set(opening_routes "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_opening_routes.lua")
+    set(duet_routes "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_duet_routes.lua")
+    set(nohit_input "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_nohit_input.lua")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${opening_routes}" "${duet_routes}" "${nohit_input}")
+    file(READ "${nohit_input}" ASGORE_NOHIT_INPUT)
+    file(READ "${opening_routes}" ASGORE_OPENING_ROUTES)
+    file(READ "${duet_routes}" ASGORE_DUET_ROUTES)
+    foreach(replay IN ITEMS asgore_opening_nohit asgore_duets_nohit asgore_phase_two_nohit asgore_barrier_nohit)
+        configure_file("tests/${replay}.lua.in" "${CMAKE_CURRENT_BINARY_DIR}/${replay}.lua" @ONLY)
+    endforeach()
+    add_test(NAME asgore_opening_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_opening_nohit.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 80000)
+    set_tests_properties(asgore_opening_nohit PROPERTIES PASS_REGULAR_EXPRESSION "all 52 opening routes took zero damage")
+    add_test(NAME asgore_duets_nohit COMMAND UTPRmaster battle "${CMAKE_CURRENT_BINARY_DIR}/asgore_duets_nohit.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 45000)
+    set_tests_properties(asgore_duets_nohit PROPERTIES PASS_REGULAR_EXPRESSION "verified 26 late duet routes without damage")
+    add_test(NAME asgore_phase_two_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_phase_two_nohit.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 50000)
+    set_tests_properties(asgore_phase_two_nohit PROPERTIES PASS_REGULAR_EXPRESSION "25 hits and 24 defenses without taking damage")
+    add_test(NAME asgore_barrier_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_barrier_nohit.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
+    set_tests_properties(asgore_barrier_nohit PROPERTIES PASS_REGULAR_EXPRESSION "seven barrier defenses and soul absorption completed without taking damage")
     set(phase_two_replay "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${phase_two_replay}")
     file(READ "${phase_two_replay}" replay_script)
@@ -534,6 +562,9 @@ if(BUILD_TESTING)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/castle.cmake)
     endif()
     if(EXISTS "${utpr_game_root}/../ow-assets/castle_barrier_chamber.map")
+        add_test(NAME barrier_phase_three_retry COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+            "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/barrier_retry.cmake)
         add_test(NAME castle_epilogue_walk COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
             "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/epilogue_walk.cmake)

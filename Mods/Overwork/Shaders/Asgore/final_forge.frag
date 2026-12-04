@@ -13,6 +13,8 @@ uniform float exposure;
 uniform vec4 slabShadow;  // slab position, shadow slope, half-width
 uniform vec4 orbitAxis;   // direction from the hub to the middle of the cool arc
 uniform vec4 orbitShape;  // track radius, half-width, cap position in local coordinates
+uniform vec4 lavaFront;   // converging banks only: depth, span, vertical flag, phase
+uniform float warningDepth;
 
 vec2 hash2(vec2 p) {
     vec3 n = fract(vec3(p.xyx) * vec3(.1031, .11369, .13787));
@@ -36,13 +38,38 @@ vec3 basalt(vec2 p) {
     return vec3(second-first, tone, first);
 }
 
+vec3 moltenBasalt(vec3 tile, float den, float fissure, float lip, float flow) {
+    float vein = 1.-smoothstep(.06,.27,tile.x);
+    vec3 face = mix(vec3(.24,.041,.045), vec3(.80,.25,.052),den*.59+flow*.30+vein*.22);
+    vec3 magma = mix(vec3(.87,.27,.055), vec3(1.,.79,.32),flow);
+    return mix(face,magma,fissure) + vec3(.15,.07,.012)*lip;
+}
+
 void main() {
     vec2 p = floor(vec2(fragTexCoord.x * 300. - 150., 85. - fragTexCoord.y * 170.)) + .5;
+    float frontDistance = 0.;
+    if (lavaFront.x > 0.) {
+        vec2 uv = lavaFront.z > .5 ? vec2(1.-fragTexCoord.y, fragTexCoord.x) : fragTexCoord;
+        p = floor(uv * lavaFront.xy) + .5;
+        frontDistance = lavaFront.x - p.x;
+        // Measure the surface in arena pixels so its crust drifts in from the rim.
+        p += vec2(-beat * 24., lavaFront.w * 37.);
+    }
     vec3 tile = basalt(p);
     float fissure = 1. - smoothstep(.015,.095,tile.x);
     float lip = step(.09,tile.x) * (1.-step(.16,tile.x));
     float grain = hash2(floor(p * .5)).x;
     float den = .60*tile.y + .20*step(.86,grain) + .13*lip;
+    if (lavaFront.x > 0.) {
+        float ripple = .5 + .5*sin(p.y*.13 + beat*3. + .8*sin(p.y*.28));
+        if (frontDistance < warningDepth * (.16+.46*ripple)) discard;
+        float flow = .5+.5*sin(p.y*.08-p.x*.036-beat*4.5+3.*tile.y);
+        vec3 lava = moltenBasalt(tile, den, fissure, lip, flow);
+        // Keep a continuous hot meniscus along the actual edge of the safe lane.
+        if (frontDistance < 1.+1.2*ripple) lava = max(lava,vec3(.96,.63,.24));
+        finalColor = vec4(lava,1.) * fragColor;
+        return;
+    }
     vec3 stone = mix(vec3(.048,.038,.057),vec3(.17,.13,.16),den) * (1.-.52*fissure);
 
     // A brass seal in the stone, worn through along its fractures.
@@ -121,10 +148,7 @@ void main() {
             edge -= orbitShape.y;
             flow = .5+.5*sin(atan(p.y,p.x)*4. - radius*.12 - beat*4.5 + 2.2*tile.y);
         }
-        float vein = 1.-smoothstep(.06,.27,tile.x);
-        vec3 face = mix(vec3(.24,.041,.045), vec3(.80,.25,.052),den*.59+flow*.30+vein*.22);
-        vec3 magma = mix(vec3(.87,.27,.055), vec3(1.,.79,.32),flow);
-        vec3 lit = mix(face,magma,fissure) + vec3(.15,.07,.012)*lip;
+        vec3 lit = moltenBasalt(tile,den,fissure,lip,flow);
         vec3 shade = stone*vec3(.63,.90,1.3) + vec3(.008,.028,.052);
         vec3 edgeLight = vec3(.96,.63,.24) * (1.-step(2.,edge));
         if (circling) {

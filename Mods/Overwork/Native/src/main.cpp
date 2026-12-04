@@ -137,8 +137,8 @@ Options parse(int argc, char** argv) {
         else if (arg == "--attack" && opts.encounter && i+1<argc) opts.selectedWave=argv[++i];
         else if (arg == "--phase" && opts.encounter && i+1<argc) {
             opts.practicePhase=argv[++i];
-            if(opts.practicePhase!="1" && opts.practicePhase!="1.5" && opts.practicePhase!="2")
-                throw std::runtime_error("--phase must be 1, 1.5 or 2");
+            if(opts.practicePhase!="1" && opts.practicePhase!="1.5" && opts.practicePhase!="2" && opts.practicePhase!="2.5")
+                throw std::runtime_error("--phase must be 1, 1.5, 2 or 2.5");
             opts.debugBattle=true;
         } else if (arg == "--invincible" && opts.battle) opts.invincible=true;
         else if (arg == "--frames" && i+1 < argc) {
@@ -314,7 +314,7 @@ struct SceneResult {
 bool finishedAsgore(lua_State* L,const Options& opt) {
     if(!opt.encounter || !encounterDone(L) || opt.mod.filename()!="Overwork") return false;
     const auto name=opt.script.filename();
-    if(name!="Encounter Asgore.lua" && name!="Phase 2 - Six Roots.lua") return false;
+    if(name!="Encounter Asgore.lua" && name!="Phase 2 - Six Roots.lua" && name!="Phase 2 - Ending.lua") return false;
     if(!fs::equivalent(opt.script,opt.mod/"Lua/Encounters"/name)) return false;
     lua_getglobal(L,"phaseTwoRuinsReady");
     const bool ready=lua_isboolean(L,-1) && lua_toboolean(L,-1);
@@ -357,6 +357,8 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
         registerOverworldSprites(L,opt.shop);
         registerOverworld(L);
         registerDialogue(L);
+        if(traveler && !traveler->box && opt.saveEpilogue && (opt.enterEpilogue || opt.continueAsgore))
+            restoreLegacyWorldBox(L);
         if(traveler) writeWorldPlayer(L,*traveler);
         if(opt.shop) prepareShop(L);
         else {
@@ -404,6 +406,7 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
 
     if(opt.instantBattleEntry) playEngineSound("BattleIntro","BeginBattle3");
     SceneResult result;
+    bool exitedDuringBattle=false;
     auto& frames=result.frames;
     double battleSeconds=0;
     while ((opt.frames < 0 || frames < opt.frames) && nav==Navigation::playing && !displayClosed()) {
@@ -472,8 +475,12 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
                 nav=Navigation::title;
             if(nav==Navigation::restoreSave) {
                 nav=Navigation::playing;
-                loadOverworldSave(L);
+                finishOverworldDeath(L);
                 continue;
+            }
+            if(!trip.shop && (nav==Navigation::quit || nav==Navigation::title)) {
+                exitedDuringBattle=true;
+                break;
             }
             writeWorldPlayer(L,player);
             if((opt.frames>=0 && frames>=opt.frames) || displayClosed() || nav!=Navigation::playing) break;
@@ -497,7 +504,7 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
         if((opt.encounter || opt.shop) && deathScreenActive(L)) {
             if(opt.encounter) stepEncounter(L,0);
             if(stepDeathScreen(L,dt) && !finishBattleRevival(L))
-                nav=traveler && !opt.castleBattle && hasOverworldSave()?Navigation::restoreSave:Navigation::title;
+                nav=traveler && !opt.castleBattle?Navigation::restoreSave:Navigation::title;
             finishDisplayFrame();
             if(opt.window)showScene(L,opt.mod,opt.defaults,opt.battle,opt.encounter,opt.shop);
             ++frames;
@@ -526,7 +533,8 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
         removeWaveProjectiles(L);
     }
     if(displayClosed() && opt.window) nav=Navigation::quit;
-    if(opt.map && (nav==Navigation::title || nav==Navigation::quit)) saveAsgoreEpilogueOnExit(L);
+    const bool leavingOverworld=opt.map && !exitedDuringBattle && !(trip.pending && !trip.shop);
+    if(leavingOverworld && (nav==Navigation::title || nav==Navigation::quit)) saveAsgoreEpilogueOnExit(L);
     std::cout << opt.script.filename().u8string() << " | " << frames << " frames\n";
     if(nav==Navigation::playing && !opt.previewingAudience() && finishedAsgore(L,opt)) {
         result.victory=traveler?*traveler:Traveler{};
@@ -597,7 +605,8 @@ int application(int argc, char** argv) {
             }
             nav=Navigation::playing;
             const bool practiceEpilogue=(scene.enterEpilogue || scene.resumeEpilogue) && !scene.saveEpilogue;
-            auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience())?suspendRealGlobals():std::function<void()>{};
+            const bool previewEnding=scene.debugBattle && scene.script.filename()=="Phase 2 - Ending.lua";
+            auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || previewEnding)?suspendRealGlobals():std::function<void()>{};
             try {
                 auto audiencePlayer=scene.continueAsgore?continueAsgore(scene):std::nullopt;
                 if(menu && scene.map && !scene.resume && !scene.resumeEpilogue)

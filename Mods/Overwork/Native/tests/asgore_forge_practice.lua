@@ -3,7 +3,7 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local choose, step, finish = EnemyDialogueEnding, Update, DefenseEnding
 local tier, current = 1, nil
 local pieces, warnedAt, armedAt, previousLead
-local name
+local name, tired
 local wheelShots, thrusts, lastGuide
 local attackWarnings, longestLead, ringTip, ringCrossed
 
@@ -11,7 +11,8 @@ function EnemyDialogueEnding()
     choose()
     name = possible_attacks[1]
     assert(attackTier == tier and practiceTier == tier)
-    assert(enemies[1].exhausted == (name == "ASGORE_phase1_kiln" or name == "ASGORE_phase1_vise"))
+    tired = name == "ASGORE_phase1_kiln" or name == "ASGORE_phase1_vise" or name == "ASGORE_phase1_firepress"
+    assert(enemies[1].exhausted == tired)
     current, pieces, warnedAt, armedAt = nil, {}, nil, nil
     wheelShots, thrusts, lastGuide = {}, {}, nil
     attackWarnings, longestLead, ringTip, ringCrossed = {}, 0, nil, false
@@ -39,15 +40,15 @@ function Update()
             if name == "ASGORE_phase1_firewheel" and image == "firebullet0" then
                 wheelShots[#wheelShots + 1] = {p = p, x = x, y = y, warning = Time.wave}
             elseif name == "ASGORE_phase1_kiln" then
-                if image == "asgore_phase1/attack/forge/lane_arrow0" then
+                if image == "asgore_phase1/attack/forge/kiln_lane0" then
                     lastGuide = Time.wave
-                elseif image == "asgore_phase1/attack/trident_attack" then
+                elseif image == "asgore_phase1/attack/forge/kiln_trident" then
                     assert(lastGuide and Time.wave - lastGuide >= 0.70, "kiln thrust without an advance warning")
                     thrusts[#thrusts + 1] = {p = p, x = x, y = y}
                     lastGuide = nil
                 end
             end
-            if not armedAt and (name == "ASGORE_phase1_kiln" or name == "ASGORE_phase1_vise") then
+            if not armedAt and tired then
                 pieces[#pieces + 1] = p
             end
             return p

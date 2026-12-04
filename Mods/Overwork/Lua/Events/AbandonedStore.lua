@@ -10,10 +10,11 @@ local shelves = {
         question = {"Я украду морской чай?", "Do I steal the Sea Tea?"},
         taken = {"Я прячу бутылку в рюкзак. Внутри тихо плещется чай.", "I slip the bottle into my bag. The tea sloshes inside."}
     },
+    -- This shelf name also keys its remaining stock in earlier saves.
     ApronShelf = {
-        item = "Stained Apron", units = 1,
-        question = {"Я украду грязный фартук?", "Do I steal the Stained Apron?"},
-        taken = {"Я складываю фартук в рюкзак. В кармане остались крошки.", "I fold the apron into my bag. There are crumbs in its pocket."}
+        item = "Cave Cheese", units = 1,
+        question = {"Я украду пещерный сыр?", "Do I steal the Cave Cheese?"},
+        taken = {"Я прячу ломтик сыра в рюкзак. Сквозь бумагу проступило масляное пятно.", "I tuck the wedge of cheese into my bag. The grease has soaked through the paper."}
     }
 }
 

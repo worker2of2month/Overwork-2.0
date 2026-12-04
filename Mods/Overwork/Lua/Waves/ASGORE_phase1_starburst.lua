@@ -39,8 +39,8 @@ local function aimBurst(round, echo)
     for i = 1, count do
         local angle = axis + (i - 1) * 2 * math.pi / count
         local dx, dy = math.cos(angle), math.sin(angle)
-        local guide = P.piece(art .. "ray", x + 18 * dx, y + 18 * dy)
-        guide.sprite.rotation = math.deg(angle)
+        local guide = P.piece(shardFrames[2], x + 18 * dx, y + 18 * dy)
+        guide.sprite.Scale(0.45, 0.45)
         local beat = (i - 1) % beats
         guide.sprite.alpha = 1 - beat * 0.16
         burst.sparks[i] = {guide = guide, dx = dx, dy = dy, delay = beat * beatInterval}

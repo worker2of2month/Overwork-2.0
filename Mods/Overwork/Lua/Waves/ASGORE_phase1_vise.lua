@@ -1,97 +1,114 @@
 local P = require "TiredPatterns"
-local crossfire = require("ForgeVolley")()
 P.arena(216, 152)
 
-local halfGap = 34 - 2 * P.tier
-local windup = 1.24 - 0.08 * P.tier
-local close = 0.72 - 0.05 * P.tier
-local hold, release = 0.35, 0.54
-local jaws, vertical, depth, shift, center, span, shiftArrows
+local tier = P.tier
+local halfGap = ({30, 27, 24, 21, 19})[tier]
+local windup = 1.24 - 0.085 * tier
+local speed = 85 + 14 * tier
+local count = 4 + tier
+local directions = tier == 1 and {"down", "up"} or {"down", "right", "up", "left"}
+local frames = {}
+for i = 0, 3 do frames[i + 1] = P.art .. "firewall_strip" .. i end
+local active = {}
+local elapsed, nextCast, cast, lead = 0, 0, 0, 0
+local lastWall
 
-local function fireDownSlot(lane, side, warning)
-    local endOfSlot = side * (span / 2 - 7)
-    local angle = vertical and (side == 1 and 180 or 0) or -side * 90
-    crossfire.aim(vertical and endOfSlot or lane, vertical and lane or endOfSlot,
-                  angle, 98 + 13 * P.tier, warning)
+local function isEcho(index)
+    return (tier == 5 and index % 3 == 2) or (tier == 4 and index % 4 == 0)
 end
 
-local function begin(round)
-    vertical = round % 2 == 0
-    depth = vertical and 76 or 108
-    span = vertical and 216 or 152
-    local sign = round % 4 < 2 and 1 or -1
-    local offset = ({0.45, 0.52, 0.52, 0.56, 0.60})[P.tier]
-    center = sign * depth * offset
-    if P.tier == 5 then
-        -- From the opposite rim, allow a quarter second to read the warning
-        -- and enough travel to get a whole heart inside the closing slot.
-        local across = vertical and Player.y or Player.x
-        local reach = Player.speed * (windup + 0.75 * close - 0.25) + halfGap - 8
-        center = math.max(across - reach, math.min(across + reach, center))
+local function summon()
+    cast = cast + 1
+    local echo = isEcho(cast)
+    if not echo then lead = lead + 1 end
+    -- First learn the two horizontal fronts, then read all four casting edges.
+    local heading = directions[(lead - 1) % #directions + 1]
+    local acrossX = heading == "up" or heading == "down"
+    local direction = (heading == "down" or heading == "left") and -1 or 1
+    local span = (acrossX and Arena.width or Arena.height) / 2
+    local depth = (acrossX and Arena.height or Arena.width) / 2
+    local edge = -direction * (depth - 5)
+    local limit = span - halfGap - 14
+    local soul = acrossX and Player.x or Player.y
+    local turn = soul > 0 and -1 or 1
+    local start = math.max(-limit, math.min(limit, soul + turn * (33 + 3 * tier)))
+    if echo then
+        local previousGap = lastWall.finish
+        start = previousGap + (previousGap > 0 and -1 or 1) * 34
     end
-    -- On harder settings the closed jaws travel together, carrying the safe slot across.
-    shift = P.tier >= 3 and -sign * (16 + 6 * (P.tier - 3)) or 0
-    jaws = {}
+    local drift = tier >= 3 and (start > 0 and -1 or 1) * (12 + 4 * (tier - 3)) or 0
+    start = math.max(-limit, math.min(limit, start))
+    local finish = math.max(-limit, math.min(limit, start + drift))
+    local angle = acrossX and (direction == 1 and 0 or 180) or -direction * 90
+    local wall = {acrossX = acrossX, direction = direction, edge = edge, start = start, finish = finish,
+                  launch = elapsed + windup, travel = (2 * depth + 12) / speed, pieces = {}, seals = {}}
+    local function piece(image, across)
+        return P.piece(image, acrossX and across or edge, acrossX and edge or across)
+    end
     for _, side in ipairs({-1, 1}) do
-        local edge = center + side * halfGap
-        -- Both jaw textures fill the original 216 x 152 rectangular hitbox.
-        local slab = P.piece(P.art .. (vertical and "vise_end_jaw" or "vise_side_jaw"), 0, 0)
-        slab.sprite.rotation = side == 1 and 180 or 0
-        local guide = P.piece(P.art .. "vise_stop_guide", 0, 0)
-        guide.sprite.Scale(1, span / guide.sprite.height)
-        guide.sprite.rotation = (vertical and 90 or 0) + (side == 1 and 180 or 0)
-        jaws[#jaws + 1] = {slab = slab, guide = guide, side = side, edge = edge}
-    end
-    shiftArrows = {}
-    if shift ~= 0 then
-        for i = 1, 2 do
-            local arrow = P.piece(P.art .. "vise_shift_arrow", 0, 0)
-            arrow.sprite.rotation = (vertical and 90 or 0) + (shift < 0 and 180 or 0)
-            shiftArrows[i] = arrow
+        local offset = side * halfGap
+        local lip = piece(P.art .. "firewall_lip", start + offset)
+        lip.sprite.Scale(-side * (acrossX and direction or -direction), 1)
+        lip.sprite.rotation = angle
+        wall.pieces[#wall.pieces + 1] = {p = lip, offset = offset}
+        -- Tile each wing beyond the rim at both extremes of the moving gap.
+        local length = span - halfGap + math.max(-side * start, -side * finish)
+        for i = 1, math.ceil(length / 16) do
+            local tileOffset = offset + side * (i * 16 - 8)
+            local p = piece(frames[1], start + tileOffset)
+            p.sprite.SetAnimation(frames, 0.085)
+            p.sprite.rotation = angle
+            p.ppcollision = true
+            wall.pieces[#wall.pieces + 1] = {p = p, offset = tileOffset, fire = true}
+            if i % 2 == 1 then
+                local seal = piece(P.art .. "firewall_rune", start + tileOffset)
+                seal.sprite.rotation = angle
+                wall.seals[#wall.seals + 1] = seal
+            end
         end
     end
-    -- Sparks fly lengthwise between the jaws, so the player can change sides
-    -- inside the slot even when it is fully closed.
-    local side = round % 4 < 2 and 1 or -1
-    fireDownSlot(center + sign * halfGap * 0.5, side, windup + 0.05)
-    if P.tier >= 2 and (P.tier >= 3 or round % 2 == 0) then
-        -- Answer from the other end of the shifted slot as the jaws hold.
-        fireDownSlot(center + shift - sign * halfGap * 0.5, -side, windup + close + hold / 2)
-    end
-    Audio.PlaySound("Warning", 0.48)
+    active[#active + 1] = wall
+    lastWall = wall
+    nextCast = wall.launch + (isEcho(cast + 1) and 0.14 or (wall.travel + 0.12))
+    Encounter.Call("SetAsgoreFreeHand", "lift")
+    Audio.PlaySound("Warning", 0.46)
 end
 
-local function tick(round, t, previous)
-    crossfire.update()
-    local extension = P.ease((t - windup) / close) * (1 - P.ease((t - windup - close - hold) / release))
-    P.pose(0, 9 * extension, -6 * extension)
-    if previous < windup + close and t >= windup + close then Audio.PlaySound("hammerhit", 0.6) end
-    local travel = shift * P.ease((t - windup - close) / hold)
-    for _, jaw in ipairs(jaws) do
-        local rim = jaw.side * depth
-        local edge = jaw.edge + travel
-        local face = rim + (edge - rim) * extension
-        jaw.slab.MoveTo(vertical and 0 or face + rim, vertical and face + rim or 0)
-        if previous < windup and t >= windup then jaw.slab.SetVar("type", "heavy") end
-        -- The dashed tip ends exactly at the future jaw face, outside the safe slot.
-        local mark = edge + jaw.side * 8.5
-        jaw.guide.MoveTo(vertical and 0 or mark, vertical and mark or 0)
-        jaw.guide.sprite.alpha = t < windup and 0.64 + 0.36 * P.ease(t / windup) or 1 - extension
+function Update()
+    elapsed = elapsed + Time.dt
+    if cast < count and elapsed >= nextCast then summon() end
+    for i = #active, 1, -1 do
+        local wall = active[i]
+        local age = elapsed - wall.launch
+        if age >= wall.travel then
+            for _, item in ipairs(wall.pieces) do item.p.Remove() end
+            table.remove(active, i)
+        else
+            local ignite = age >= 0 and not wall.lit
+            if ignite then
+                wall.lit = true
+                for _, seal in ipairs(wall.seals) do seal.Remove() end
+                Encounter.Call("SetAsgoreFreeHand", "release")
+                Audio.PlaySound("bwoar", 0.58)
+            end
+            local gap = wall.start + (wall.finish - wall.start) * P.ease(age / wall.travel)
+            local along = wall.edge + wall.direction * math.max(0, age) * speed
+            for _, item in ipairs(wall.pieces) do
+                local across = gap + item.offset
+                item.p.MoveTo(wall.acrossX and across or along, wall.acrossX and along or across)
+                if item.fire then
+                    item.p.sprite.alpha = wall.lit and 1 or (0.25 + 0.28 * P.ease(1 + age / windup))
+                    if ignite then item.p.SetVar("type", "stream") end
+                end
+            end
+        end
     end
-    for i, arrow in ipairs(shiftArrows) do
-        -- Follow the gap with a pair of arrows at the rim, clear of the soul.
-        local rim = (i == 1 and -1 or 1) * (span / 2 - 9)
-        arrow.MoveTo(vertical and rim or center + travel, vertical and center + travel or rim)
-        arrow.sprite.alpha = P.ease((t - windup) / close) * (1 - P.ease((t - windup - close - hold) / 0.12))
-    end
+    if cast == count and #active == 0 then EndWave() end
 end
 
-Update = P.play(4 + P.tier, windup + close + hold + release, begin, tick)
-function OnHit(p)
-    if not crossfire.hit(p) then P.hit(p) end
-end
+OnHit = P.hit
 
 function EndingWave()
-    crossfire.clear()
     P.clear()
+    Encounter.Call("SetAsgoreFreeHand")
 end

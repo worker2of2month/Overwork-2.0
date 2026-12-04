@@ -8,8 +8,8 @@ local firstDeck, deckSize, previousName = {}, 0, nil
 local tiredSeen, defenseFrames = {}, {0, 0}
 local volleys, expectsVolley = {}, {}
 local volleyFromTier = {
-    ASGORE_phase1_cavein = 1, ASGORE_phase1_vise = 1, ASGORE_phase1_furrows = 1,
-    ASGORE_phase1_kiln = 2, ASGORE_phase1_toll = 2
+    ASGORE_phase1_cavein = 1, ASGORE_phase1_firepress = 1, ASGORE_phase1_furrows = 1,
+    ASGORE_phase1_kiln = 2
 }
 local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
@@ -134,10 +134,15 @@ function Update()
                     if hit == 28 then assert(name == "ASGORE_phase1_furrows" and attackTier == 4)
                     elseif hit == 37 then assert(name == "ASGORE_phase1_crown" and attackTier == 5)
                     else
-                        assert(tired[name], "wrong phase 1.5 card")
                         local cycle = hit < 28 and 1 or (hit < 37 and 2 or 3)
-                        tiredSeen[name] = (tiredSeen[name] or 0) + 1
-                        assert(tiredSeen[name] == cycle, "repeated a card before the cycle ended")
+                        local card = name
+                        if name == "ASGORE_phase1_firepress" or name == "ASGORE_phase1_vise" then
+                            assert((name == "ASGORE_phase1_firepress") == (cycle % 2 == 1))
+                            card = "ASGORE_phase1_vise"
+                        end
+                        assert(tired[card], "wrong phase 1.5 card")
+                        tiredSeen[card] = (tiredSeen[card] or 0) + 1
+                        assert(tiredSeen[card] == cycle, "repeated a card before the cycle ended")
                         assert(attackTier == (hit == 20 and 1 or 2 + cycle))
                     end
                 else

@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 56 126 6
 animator "Player" 0 "StopDown" ""
@@ -13,7 +13,7 @@ clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/
 image "New Home overlook" "barrier_overlook.png" 0 0 640 480 0 0 -3
 image "Terrace front rail" "barrier_overlook-rail.png" 0 80 640 48 0 0 1
 # The glow shares the background pixel grid and is masked by the tree and parapet.
-actor "BarrierLight" "none" -6 168 1 0 0 3
+actor "BarrierLight" "DistantBarrier" -6 168 1 0 2 0 0 1 3 3
 animator "BarrierLight" 0 "Glow" "Glow"
 clip "BarrierLight" "Glow" 0.12 30 "Overworld/BarrierVista/00" "Overworld/BarrierVista/01" "Overworld/BarrierVista/02" "Overworld/BarrierVista/03" "Overworld/BarrierVista/04" "Overworld/BarrierVista/05" "Overworld/BarrierVista/06" "Overworld/BarrierVista/07" "Overworld/BarrierVista/08" "Overworld/BarrierVista/09" "Overworld/BarrierVista/10" "Overworld/BarrierVista/11" "Overworld/BarrierVista/12" "Overworld/BarrierVista/13" "Overworld/BarrierVista/14" "Overworld/BarrierVista/15" "Overworld/BarrierVista/16" "Overworld/BarrierVista/17" "Overworld/BarrierVista/18" "Overworld/BarrierVista/19" "Overworld/BarrierVista/20" "Overworld/BarrierVista/21" "Overworld/BarrierVista/22" "Overworld/BarrierVista/23" "Overworld/BarrierVista/24" "Overworld/BarrierVista/25" "Overworld/BarrierVista/26" "Overworld/BarrierVista/27" "Overworld/BarrierVista/28" "Overworld/BarrierVista/29"
 wall 0 158 24 158

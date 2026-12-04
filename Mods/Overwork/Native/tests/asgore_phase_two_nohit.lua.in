@@ -1,0 +1,76 @@
+-- A single uninterrupted fight, using the normal targeting menu, strike meter
+-- and movement controls. A recording starts when its defense becomes active.
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+@ASGORE_NOHIT_INPUT@
+local opening = (function()
+@ASGORE_OPENING_ROUTES@
+end)()
+local duets = (function()
+@ASGORE_DUET_ROUTES@
+end)()
+local update = Update
+local tick = coroutine.yield
+local drive, initialHP, initialMaxHP
+local turns = 0
+
+local function waitFor(state)
+    local deadline = Time.frameCount + 4000
+    while GetCurrentState() ~= state do
+        assert(Time.frameCount < deadline, "timed out waiting for " .. state)
+        local current = GetCurrentState()
+        if current == "ENEMYDIALOGUE" or current == "DIALOGRESULT" then
+            Input.Confirm = Time.frameCount % 2
+        end
+        tick()
+    end
+end
+
+local function press(key)
+    Input[key] = 1
+    tick()
+    tick()
+end
+
+local replay = coroutine.create(function()
+    waitFor("ACTIONSELECT")
+    initialHP, initialMaxHP = Player.hp, Player.maxhp
+    for hit = 1, 25 do
+        local target = hit % 2 == 1 and 1 or 2
+        assert(UI.GetCurrentButton() == "FIGHT")
+        press("Confirm")
+        waitFor("ENEMYSELECT")
+        if math.max(1, Player.lastenemychosen) ~= target then press("Down") end
+        press("Confirm")
+        waitFor("ATTACKING")
+        for i = 1, 10 do tick() end
+        press("Confirm")
+        if hit < 25 then
+            waitFor("DEFENDING")
+            assert(phaseTwoHits == hit and phaseTwoRound == hit and not phaseTwoStagger)
+            assert(phaseTwoSoulsActive == (hit > 15))
+            local routes = phaseTwoSoulsActive and duets or opening
+            drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, phaseTwoRound)
+            turns = turns + 1
+            waitFor("ACTIONSELECT")
+            drive = nil
+        end
+    end
+    waitFor("ASGORESOULS")
+    assert(turns == 24 and phaseTwoHits == 25)
+    print("25 hits and 24 defenses without taking damage")
+    State("DONE")
+end)
+
+function Update()
+    for _, key in ipairs({"Confirm","Cancel","Left","Right","Up","Down"}) do rawset(Input,key,0) end
+    if initialHP then
+        assert(not Player.debugInvincible and not Player.isHurting and Player.hp == initialHP and
+               Player.maxhp == initialMaxHP, ("lost health on turn %d (%s)"):format(turns, tostring(phaseTwoPattern)))
+    end
+    if coroutine.status(replay) ~= "dead" then
+        local ok, err = coroutine.resume(replay)
+        assert(ok, debug.traceback(replay,err))
+    end
+    if drive and GetCurrentState() == "DEFENDING" then drive() end
+    update()
+end

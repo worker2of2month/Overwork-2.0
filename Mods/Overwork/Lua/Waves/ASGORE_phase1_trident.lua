@@ -134,17 +134,19 @@ local function prepareThrow()
     local aimY = Player.absy - Player.y + aim
     Audio.PlaySound("bwoar")
     Audio.PlaySound("Warning")
-    warning_sign = effects.create("warning/warning_exclamation", "ArenaClipped", -1)
-    warning_sign.MoveToAbs(Arena.x, aimY)
     warning = effects.create("warning/WarningTrident", "ArenaClipped", -1)
     warning.color = {0.9, 0.9, 0.9}
-    warning.Scale(direction * warningScale, warningScale)
+    warning.Scale(warningScale, warningScale)
     warning.MoveToAbs(Arena.x, aimY)
+    warning_sign = effects.create("asgore_phase1/attack/forge/throw_entry", "ArenaClipped", -1)
+    warning_sign.rotation = direction == 1 and 0 or 180
+    warning_sign.MoveToAbs(Arena.x - direction * (Arena.currentwidth / 2 - 16), aimY)
 end
 
 local function releaseThrow()
     local startX = Arena.currentx - direction * (Arena.currentwidth / 2 + 20)
     bullet = CreateProjectileAbs("asgore_phase1/attack/trident_attack", startX, warning.absy, "ArenaClipped")
+    bullet.sprite.Set("asgore_phase1/attack/forge/throw_tempered")
     bullet.sprite.Scale(tridentScale, tridentScale)
     bullet.sprite.SetPivot(1, 47.5 / bullet.sprite.height)
     bullet.sprite.rotation = direction == 1 and 0 or 180
@@ -163,7 +165,7 @@ function Update()
         if attack_number < 6 then
             if warning_sign and warning_sign.isactive then
                 local bright = math.floor((spawntimer - 4) / 6) % 2 == 0
-                warning_sign.color = bright and {1, 1, 0.5} or {1, 0.25, 0.25}
+                warning_sign.alpha = bright and 1 or 0.72
             end
             local wallFrame = original and frame - 1 or frame
             if wallFrame % wallInterval == 0 then wallRow() end

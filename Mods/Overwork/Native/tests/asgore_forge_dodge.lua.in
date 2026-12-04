@@ -3,28 +3,58 @@ Encounter = {attackTier = 5, Call = function() end}
 local art = "asgore_phase1/attack/forge/"
 local create = CreateProjectile
 local frame, warnedAt, rounds = 0, -1, 0
-local cold, guides, coals = {}, {}, {}
+local cold, walls, coals = {}, {}, {}
 local target, spearGuide, spear
 local launches, thrusts, overlap = 0, 0, false
 
 function CreateProjectile(image, ...)
     local p = create(image, ...)
-    if image == art .. "kiln_grate_cold" or image == art .. "kiln_grate_warning" or image == art .. "vise_stop_guide" then
+    if image == art .. "kiln_grate_cold" or image == art .. "kiln_grate_warning" then
         if warnedAt ~= frame then
             warnedAt, rounds = frame, rounds + 1
-            cold, guides, target = {}, {}, nil
+            cold, target = {}, nil
         end
         if image == art .. "kiln_grate_cold" then cold[#cold + 1] = p end
-        if image == art .. "vise_stop_guide" then guides[#guides + 1] = p end
+    elseif image == art .. "firewall_lip" then
+        local wall = walls[#walls]
+        if not wall or wall.second then
+            walls[#walls + 1] = {first = p, warned = frame}
+            rounds = rounds + 1
+        else
+            wall.second = p
+            wall.horizontal = math.abs(wall.first.x - p.x) < 0.1
+            local edge = wall.horizontal and p.x or p.y
+            wall.side = edge > 0 and 1 or -1
+        end
     elseif image == art .. "volley_cinder0" then
         coals[#coals + 1] = p
         launches = launches + 1
-    elseif image == art .. "lane_arrow0" then
+    elseif image == art .. "kiln_lane0" then
         spearGuide = p
-    elseif image == "asgore_phase1/attack/trident_attack" then
+    elseif image == art .. "kiln_trident" then
         spear, thrusts = p, thrusts + 1
     end
     return p
+end
+
+local function wallTarget()
+    local x, y = Player.x, Player.y
+    local chosen = false
+    for _, wall in ipairs(walls) do
+        if wall.second and wall.first.isactive and frame - wall.warned >= 15 then
+            local a, b = wall.first, wall.second
+            local distance = wall.side * (wall.horizontal and a.x - Player.x or a.y - Player.y)
+            if distance < 0 then wall.crossed = true end
+            -- Follow the leading front until its flames clear the back of the soul.
+            -- A warning for the next front can arrive while this one is still crossing.
+            if not chosen and distance >= -12 then
+                if wall.horizontal then x, y = 0, (a.y + b.y) / 2
+                else x, y = (a.x + b.x) / 2, 0 end
+                chosen = true
+            end
+        end
+    end
+    return x, y
 end
 
 -- Pick a visible cold plate. In a marked fireball column there is room
@@ -58,16 +88,11 @@ function Update()
     assert(Player.hp == hp and not Player.isHurting and not Player.debugInvincible,
            ("took damage in %s, round %d, frame %d"):format(pattern, rounds, frame))
     local x, y = Player.x, Player.y
-    if frame - warnedAt >= 15 then
-        if pattern == "vise" then
-            if guides[1].isactive then
-                x = (guides[1].x + guides[2].x) / 2
-                y = (guides[1].y + guides[2].y) / 2
-            end
-        else
-            target = target or kilnTarget()
-            x, y = target.x, target.y
-        end
+    if pattern == "vise" then
+        x, y = wallTarget()
+    elseif frame - warnedAt >= 15 then
+        target = target or kilnTarget()
+        x, y = target.x, target.y
     end
     rawset(Input, "Left",  Player.x > x + 1.5 and 2 or 0)
     rawset(Input, "Right", Player.x < x - 1.5 and 2 or 0)
@@ -81,9 +106,11 @@ function Update()
 end
 
 function EndWave()
-    assert(Player.hp == hp and launches > 0)
-    if pattern == "vise" then assert(rounds == 9)
-    else assert(rounds == 11 and thrusts == 11 and overlap) end
+    assert(Player.hp == hp)
+    if pattern == "vise" then
+        assert(rounds == 9 and launches == 0)
+        for _, wall in ipairs(walls) do assert(wall.crossed, "a firewall never passed the soul") end
+    else assert(rounds == 11 and launches > 0 and thrusts == 11 and overlap) end
     print("master forge cleared without damage", pattern)
     finish()
 end

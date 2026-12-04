@@ -1,5 +1,5 @@
 local P = require "TiredPatterns"
-local crossfire = require("ForgeVolley")()
+local crossfire = require("ForgeVolley")("burner")
 local cell = 46
 local columns, rows = 5, 3
 P.arena(columns * cell, rows * cell)
@@ -8,6 +8,8 @@ local windup = 1.12 - 0.08 * P.tier
 local burn = 0.55
 local grate = P.art .. "kiln_grate_"
 local hotFrames = {grate .. "hot0", grate .. "hot1", grate .. "hot2"}
+local laneFrames = {P.art .. "kiln_lane0", P.art .. "kiln_lane1", P.art .. "kiln_lane2"}
+local tipReach = 32
 local plates, strike
 
 local function heated(round, row, col)
@@ -56,9 +58,20 @@ local function begin(round)
         local limit = ((vertical and columns or rows) / 2 - 1) * cell
         lane = math.max(-limit, math.min(limit, seam))
         local angle = vertical and direction * 90 or (direction == 1 and 0 or 180)
-        local guideCenter = direction * (32 - depth) / 2
-        local guide = P.directionGuide(vertical and lane or guideCenter, vertical and guideCenter or lane, depth + 32, angle)
-        strike = {vertical = vertical, direction = direction, depth = depth, lane = lane, angle = angle, guide = guide}
+        -- The last part of the warning follows the swept silhouette of the three
+        -- teeth at native size. Only the straight part changes with arena depth.
+        local guide = P.piece(laneFrames[1], 0, 0)
+        local cap = P.piece(P.art .. "kiln_lane_tip", 0, 0)
+        local capLength = cap.sprite.width
+        local bodyLength = depth + tipReach - capLength
+        local bodyCenter = direction * (-depth + bodyLength / 2)
+        local capCenter = direction * (tipReach - capLength / 2)
+        guide.MoveTo(vertical and lane or bodyCenter, vertical and bodyCenter or lane)
+        cap.MoveTo(vertical and lane or capCenter, vertical and capCenter or lane)
+        guide.sprite.SetAnimation(laneFrames, 0.10)
+        guide.sprite.Scale(bodyLength / guide.sprite.width, 1)
+        guide.sprite.rotation, cap.sprite.rotation = angle, angle
+        strike = {vertical = vertical, direction = direction, depth = depth, lane = lane, angle = angle, guide = guide, cap = cap}
     end
     Audio.PlaySound("trident_pickup", 0.5)
 end
@@ -74,19 +87,20 @@ local function thrust(t)
     local grip = 1 - P.ease((age - 0.24) / 0.26)
     local extension = lunge * grip
     Encounter.Call("SetAsgorePlantedTrident", {(0.88 + 0.12 * lunge) * grip, 0})
-    local tip = strike.direction * (-strike.depth - 3 + extension * (strike.depth + 35))
+    local tip = strike.direction * (-strike.depth - 3 + extension * (strike.depth + 3 + tipReach))
     local x, y = strike.vertical and strike.lane or tip, strike.vertical and tip or strike.lane
     if not strike.weapon then
-        strike.guide.Remove()
-        strike.weapon = P.trident(x, y)
-        strike.weapon.sprite.Scale(0.82, 0.29)
+        strike.weapon = P.piece(P.art .. "kiln_trident", x, y, "trident")
+        strike.weapon.sprite.SetPivot(1, 0.5)
         strike.weapon.sprite.rotation = strike.angle
-        strike.weapon.SetVar("type", "trident")
+        strike.weapon.ppcollision = true
         Audio.PlaySound("spearswing", 0.62)
     end
     strike.weapon.MoveTo(x, y)
     if age >= 0.50 then
         strike.weapon.Remove()
+        strike.guide.Remove()
+        strike.cap.Remove()
         Encounter.Call("SetAsgorePlantedTrident")
         strike = nil
     end

@@ -12,6 +12,7 @@ auto checkpointPath() { return profileDirectory()/"asgore-phase-1-5.sav"; }
 constexpr char signature[]="UTPR-Asgore-1";
 constexpr char openingSignature[]="UTPR-Asgore-Opening-1";
 constexpr char phaseTwoSignature[]="UTPR-Asgore-2";
+constexpr char phaseTwoMidpointSignature[]="UTPR-Asgore-2.5";
 constexpr char counterSignature[]="UTPR-Asgore-Counter-1";
 }
 
@@ -24,7 +25,8 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
     auto& p=save.player;
     int count;
     std::string version;
-    if(!(in>>version) || (version!=signature && version!=openingSignature && version!=counterSignature && version!=phaseTwoSignature) ||
+    if(!(in>>version) || (version!=signature && version!=openingSignature && version!=counterSignature &&
+                         version!=phaseTwoSignature && version!=phaseTwoMidpointSignature) ||
        !(in>>p.level>>p.hp>>p.maxhp>>save.attack>>p.defense>>p.exp>>p.gold>>save.speed
            >>save.attempt>>save.hate>>save.burning>>save.burnElapsed
            >>std::quoted(p.name)>>std::quoted(p.weapon)>>std::quoted(p.armor)>>count)) return {};
@@ -32,7 +34,8 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
        !std::isfinite(p.maxhp) || p.maxhp<1 || p.maxhp>999 || std::floor(p.maxhp)!=p.maxhp ||
        !std::isfinite(save.speed) || save.attempt<1 || save.burning<0 || save.burning>1 ||
        !std::isfinite(save.burnElapsed) || save.burnElapsed<0 || count<0 || count>8) return {};
-    save.phaseTwo=version==phaseTwoSignature;
+    const bool midpoint=version==phaseTwoMidpointSignature;
+    save.phaseTwo=midpoint || version==phaseTwoSignature;
     if(auto gear=utpr::asgoreStartingGear(p.weapon)) p.weapon=gear->name;
     if(auto gear=utpr::asgoreStartingGear(p.armor)) p.armor=gear->name;
     save.opening=version==openingSignature;
@@ -43,22 +46,42 @@ std::optional<AsgoreCheckpoint> readAsgoreCheckpoint() {
         utpr::migrateSavedItemName(item);
         p.items.push_back(item);
     }
+    std::string field;
     in>>std::ws;
-    if(!in.eof()) {
-        std::string field;
+    if(!in.eof() && in.peek()=='b') {
+        if(!(in>>field>>count) || field!="box" || count<0 || count>10) return {};
+        auto& box=p.box.emplace();
+        for(int i=0;i<count;++i) {
+            std::string name;
+            if(!(in>>std::quoted(name))) return {};
+            utpr::migrateSavedItemName(name);
+            if(!utpr::item(name.c_str())) return {};
+            box.push_back(name);
+        }
+        in>>std::ws;
+    }
+    if(midpoint || !in.eof()) {
         if(!(in>>field>>save.charge) || field!="charge" || save.charge<0 || save.opening) return {};
         in>>std::ws;
-        if(!in.eof()) {
+        if(midpoint || !in.eof()) {
             if(!(in>>field>>save.armorPhases>>save.counter>>save.endure>>save.tauntPending) ||
                field!="effects" || save.armorPhases<0) return {};
             in>>std::ws;
-            if(!in.eof()) {
+            if(midpoint || !in.eof()) {
                 if(!(in>>save.healCooldown) || save.healCooldown<0 || save.healCooldown>5) return {};
-                in>>std::ws;
-                if(!in.eof()) return {};
             }
         }
     }
+    if(midpoint) {
+        auto& progress=save.progress.emplace();
+        if(!(in>>field>>progress.hits>>progress.round>>progress.mendCooldown>>progress.pendingBurn
+               >>progress.burnTicks>>progress.nextBurnTickIn) || field!="progress" ||
+           progress.hits<AsgorePhaseTwoProgress::firstSavedHit || progress.hits>AsgorePhaseTwoProgress::lastSavedHit ||
+           progress.round<1 || progress.mendCooldown<0 || progress.mendCooldown>3 || progress.pendingBurn<0 ||
+           progress.burnTicks<0 || !std::isfinite(progress.nextBurnTickIn) || progress.nextBurnTickIn<0) return {};
+    }
+    in>>std::ws;
+    if(!in.eof()) return {};
     return save;
 }
 
@@ -75,7 +98,8 @@ void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
     const auto& p=save.player;
     std::ostringstream out;
     const char* version=signature;
-    if(save.phaseTwo) version=phaseTwoSignature;
+    if(save.progress) version=phaseTwoMidpointSignature;
+    else if(save.phaseTwo) version=phaseTwoSignature;
     else if(save.opening) version=openingSignature;
     else if(save.counterTurn) version=counterSignature;
     out<<std::setprecision(std::numeric_limits<double>::max_digits10)
@@ -85,13 +109,23 @@ void writeAsgoreCheckpoint(const AsgoreCheckpoint& save) {
        <<std::quoted(p.name)<<' '<<std::quoted(p.weapon)<<' '<<std::quoted(p.armor)<<'\n'
        <<p.items.size()<<'\n';
     for(const auto& item:p.items) out<<std::quoted(item)<<'\n';
+    if(p.box) {
+        out<<"box "<<p.box->size();
+        for(const auto& item:*p.box) out<<' '<<std::quoted(item);
+        out<<'\n';
+    }
     if(!save.opening) {
-        const bool active=save.armorPhases>0 || save.counter || save.endure || save.tauntPending || save.healCooldown>0;
+        const bool active=save.progress || save.armorPhases>0 || save.counter || save.endure || save.tauntPending || save.healCooldown>0;
         if(save.charge>0 || active) out<<"charge "<<save.charge<<'\n';
         if(active) {
             out<<"effects "<<save.armorPhases<<' '<<save.counter<<' '<<save.endure<<' '<<save.tauntPending;
-            if(save.healCooldown>0) out<<' '<<save.healCooldown;
+            if(save.progress || save.healCooldown>0) out<<' '<<save.healCooldown;
             out<<'\n';
+        }
+        if(save.progress) {
+            const auto& progress=*save.progress;
+            out<<"progress "<<progress.hits<<' '<<progress.round<<' '<<progress.mendCooldown<<' '
+               <<progress.pendingBurn<<' '<<progress.burnTicks<<' '<<progress.nextBurnTickIn<<'\n';
         }
     }
     writeProfileFile(checkpointPath(),out.str());

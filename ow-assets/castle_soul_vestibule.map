@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 64 160 6
 animator "Player" 0 "StopDown" ""
@@ -20,7 +20,7 @@ actor "iron_lamp 2" "none" 297 294 1 0 0 0
 animator "iron_lamp 2" 0 "Fire" "Fire"
 clip "iron_lamp 2" "Fire" 0.125 10 "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09" "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03"
 image "bench 3" "castle_depths/bench.png" 352 224 68 32 0 0 0 "" 0
-image "bench 4" "castle_depths/bench.png" 482 224 64 32 0 0 0 "" 0
+image "bench 4" "castle_depths/bench-short.png" 482 224 64 32 0 0 0 "" 0
 image "suitcase 5" "castle_depths/travelling-chest.png" 158 240 30 36 0 0 0 "" 0
 image "suitcase 6" "castle_depths/narrow-clasped-case.png" 148 228 26 36 0 0 0 "" 0
 wall 0 216 144 216

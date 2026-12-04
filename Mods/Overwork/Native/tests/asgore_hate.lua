@@ -146,6 +146,16 @@ local replay = coroutine.create(function()
     health(71, 76)
     assert(Inventory.ItemCount == 6)
     frame()
+    checkBar(true) -- Legendary Hero leaves the current burn active.
+    wave = defense("trident")
+    wave.EndWave()
+    waitFor("ACTIONSELECT")
+    Inventory.AddItem("Nice Cream", 1)
+    Player.hp = 56
+    Inventory.UseItem(1)
+    health(71, 76)
+    assert(Player.atk == attack + 4 and Inventory.ItemCount == 6)
+    frame()
     checkBar(false)
 
     wave = defense("trident")

@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 64 128 6
 animator "Player" 0 "StopDown" ""
@@ -40,6 +40,14 @@ wall 434 78 248 78
 wall 248 78 248 92
 wall 248 92 0 92
 wall 0 92 0 182
+# The east flight steps down across the passage. Its cheeks meet the back wall and the front course.
+wall 572 140 608 128
+wall 608 128 608 140
+restore-obstacle 3 572 140 608 140 608 128
+wall 556 46 556 74
+wall 556 74 608 62
+wall 608 62 608 46
+restore-obstacle 4 556 46 556 74 608 62 608 46
 wall 30 188 64 188
 wall 64 188 64 172
 wall 64 172 30 172

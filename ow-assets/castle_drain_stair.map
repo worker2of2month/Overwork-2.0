@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 528
 entry 56 370 6
 animator "Player" 0 "StopDown" ""
@@ -42,18 +42,18 @@ clip "PoolSurface" "Still" 0.17 16 "Overworld/CastleWorks/Ripples/00" "Overworld
 clip "PoolSurface" "Current" 0.088 16 "Overworld/CastleWorks/Ripples/00" "Overworld/CastleWorks/Ripples/01" "Overworld/CastleWorks/Ripples/02" "Overworld/CastleWorks/Ripples/03" "Overworld/CastleWorks/Ripples/04" "Overworld/CastleWorks/Ripples/05" "Overworld/CastleWorks/Ripples/06" "Overworld/CastleWorks/Ripples/07" "Overworld/CastleWorks/Ripples/08" "Overworld/CastleWorks/Ripples/09" "Overworld/CastleWorks/Ripples/10" "Overworld/CastleWorks/Ripples/11" "Overworld/CastleWorks/Ripples/12" "Overworld/CastleWorks/Ripples/13" "Overworld/CastleWorks/Ripples/14" "Overworld/CastleWorks/Ripples/15"
 image "stone 17" "castle_passages/stone.png" 0 340 180 92 0 0 -7
 image "stone 18" "castle_passages/stone.png" 128 276 124 156 0 0 -7
-image "stone 19" "castle_passages/stone.png" 212 252 180 108 0 0 -7
-image "stone 20" "castle_passages/stone.png" 336 176 138 164 0 0 -7
-image "stone 21" "castle_passages/stone.png" 416 128 134 120 0 0 -7
-image "stone 22" "castle_passages/stone.png" 502 112 138 96 0 0 -7
+image "stone 19" "castle_passages/stone.png" 212 276 180 84 0 0 -7
+image "stone 20" "castle_passages/stone.png" 336 188 138 152 0 0 -7
+image "stone 21" "castle_passages/stone.png" 464 104 86 144 0 0 -7
+image "stone 22" "castle_passages/stone.png" 550 104 90 104 0 0 -7
 image "hairline 23" "castle_passages/hairline.png" 70 370 48 28 0 0 -4
 image "crack 24" "castle_passages/crack.png" 178 316 50 22 0 0 -4
 image "hairline 25" "castle_passages/hairline.png" 200 364 48 28 0 0 -4
-image "crack 26" "castle_passages/crack.png" 230 258 50 22 0 0 -4
+image "crack 26" "castle_passages/crack.png" 235 280 50 22 0 0 -4
 image "hairline 27" "castle_passages/hairline.png" 264 308 48 28 0 0 -4
 image "nick 28" "castle_passages/nick.png" 404 260 60 26 0 0 -4
 image "nick 29" "castle_passages/nick.png" 390 214 60 26 0 0 -4
-image "crack 30" "castle_passages/crack.png" 426 148 50 22 0 0 -4
+image "crack 30" "castle_passages/crack.png" 553 146 50 22 0 0 -4
 image "hairline 31" "castle_passages/hairline.png" 524 142 48 28 0 0 -4
 wall 252 360 252 432
 image "stone-edge 32" "castle_passages/stone-edge.png" 250 360 4 72 0 0 -5
@@ -61,8 +61,8 @@ wall 392 340 392 360
 image "stone-edge 33" "castle_passages/stone-edge.png" 390 340 4 20 0 0 -5
 wall 474 248 474 340
 image "stone-edge 34" "castle_passages/stone-edge.png" 472 248 4 92 0 0 -5
-wall 550 208 550 248
-image "stone-edge 35" "castle_passages/stone-edge.png" 548 208 4 40 0 0 -5
+wall 550 148 550 248
+image "stone-edge 35" "castle_passages/stone-edge.png" 548 188 4 60 0 0 -5
 portal 634 112 634 208 "castle_lower_cistern" 64 160 6 0 0
 wall 550 208 640 208
 image "stone-edge 36" "castle_passages/stone-edge.png" 550 206 90 4 0 0 -5
@@ -74,70 +74,55 @@ wall 252 360 392 360
 image "stone-edge 39" "castle_passages/stone-edge.png" 252 358 140 4 0 0 -5
 wall 0 432 252 432
 image "stone-edge 40" "castle_passages/stone-edge.png" 0 430 252 4 0 0 -5
-wall 502 112 640 112
-image "wall-course 41" "castle_passages/wall-course.png" 502 68 128 44 0 0 -6
-image "wall-course 42" "castle_passages/wall-course.png" 630 68 10 44 0 0 -6
-wall 416 128 502 128
-image "wall-course 43" "castle_passages/wall-course.png" 416 84 86 44 0 0 -6
-wall 336 176 416 176
-image "wall-course 44" "castle_passages/wall-course.png" 336 132 80 44 0 0 -6
-wall 212 252 336 252
-image "wall-course 45" "castle_passages/wall-course.png" 212 208 124 44 0 0 -6
-wall 128 276 212 276
-image "wall-course 46" "castle_passages/wall-course.png" 128 232 84 44 0 0 -6
+# Front courses meet the stairs at their top nosing.
+wall 464 104 640 104
+image "Lower terrace front west" "castle_passages/wall-course.png" 464 60 88 44 0 0 -6
+image "Lower terrace front east" "castle_passages/wall-course.png" 552 60 88 44 0 0 -6
+wall 336 188 464 188
+image "Turning landing front" "castle_passages/wall-course.png" 336 144 128 44 0 0 -6
+wall 128 276 336 276
+image "Upper terrace front west" "castle_passages/wall-course.png" 128 232 104 44 0 0 -6
+image "Upper terrace front east" "castle_passages/wall-course.png" 232 232 104 44 0 0 -6
 wall 0 340 128 340
 image "wall-course 47" "castle_passages/wall-course.png" 0 296 128 44 0 0 -6
 portal 6 340 6 432 "castle_sluice_hall" 746 150 4 0 0
 wall 128 276 128 340
 image "stone-edge 48" "castle_passages/stone-edge.png" 126 276 4 64 0 0 -5
-wall 212 252 212 276
-image "stone-edge 49" "castle_passages/stone-edge.png" 210 252 4 24 0 0 -5
-wall 336 176 336 252
-image "stone-edge 50" "castle_passages/stone-edge.png" 334 176 4 76 0 0 -5
-wall 416 128 416 176
-image "stone-edge 51" "castle_passages/stone-edge.png" 414 128 4 48 0 0 -5
-wall 502 112 502 128
-image "stone-edge 52" "castle_passages/stone-edge.png" 500 112 4 16 0 0 -5
-image "tread 53" "castle_passages/tread.png" 138 304 98 12 0 0 -2
-image "tread 54" "castle_passages/tread.png" 138 316 98 12 0 0 -2
-image "tread 55" "castle_passages/tread.png" 138 328 98 12 0 0 -2
-image "tread 56" "castle_passages/tread.png" 138 340 98 12 0 0 -2
-image "tread 57" "castle_passages/tread.png" 138 352 98 12 0 0 -2
-image "tread 58" "castle_passages/tread.png" 138 364 98 8 0 0 -2
-image "stone-edge 59" "castle_passages/stone-edge.png" 134 304 4 68 0 0 -1
-image "stone-edge 60" "castle_passages/stone-edge.png" 236 304 4 68 0 0 -1
-image "tread 61" "castle_passages/tread.png" 344 228 106 12 0 0 -2
-image "tread 62" "castle_passages/tread.png" 344 240 106 12 0 0 -2
-image "tread 63" "castle_passages/tread.png" 344 252 106 12 0 0 -2
-image "tread 64" "castle_passages/tread.png" 344 264 106 12 0 0 -2
-image "tread 65" "castle_passages/tread.png" 344 276 106 4 0 0 -2
-image "stone-edge 68" "castle_passages/stone-edge.png" 340 228 4 52 0 0 -1
-image "stone-edge 69" "castle_passages/stone-edge.png" 450 228 4 52 0 0 -1
-image "tread 70" "castle_passages/tread.png" 470 152 70 10 0 0 -2
-image "tread 71" "castle_passages/tread.png" 470 162 70 10 0 0 -2
-image "tread 72" "castle_passages/tread.png" 470 172 70 10 0 0 -2
-image "tread 73" "castle_passages/tread.png" 470 182 70 10 0 0 -2
-image "tread 74" "castle_passages/tread.png" 470 192 70 10 0 0 -2
-image "stone-edge 75" "castle_passages/stone-edge.png" 466 152 4 50 0 0 -1
-image "stone-edge 76" "castle_passages/stone-edge.png" 540 152 4 50 0 0 -1
-# Full-width turning landing between the middle and lower flights.
-image "Landing rail west" "castle_passages/parapet.png" 336 198 64 30 0 0 1
-image "Landing rail east" "castle_passages/parapet.png" 400 198 70 30 0 0 1
-wall 336 200 470 200
-wall 138 304 138 372
-wall 236 304 236 372
-wall 344 228 344 280
-wall 450 228 450 280
-wall 470 152 470 202
-wall 540 152 540 202
+wall 336 188 336 276
+image "Middle string wall" "castle_passages/stone-edge.png" 334 188 4 88 0 0 -5
+wall 464 104 464 188
+image "Lower string wall" "castle_passages/stone-edge.png" 462 104 4 84 0 0 -5
+image "Drain cover flight" "castle_passages/drain-upper-flight.png" 128 296 124 44 0 0 -2
+# The second flight descends from the drain-cover terrace to the turning landing.
+image "Middle flight" "castle_passages/drain-middle-flight.png" 336 222 120 54 0 0 -2
+wall 456 276 474 276
+wall 456 242 474 242
+restore-obstacle 4 456 242 474 242 474 276 456 276
+restore-obstacle 4 212 252 336 252 336 276 212 276
+restore-obstacle 4 336 176 416 176 416 188 336 188
+restore-obstacle 4 416 128 464 128 464 188 416 188
+image "Upper terrace cheek" "castle_passages/wall-course.png" 456 242 18 34 0 0 -4
+# The lower flight starts at the east end of the landing's outer edge.
+image "Lower flight" "castle_passages/drain-lower-flight.png" 464 142 86 46 0 0 -2
+image "Turning landing rail 1" "castle_passages/parapet.png" 348 186 48 30 0 0 1
+image "Turning landing rail 2" "castle_passages/parapet.png" 404 186 48 30 0 0 1
+image "Turning landing pier 1" "castle_passages/parapet-post.png" 336 186 16 30 0 0 1
+image "Turning landing pier 2" "castle_passages/parapet-post.png" 392 186 16 30 0 0 1
+image "Turning landing pier 3" "castle_passages/parapet-post.png" 448 186 16 30 0 0 1
+wall 138 300 138 340
+wall 236 300 236 340
+wall 456 228 456 276
 image "drain-cover 77" "castle_passages/drain-cover.png" 267 283 88 50 0 0 -1
 actor "IronCover" "CastlePassageInspect" 311 291 1 0 1 1 0
 actorbox "IronCover" 21 0 0 5 32 0 0 5
-image "rubble 78" "castle_passages/rubble.png" 530 114 50 28 0 0 0 "" 0
-wall 537 116 537 125
-wall 537 125 573 125
-wall 573 125 573 116
-wall 573 116 537 116
-restore-obstacle 4 537 116 537 125 573 125 573 116
-image "parapet 79" "castle_passages/parapet.png" 0 340 64 32 0 0 1
-image "parapet 80" "castle_passages/parapet.png" 64 340 64 32 0 0 1
+image "rubble 78" "castle_passages/rubble.png" 554 104 50 28 0 0 0 "" 0
+wall 561 106 561 115
+wall 561 115 597 115
+wall 597 115 597 106
+wall 597 106 561 106
+restore-obstacle 4 561 106 561 115 597 115 597 106
+image "High landing rail 1" "castle_passages/parapet.png" 12 340 48 30 0 0 1
+image "High landing rail 2" "castle_passages/parapet.png" 68 340 48 30 0 0 1
+image "High landing pier 1" "castle_passages/parapet-post.png" 0 340 16 30 0 0 1
+image "High landing pier 2" "castle_passages/parapet-post.png" 56 340 16 30 0 0 1
+image "High landing pier 3" "castle_passages/parapet-post.png" 112 340 16 30 0 0 1

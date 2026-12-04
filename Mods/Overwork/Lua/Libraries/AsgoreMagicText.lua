@@ -4,7 +4,7 @@ local ru = {
              rime = "Иней", scorch = "Опалить", sap = "Живица", mend = "Малое лечение"},
     reasons = {charge = "Мало заряда HATE.", maxhp = "Максимум ОЗ уже восстановлен.", active = "Заклинание уже действует.",
                wave = "Следующая атака предрешена.", notBurning = "Я и так не горю.", fullHP = "ОЗ уже полны.", turn = "Я уже колдовала в этот ход.",
-               healCooldown = "Ходов до лечения: %d.", mendCooldown = "Ходов до малого лечения: %d.", noEcho = "Нужна атака с возвратом к метке."},
+               healCooldown = "Ходов до лечения: %d.", mendCooldown = "Ходов до малого лечения: %d.", noEcho = "Нужна атака с возвратом в центр."},
     cast = {
         cleanse = "Мой максимум вырос на %d ОЗ. Теперь можно лечиться.",
         counter = "Можно бить. Если за весь свой ход Азгор меня не заденет, я ударю ещё раз.",
@@ -21,7 +21,7 @@ local ru = {
         scorch = "Пускай только протянет ко мне корни.",
         sap = "Я чувствую тёплую каплю на ладони."
     },
-    phaseTwoCast = {counter = "Один чистый ход принесёт мне ещё 45 HATE."},
+    phaseTwoCast = {counter = "Если увернусь от всех атак, ударю в ответ и получу ещё 45 HATE."},
     rootDescriptions = {
         mend = "Сразу восстановлю до 8 ОЗ. Смогу повторить\nпосле трёх атак противника.",
         extinguish = "Собью огонь сейчас. Иначе в начале следующей\nатаки ожог отнимет ещё 2 ОЗ.",
@@ -33,7 +33,7 @@ local ru = {
         chain = "Первое попадание за ход погасит снаряды на арене.\nЩит выдержит один раз.",
         endure = "Первый красный трезубец в следующей атаке\nнанесёт мне 5 урона вместо 10.",
         taunt = "Увижу первый замах трезубца раньше. Первое\nпопадание трезубцем нанесёт половину урона.",
-        counter = "Увернусь от всех атак за ход и получу ещё\n45 HATE сверх обычного заряда."
+        counter = "Если увернусь от всех атак за ход, ударю\nв ответ и получу ещё 45 HATE."
     },
     descriptions = {
         cleanse = "Я верну весь потерянный максимум ОЗ.\nЧтобы заполнить шкалу, мне понадобится лечение.",
@@ -52,7 +52,7 @@ local en = {
              rime = "Rime", scorch = "Scorch", sap = "Sap", mend = "Mend"},
     reasons = {charge = "Not enough HATE.", maxhp = "Max HP is already restored.", active = "That spell is already active.",
                wave = "The next attack is already set.", notBurning = "I'm not on fire.", fullHP = "My HP is already full.", turn = "I've already cast a spell this turn.",
-               healCooldown = "Turns until Heal: %d.", mendCooldown = "Turns until Mend: %d.", noEcho = "Requires an attack with a recall mark."},
+               healCooldown = "Turns until Heal: %d.", mendCooldown = "Turns until Mend: %d.", noEcho = "Requires an attack that pulls me to the centre."},
     cast = {
         cleanse = "I got %d max HP back. Now I can heal into it.",
         counter = "I'm ready. I can strike now, then strike again if I dodge everything.",
@@ -69,7 +69,7 @@ local en = {
         scorch = "Let him reach for me.",
         sap = "I feel a warm drop in my palm."
     },
-    phaseTwoCast = {counter = "A flawless turn will earn me an extra 45 HATE."},
+    phaseTwoCast = {counter = "If I dodge every hit, I'll strike back and earn an extra 45 HATE."},
     rootDescriptions = {
         mend = "I'll restore up to 8 HP right away. I can cast it\nagain after three enemy attacks.",
         extinguish = "I'll put the fire out. Otherwise the burn costs\n2 more HP when the next attack begins.",
@@ -81,7 +81,7 @@ local en = {
         chain = "The first hit this turn will clear the projectiles\non screen. The shield works once.",
         endure = "On the next wave, the first red trident to hit\nme deals 5 damage instead of 10.",
         taunt = "I'll see the first trident swing coming sooner.\nThe first trident hit deals half damage.",
-        counter = "Dodge every hit this turn to earn 45 HATE\non top of the usual charge."
+        counter = "If I dodge every hit this turn, I'll strike back\nand earn an extra 45 HATE."
     },
     descriptions = {
         cleanse = "I'll restore all my lost max HP. I'll still need\nto heal to fill that space.",

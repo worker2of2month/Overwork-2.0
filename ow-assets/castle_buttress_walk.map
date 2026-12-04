@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 960 480
 entry 56 152 6
 animator "Player" 0 "StopDown" ""
@@ -44,24 +44,36 @@ image "stone-edge 21" "castle_passages/stone-edge.png" 814 200 4 18 0 0 -5
 portal 954 124 954 200 "castle_upper_landing" 56 452 6 0 0
 wall 0 196 120 196
 image "stone-edge 22" "castle_passages/stone-edge.png" 0 194 120 4 0 0 -5
-image "parapet 23" "castle_passages/parapet.png" 6 194 64 30 0 0 -3
-image "parapet 24" "castle_passages/parapet.png" 70 194 50 30 0 0 -3
+image "West approach rail 1" "castle_passages/parapet.png" 12 194 44 30 0 0 -3
+image "West approach rail 2" "castle_passages/parapet.png" 64 194 44 30 0 0 -3
+image "West approach pier 1" "castle_passages/parapet-post.png" 0 194 16 30 0 0 -3
+image "West approach pier 2" "castle_passages/parapet-post.png" 52 194 16 30 0 0 -3
+image "West approach pier 3" "castle_passages/parapet-post.png" 104 194 16 30 0 0 -3
 wall 816 200 960 200
 image "stone-edge 25" "castle_passages/stone-edge.png" 816 198 144 4 0 0 -5
-image "parapet 26" "castle_passages/parapet.png" 822 198 64 30 0 0 -3
-image "parapet 27" "castle_passages/parapet.png" 886 198 64 30 0 0 -3
+image "East approach rail 1" "castle_passages/parapet.png" 830 198 54 30 0 0 -3
+image "East approach rail 2" "castle_passages/parapet.png" 892 198 54 30 0 0 -3
+image "East approach pier 1" "castle_passages/parapet-post.png" 818 198 16 30 0 0 -3
+image "East approach pier 2" "castle_passages/parapet-post.png" 880 198 16 30 0 0 -3
+image "East approach pier 3" "castle_passages/parapet-post.png" 942 198 16 30 0 0 -3
 wall 714 218 816 218
 image "stone-edge 28" "castle_passages/stone-edge.png" 714 216 102 4 0 0 -5
 wall 392 220 440 220
 image "stone-edge 29" "castle_passages/stone-edge.png" 392 218 48 4 0 0 -5
 wall 120 236 392 236
 image "stone-edge 30" "castle_passages/stone-edge.png" 120 234 272 4 0 0 -5
-image "parapet 31" "castle_passages/parapet.png" 254 234 64 30 0 0 -3
-image "parapet 32" "castle_passages/parapet.png" 318 234 64 30 0 0 -3
+image "West buttress rail 1" "castle_passages/parapet.png" 258 234 56 30 0 0 -3
+image "West buttress rail 2" "castle_passages/parapet.png" 322 234 56 30 0 0 -3
+image "West buttress pier 1" "castle_passages/parapet-post.png" 246 234 16 30 0 0 -3
+image "West buttress pier 2" "castle_passages/parapet-post.png" 310 234 16 30 0 0 -3
+image "West buttress pier 3" "castle_passages/parapet-post.png" 374 234 16 30 0 0 -3
 wall 440 264 714 264
 image "stone-edge 33" "castle_passages/stone-edge.png" 440 262 274 4 0 0 -5
-image "parapet 34" "castle_passages/parapet.png" 574 262 64 30 0 0 -3
-image "parapet 35" "castle_passages/parapet.png" 638 262 64 30 0 0 -3
+image "East buttress rail 1" "castle_passages/parapet.png" 580 262 56 30 0 0 -3
+image "East buttress rail 2" "castle_passages/parapet.png" 644 262 56 30 0 0 -3
+image "East buttress pier 1" "castle_passages/parapet-post.png" 568 262 16 30 0 0 -3
+image "East buttress pier 2" "castle_passages/parapet-post.png" 632 262 16 30 0 0 -3
+image "East buttress pier 3" "castle_passages/parapet-post.png" 696 262 16 30 0 0 -3
 wall 120 108 392 108
 image "wall-course 36" "castle_passages/wall-course.png" 120 64 128 44 0 0 -6
 image "wall-course 37" "castle_passages/wall-course.png" 248 64 128 44 0 0 -6

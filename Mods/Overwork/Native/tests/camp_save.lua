@@ -17,25 +17,31 @@ local function enterKeys(keys, callback)
 end
 
 function EventPage0()
-    if Map.GetName()=="throne_ruins" then return end
+    local room=Map.GetName()
+    if room=="throne_ruins" then return end
+    local atBarrier=room=="castle_barrier_chamber"
     local bagItem=GetLanguage()=="ru" and "Cloudy Glasses" or "Toy Knife"
     local restored = GetRealGlobal(mark)
-    if restored then
+    if restored and not atBarrier then
+        assert(NewAudio.GetAudioName("StaticKeptAudio", false) == "mus_toomuch", "legacy checkpoint restored the old score")
         local p = Event.GetPosition("Player")
         assert(p[1] == 426 and p[2] == 124, "saved coordinates were lost")
         assert(Inventory.GetItemID(bagItem) == -1, "deposited item reappeared in bag")
-    else
+    elseif not restored then
         while Inventory.GetItemCount()>0 do Inventory.RemoveItem(1) end
         assert(Inventory.AddItem(bagItem))
     end
-    aim("RefugeBox")
+    aim(atBarrier and "BarrierBox" or "RefugeBox")
     local open, save = Inventory.SpawnBoxMenu, General.Save
     Inventory.SpawnBoxMenu = function()
-        if restored then
+        if atBarrier then
             enterKeys({"Right","Confirm","Cancel"},open)
             assert(Inventory.GetItemID(bagItem)==1 and Inventory.GetItemCount()==1)
-            print("Loaded the manual checkpoint and retrieved the deposited item")
+            print("Loaded the manual checkpoint and retrieved the deposited item at the barrier")
             General.TitleScreen()
+        elseif restored then
+            Inventory.SpawnBoxMenu=open
+            Player.Teleport("castle_barrier_chamber",64,104,6,true,true)
         else
             enterKeys({"Confirm","Cancel"},open)
             assert(Inventory.GetItemCount()==0)

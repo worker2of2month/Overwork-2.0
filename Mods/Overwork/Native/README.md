@@ -48,6 +48,9 @@ letter.color32 = {255, 160, 32}
 # Сразу начать вторую атаку трезубцем с полной сценой и анимациями Асгора
 .\Native\build\Release\UTPRmaster.exe encounter '.\Lua\Encounters\Encounter Asgore.lua' --attack ASGORE_phase1_tridentswing_2 --window
 
+# Тренировка фазы 2.5 после 15 попаданий по Азгору и Флауи
+.\Native\build\Release\UTPRmaster.exe encounter '.\Lua\Encounters\Encounter Asgore.lua' --phase 2.5 --window
+
 # Посмотреть четыре раунда первой фазы с автоматическими нажатиями FIGHT и уклонениями
 .\Native\build\Release\UTPRmaster.exe encounter .\Native\tests\asgore_rounds.lua --mod . --window
 

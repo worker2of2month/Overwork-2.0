@@ -25,13 +25,13 @@ function RefreshLanguage()
 end
 
 local lines = {
-    [0] = {"Дрогнула рука? У меня тоже.", "Did your hand shake? Mine did, too."},
+    [0] = {"Что же ты медлишь, человек?", "Why do you hesitate, human?"},
     [1] = {
-        {"Человек... Ты ведь понимаешь, почему я не могу тебя пропустить?",
-         "Там, за Барьером, сейчас кто-то будит своих детей.",
+        {"Человек. До меня дошли вести из Сноудена.",
+         "А потом донесения перестали приходить.",
          "Между тобой и целым миром остался только я."},
-        {"Human... You understand why I can't let you pass, don't you?",
-         "Beyond the barrier, someone is waking their children right now.",
+        {"Human. Word reached me from Snowdin.",
+         "Then the reports stopped coming.",
          "I'm all that stands between you and the rest of the world."}
     },
     [2] = {
@@ -59,10 +59,10 @@ local lines = {
         {"Мы так и шли через весь дворец.", "У самых дверей она сказала мне спасибо."},
         {"We walked through the whole palace hand in hand.", "At the very last door, she thanked me."}
     },
-    [11] = {"Как же мне теперь просить тебя поверить мне на слово?", "How can I ask you to take my word for anything now?"},
-    [12] = {"Давай попробуем вот что. Отведи оружие в сторону.", "Let's try something. Turn your weapon aside."},
-    [13] = {"Я подожду, дитя.", "I'll wait, child."},
-    [14] = {"Нет?..[w:7] Тори знала бы, что ещё тебе сказать.", "No?[w:7] Tori would have known what to say next."},
+    [11] = {"Когда мне сказали, что по лесу идёт ребёнок, я вспомнил её.", "When they told me a child was in the woods, I thought of her."},
+    [12] = {"Я велел дозорным проводить тебя в город.", "I told the sentries to see you safely into town."},
+    [13] = {"Я всё ждал, когда они вернутся.", "I kept waiting for them to come back."},
+    [14] = {"Сколько их вышло тебе навстречу? Ты хоть помнишь?", "How many came out to meet you? Do you even remember?"},
     [15] = {"А я, видишь, опять смотрю на сосуды.", "And here I am, looking at those vessels again."},
     [16] = {"Шесть душ под стеклом. Я мог принять их силу.", "Six souls under glass. I could have taken their power."},
     [17] = {"Если мне не хватит сил, за это заплатят те, наверху.", "If my strength fails, the people up there will pay for it."},
@@ -76,31 +76,31 @@ local lines = {
     },
     [20] = {"Скажите, что [lettereffect:shake,1]папа[lettereffect:none]...[w:10] Дальше я не смог.",
             "Tell them their [lettereffect:shake,1]dad[lettereffect:none]...[w:10] That was as far as I got."},
-    [21] = {"У самых дверей та девочка тоже позвала папу. Тихонько так.", "At that last door, the little girl called for her dad, too. So softly."},
-    [22] = {"Я тоже обернулся. Мне так хотелось, чтобы он вошёл.", "I looked back, too. How I wished he'd come through that door."},
-    [23] = {"У тех детей, за Барьером, тоже есть отцы.", "The children beyond the barrier have fathers, too."},
-    [24] = {"Мне их даже не предупредить. Так далеко мой голос не дойдёт.", "I can't even warn them. My voice won't carry that far."},
-    [25] = {"Я когда-то объявил людям войну. Они об этом даже не знают.", "I declared war on humankind once. They don't even know."},
-    [26] = {"Пусть так и будет. Эта война останется под горой.", "Let it stay that way. This war ends under the mountain."},
-    [27] = {"Этот медальон...[w:6] У моего сына был такой же.", "That locket...[w:6] My son had one just like it."},
-    [28] = {"А ты о ком думаешь, когда берёшь его в руку?", "Who do you think of when you hold it in your hand?"},
-    [29] = {"Я помню, как застёгивал эту цепочку.", "I remember doing up that clasp."},
-    [30] = {"Он стоял так смирно, пока я возился с ней.", "He stood so still while I fumbled with it."},
-    [31] = {"А потом бегом к зеркалу. Хотел увидеть сам.", "Then he ran to the mirror. He wanted to see for himself."},
-    [32] = {"Помню даже след его босой лапы на плитке.", "I even remember his bare paw print on the tile."},
-    [33] = {"У дверей тебя ждёт такая же пыль.", "There's dust just like that by the door."},
-    [34] = {"В ней видны твои следы. Только в одну сторону.", "I can see your footprints in it. All going one way."},
-    [35] = {"Ещё можно повернуть обратно.", "There's still time to turn around."},
-    [36] = {"Я слышу, как звенит у тебя цепочка.", "I can hear that little chain of yours."},
-    [37] = {"Убери её под ворот. Целее будет.", "Tuck it under your collar. It'll be safer there."},
-    [38] = {"Вот я и снова говорю с тобой как отец.", "There I go, talking to you like a father again."},
+    [21] = {"Слышишь эхо? Раньше здесь стоял такой гомон.", "Hear that echo? This hall used to be so loud."},
+    [22] = {"Папирус с порога объявлял себя во весь голос.", "Papyrus used to announce himself from the doorway."},
+    [23] = {"Я говорил ему, что во дворце его и так все знают.", "I'd tell him everyone in the palace knew him already."},
+    [24] = {"Он так хотел стать стражем. За что ты его убил?", "He wanted so badly to be a guard. Why did you kill him?"},
+    [25] = {"А Ундина? Она велела остальным уходить.", "And Undyne? She told the others to run."},
+    [26] = {"Благодаря ей до дворца хоть кто-то добрался.", "She's the reason any of them reached the palace."},
+    [27] = {"Этот медальон...[w:6] У сына был такой же.", "That locket...[w:6] My son had one like it."},
+    [28] = {"Он носил его поверх свитера, чтобы все видели.", "He wore his over his sweater so everyone could see."},
+    [29] = {"Сколько раз я застёгивал эту цепочку у него на шее.", "How many times did I fasten that chain around his neck?"},
+    [30] = {"Я мог бы говорить о нём до рассвета.", "I could talk about him till dawn."},
+    [31] = {"У тех, кого ты убил, тоже остались родители.", "The ones you killed left parents behind too."},
+    [32] = {"Сегодня у ворот одна мать ждала сына.", "A mother waited for her son at the gates today."},
+    [33] = {"Увидела следы на камне. Думала, его.", "She saw tracks on the stone. She thought they were his."},
+    [34] = {"А это были твои следы. В пыли моих подданных.", "They were yours. In the dust of my people."},
+    [35] = {"Боюсь, дороги назад уже нет.", "I'm afraid there's no way back now."},
+    [36] = {"Ты смотришь на моё колено. Да, оно подгибается.", "You're watching my knee. Yes, it's giving way."},
+    [37] = {"В кузнице шутили, что трезубец мне ещё сгодится вместо трости.", "At the forge they joked this trident would be my walking stick."},
+    [38] = {"Правы были. Хорошую вещь сработали.", "They were right. They made it well."},
     [39] = {
-        {"Теперь я вижу, сколько в тебе решимости.",
-         "Будь весь мир против тебя, ты бы всё равно сделал ещё шаг.",
-         "И всё-таки... Отступи, дитя. Даю слово, я тебя отпущу."},
-        {"I can see the determination in you now.",
-         "If the whole world stood in your way, you'd take another step.",
-         "Even so... Turn back, child. You have my word. I'll let you go."}
+        {"Ты ведь ждал, когда я его выроню?",
+         "Кузнец подогнал рукоять под мою лапу.",
+         "У тебя был свой удар. Теперь мой."},
+        {"You've been waiting for me to drop it, haven't you?",
+         "The smith shaped this grip to fit my paw.",
+         "You had your strike. Now it's my turn."}
     },
 }
 
@@ -156,16 +156,16 @@ end
 
 function BeginFinalDialogue()
     currentdialogue = russian() and {
-        "Завтра там, наверху, снова разбудят детей.",
-        "Я бы хотел, чтобы и тебя кто-нибудь позвал к завтраку.",
-        "Прости, дитя. К Барьеру я тебя не пропущу.",
-        "А здесь, под горой...[w:6] Мне ведь больше [lettereffect:shake,1]некого[lettereffect:none] защищать.",
+        "Когда пришла первая весть, я приказал отпереть дворец.",
+        "Думал, сюда ещё успеют добежать.",
+        "До сих пор помню последнего. Он всё оглядывался.",
+        "Он ждал сестру.[w:6] Она так и [lettereffect:shake,1]не пришла[lettereffect:none].",
         "Несмотря на всё...[w:8] пфф...[w:12] я всё ещё стою здесь..."
     } or {
-        "Tomorrow they'll wake their children up there again.",
-        "I wish someone would call you down to breakfast, too.",
-        "Forgive me, child. I can't let you reach the barrier.",
-        "Down here...[w:6] there's [lettereffect:shake,1]no one[lettereffect:none] left for me to protect.",
+        "When the first message came, I had the palace gates opened.",
+        "I thought they'd still have time to reach us.",
+        "I remember the last one through. He kept looking back.",
+        "He was waiting for his sister.[w:6] She [lettereffect:shake,1]never came[lettereffect:none].",
         "After everything...[w:8] huff...[w:12] I'm still standing here..."
     }
 end
@@ -213,7 +213,7 @@ end
 
 function HandleCustomCommand(command)
     if command == "TALK" or command == "ЗАГОВОРИТЬ" then
-        currentdialogue = {russian() and "Говори, дитя. Тебя я ещё могу выслушать." or "Speak, child. I can still hear you out."}
+        currentdialogue = {russian() and "Я слушаю. Назови хоть одного, кого ты убил." or "I'm listening. Name one of the monsters you killed."}
     elseif command == "LISTEN" or command == "ПРИСЛУШАТЬСЯ" then
         local text
         if exhausted then

@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 1280 480
 camera-bounds 28 30 1280 510
 entry 62 164 2
@@ -12,7 +12,7 @@ clip "Player" "MovingLeft" 0.13 4 "FriskUT/4" "FriskUT/5" "FriskUT/6" "FriskUT/7
 clip "Player" "MovingRight" 0.13 4 "FriskUT/8" "FriskUT/9" "FriskUT/10" "FriskUT/11"
 clip "Player" "MovingUp" 0.13 4 "FriskUT/12" "FriskUT/13" "FriskUT/14" "FriskUT/15"
 image "New Home and the barrier" "castle-city.png" 448 0 896 510 0.5 0 -3 "" 0 896 0
-actor "Barrier" "DistantBarrier" 576 168 1 0 1 1 3 3
+actor "Barrier" "DistantBarrier" 576 168 1 0 2 0 0 1 3 3
 animator "Barrier" 0 "Veil" "Veil"
 clip "Barrier" "Veil" 0.12 30 "Overworld/Barrier/00" "Overworld/Barrier/01" "Overworld/Barrier/02" "Overworld/Barrier/03" "Overworld/Barrier/04" "Overworld/Barrier/05" "Overworld/Barrier/06" "Overworld/Barrier/07" "Overworld/Barrier/08" "Overworld/Barrier/09" "Overworld/Barrier/10" "Overworld/Barrier/11" "Overworld/Barrier/12" "Overworld/Barrier/13" "Overworld/Barrier/14" "Overworld/Barrier/15" "Overworld/Barrier/16" "Overworld/Barrier/17" "Overworld/Barrier/18" "Overworld/Barrier/19" "Overworld/Barrier/20" "Overworld/Barrier/21" "Overworld/Barrier/22" "Overworld/Barrier/23" "Overworld/Barrier/24" "Overworld/Barrier/25" "Overworld/Barrier/26" "Overworld/Barrier/27" "Overworld/Barrier/28" "Overworld/Barrier/29"
 image "Western Room Wall" "broken_gallery-west-wall.png" 0 0 432 510 0 0 0 "" 2.5

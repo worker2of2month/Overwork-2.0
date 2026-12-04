@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 144 64 8
 animator "Player" 0 "StopDown" ""
@@ -19,6 +19,26 @@ image "refuge_yard-abandoned_bedding" "castle_lower_works/refuge_yard-abandoned_
 image "refuge_yard-clothes_line" "castle_lower_works/refuge_yard-clothes_line.png" 296 240 176 78 0 0 -34
 image "refuge_yard-shoeprints" "castle_lower_works/refuge_yard-shoeprints.png" 472 162 94 42 0 0 -33
 image "refuge_yard-detail" "castle_lower_works/refuge_yard-detail.png" 106 24 76 50 0 0 -32
+image "WatchRemains" "castle_lower_works/refuge_yard-watch_remains.png" 518 148 106 78 0 0 -30
+actor "WatchRemains" "none" 518 148 1 0 0
+actor "WatchShield" "none" 550 159 1 2 0
+actorbox "WatchShield" 21 0 0 7.5 15 0 0 7.5
+animator "WatchShield" 0 "Stand" "Stand"
+clip "WatchShield" "Stand" 0.23 6 "Overworld/CastleWatch/Shield" "Overworld/CastleWatch/Shield" "Overworld/CastleWatch/Shield-idle" "Overworld/CastleWatch/Shield-idle" "Overworld/CastleWatch/Shield" "Overworld/CastleWatch/Shield"
+clip "WatchShield" "Look" 1 1 "Overworld/CastleWatch/Shield-look"
+clip "WatchShield" "Advance" 1 1 "Overworld/CastleWatch/Shield-move"
+clip "WatchShield" "Lift" 1 1 "Overworld/CastleWatch/Shield-lift"
+clip "WatchShield" "Brace" 0.26 5 "Overworld/CastleWatch/Shield-ready" "Overworld/CastleWatch/Shield-ready" "Overworld/CastleWatch/Shield-hold" "Overworld/CastleWatch/Shield-hold" "Overworld/CastleWatch/Shield-ready"
+actor "WatchSpear" "none" 593 210 1 2 0
+actorbox "WatchSpear" 21 0 0 7.5 12 0 0 7.5
+animator "WatchSpear" 0 "Stand" "Stand"
+clip "WatchSpear" "Stand" 0.36 4 "Overworld/CastleWatch/Spear-idle" "Overworld/CastleWatch/Spear" "Overworld/CastleWatch/Spear" "Overworld/CastleWatch/Spear-idle"
+clip "WatchSpear" "Look" 1 1 "Overworld/CastleWatch/Spear-look"
+clip "WatchSpear" "Advance" 1 1 "Overworld/CastleWatch/Spear-move"
+clip "WatchSpear" "Lift" 1 1 "Overworld/CastleWatch/Spear-lift"
+clip "WatchSpear" "Level" 1 1 "Overworld/CastleWatch/Spear-level"
+clip "WatchSpear" "Brace" 0.31 4 "Overworld/CastleWatch/Spear-ready" "Overworld/CastleWatch/Spear-ready" "Overworld/CastleWatch/Spear-hold" "Overworld/CastleWatch/Spear-ready"
+actor "RefugeWatch" "RefugeWatch" 0 0 1 0 4 0 0 1 3 2 2 3 2
 
 wall 46 250 138 250
 wall 138 250 138 284

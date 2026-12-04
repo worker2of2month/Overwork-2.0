@@ -150,26 +150,26 @@ const MapCatalogue& baseMapCatalogue() {
         {"newhome3", {nullptr, "mus_undertale", "@0.5.0_SEE_CRATE", true, true}},
         {"last_corridor", {"Last Corridor", "SmallShock", "Overwork", true, true, false, "Последний коридор"}},
         {"castle_antechamber", {"New Home - Antechamber", "SmallShock", "Overwork", true, true, false, "Новый Дом - Предзал"}},
-        {"throne_ruins", {"Ruined Throne Room", "SmallShock", "Overwork", true, true, false, "Разрушенный тронный зал", true}},
-        {"broken_gallery", {"Broken Gallery", "SmallShock", "Overwork", true, true, false, "Разрушенная галерея", true}},
-        {"barrier_overlook", {"Barrier Overlook", "SmallShock", "Overwork", true, true, false, "Зал у барьера", true}},
-        {"castle_buttress_walk", {"Buttress Walk", "SmallShock", "Overwork", true, true, false, "Галерея контрфорсов", true}},
-        {"castle_upper_landing", {"Upper Landing", "SmallShock", "Overwork", true, true, false, "Верхняя площадка", true}},
-        {"castle_bell_balcony", {"Bell Balcony", "SmallShock", "Overwork", true, true, false, "Колокольный балкон", true}},
-        {"castle_spillway", {"Aqueduct", "SmallShock", "Overwork", true, true, false, "Акведук", true}},
-        {"castle_sluice_hall", {"Sluice Hall", "SmallShock", "Overwork", true, true, false, "Шлюзовый зал", true}},
-        {"castle_drain_stair", {"Drain Stair", "SmallShock", "Overwork", true, true, false, "Водоотводная лестница", true}},
-        {"castle_lower_cistern", {"Empty Cistern", "SmallShock", "Overwork", true, true, false, "Опустевшая цистерна", true}},
-        {"castle_cold_boilerhouse", {"Cold Boilerhouse", "SmallShock", "Overwork", true, true, false, "Остывшая котельная", true}},
-        {"castle_lift_shaft", {"Lift Shaft", "SmallShock", "Overwork", true, true, false, "Шахта подъёмника", true}},
-        {"castle_quartermaster_store", {"Supply Store", "SmallShock", "Overwork", true, true, false, "Склад припасов", true}},
-        {"castle_refuge_yard", {"Shelter Yard", "SmallShock", "Overwork", true, true, false, "Двор-убежище", true}},
-        {"castle_lower_spillway", {"Foundation Spillway", "SmallShock", "Overwork", true, true, false, "Водосброс у фундамента", true}},
-        {"castle_soul_vestibule", {"Soul Vestibule", "SmallShock", "Overwork", true, true, false, "Преддверие душ", true}},
-        {"castle_counterweight_stair", {"Counterweight Stair", "SmallShock", "Overwork", true, true, false, "Лестница противовесов", true}},
-        {"castle_infirmary", {"Infirmary", "SmallShock", "Overwork", true, true, false, "Лазарет", true}},
-        {"castle_seal_approach", {"Seal Approach", "SmallShock", "Overwork", true, true, false, "Подступы к печати", true}},
-        {"castle_barrier_chamber", {"The Barrier", "SmallShock", "Overwork", true, true, false, "Барьер", true}},
+        {"throne_ruins", {"Ruined Throne Room", "mus_toomuch", "Overwork", true, true, false, "Разрушенный тронный зал", true}},
+        {"broken_gallery", {"Broken Gallery", "mus_toomuch", "Overwork", true, true, false, "Разрушенная галерея", true}},
+        {"barrier_overlook", {"Barrier Overlook", "mus_toomuch", "Overwork", true, true, false, "Зал у барьера", true}},
+        {"castle_buttress_walk", {"Buttress Walk", "mus_toomuch", "Overwork", true, true, false, "Галерея контрфорсов", true}},
+        {"castle_upper_landing", {"Upper Landing", "mus_toomuch", "Overwork", true, true, false, "Верхняя площадка", true}},
+        {"castle_bell_balcony", {"Bell Balcony", "mus_toomuch", "Overwork", true, true, false, "Колокольный балкон", true}},
+        {"castle_spillway", {"Aqueduct", "mus_toomuch", "Overwork", true, true, false, "Акведук", true}},
+        {"castle_sluice_hall", {"Sluice Hall", "mus_toomuch", "Overwork", true, true, false, "Шлюзовый зал", true}},
+        {"castle_drain_stair", {"Drain Stair", "mus_toomuch", "Overwork", true, true, false, "Водоотводная лестница", true}},
+        {"castle_lower_cistern", {"Empty Cistern", "mus_toomuch", "Overwork", true, true, false, "Опустевшая цистерна", true}},
+        {"castle_cold_boilerhouse", {"Cold Boilerhouse", "mus_toomuch", "Overwork", true, true, false, "Остывшая котельная", true}},
+        {"castle_lift_shaft", {"Lift Shaft", "mus_toomuch", "Overwork", true, true, false, "Шахта подъёмника", true}},
+        {"castle_quartermaster_store", {"Supply Store", "mus_toomuch", "Overwork", true, true, false, "Склад припасов", true}},
+        {"castle_refuge_yard", {"Shelter Yard", "mus_toomuch", "Overwork", true, true, false, "Двор-убежище", true}},
+        {"castle_lower_spillway", {"Foundation Spillway", "mus_toomuch", "Overwork", true, true, false, "Водосброс у фундамента", true}},
+        {"castle_soul_vestibule", {"Soul Vestibule", "mus_toomuch", "Overwork", true, true, false, "Преддверие душ", true}},
+        {"castle_counterweight_stair", {"Counterweight Stair", "mus_toomuch", "Overwork", true, true, false, "Лестница противовесов", true}},
+        {"castle_infirmary", {"Infirmary", "mus_toomuch", "Overwork", true, true, false, "Лазарет", true}},
+        {"castle_seal_approach", {"Seal Approach", "mus_toomuch", "Overwork", true, true, false, "Подступы к печати", true}},
+        {"castle_barrier_chamber", {"The Barrier", "mus_toomuch", "Overwork", true, true, false, "Барьер", true}},
         {"Secret", {nullptr, "mus_st_him", "RTLGeno", false, false}},
         {"Void", {"The final map...?", "none", "@0.5.0_SEE_CRATE", false, true, false, "Последняя карта...?"}}
     };
@@ -434,6 +434,13 @@ int addItem(lua_State *L) {
     if (!spec) return luaL_error(L, "unknown inventory item '%s'", name);
     bag.push_back(spec);
     return result(L, true);
+}
+int removeItemFromBox(lua_State *L) {
+    auto *spec = item(luaL_checkstring(L, 1));
+    auto &box = world(L).box;
+    auto it = std::find(box.begin(), box.end(), spec);
+    if (it != box.end()) box.erase(it);
+    return 0;
 }
 int removeItem(lua_State *L) {
     auto id = luaL_checkinteger(L, 1);
@@ -874,7 +881,8 @@ const luaL_Reg playerFunctions[] = {
 int spawnBox(lua_State *L);
 const luaL_Reg inventoryFunctions[] = {
     {"SpawnBoxMenu", spawnBox},
-    {"AddItem", addItem<false>}, {"AddItemToBox", addItem<true>}, {"RemoveItem", removeItem}, {"GetItemID", getItemID},
+    {"AddItem", addItem<false>}, {"AddItemToBox", addItem<true>}, {"RemoveItemFromBox", removeItemFromBox},
+    {"RemoveItem", removeItem}, {"GetItemID", getItemID},
     {"GetItemCount", itemCount}, {"ItemExists", itemExists}, {"IsItemInTheInventory", hasItem},
     {"SetWeapon", equip<true>}, {"SetArmor", equip<false>}, {}
 };
@@ -911,13 +919,14 @@ int setDialog(lua_State *L);
 int endDialog(lua_State *L);
 int setChoice(lua_State *L);
 int saveGame(lua_State *L);
+int saveAt(lua_State *L);
 int gameOver(lua_State *L);
 int playSound(lua_State *L);
 int playMusic(lua_State *L);
 int stopMusic(lua_State *L);
 const luaL_Reg generalFunctions[] = {{"Wait", waitFrames}, {"WaitForInput", waitInput},
     {"SetDialog", setDialog}, {"EndDialog", endDialog}, {"SetChoice",setChoice},
-    {"Save",saveGame}, {"GameOver",gameOver}, {"PlayBGM", playMusic},
+    {"Save",saveGame}, {"SaveAt",saveAt}, {"GameOver",gameOver}, {"PlayBGM", playMusic},
     {"PlaySound", playSound}, {"StopBGM", stopMusic}, {}};
 const luaL_Reg screenFunctions[] = {{"DispImg", displayImage}, {"SupprImg", removeImage},
     {"SetTone", setTone}, {"Flash", flashScreen}, {"MoveCamera", moveCamera},
@@ -979,7 +988,7 @@ void startPage(lua_State *L, World &w, int page) {
     resumePage(L, w);
 }
 
-void save(lua_State*,World&);
+void save(lua_State*,World&,const Transition* spawn=nullptr);
 bool epilogueRoom(const std::string& name) {
     const auto& maps=baseMapCatalogue();
     const auto it=maps.find(name);
@@ -1094,7 +1103,6 @@ void startOverworldEvent(lua_State *L) {
 namespace { void updateScreenEffects(lua_State*,World&); }
 void updateOverworldScene(lua_State *L, double dt, bool menuHandledInput, bool initializing=false);
 bool updatePlayerMenu(lua_State *L, World &w);
-void finishOverworldDeath(lua_State*);
 void stepOverworld(lua_State *L, double dt) {
     auto &w = world(L);
     if(w.modal==Modal::death) {
@@ -2252,6 +2260,8 @@ Traveler readWorldPlayer(lua_State *L) {
     t.defense=p.defense;
     t.name=p.name; t.weapon=p.weapon->name; t.armor=p.armor->name;
     for(const auto *entry:p.bag) t.items.emplace_back(entry->name);
+    auto& box=t.box.emplace();
+    for(const auto* entry:world(L).box) box.emplace_back(entry->name);
     return t;
 }
 void writeWorldPlayer(lua_State *L,const Traveler &t) {
@@ -2268,6 +2278,11 @@ void writeWorldPlayer(lua_State *L,const Traveler &t) {
     for(auto &name:t.items) if(auto *spec=item(name.c_str())) {
         if(p.bag.size()==8) break;
         p.bag.push_back(spec);
+    }
+    if(t.box) {
+        auto& box=world(L).box;
+        box.clear();
+        for(const auto& name:*t.box) if(const auto* spec=item(name.c_str())) box.push_back(spec);
     }
 }
 void advanceOverworldTime(lua_State* L,double seconds) {world(L).playSeconds+=seconds;}
@@ -2405,12 +2420,13 @@ void readSavePreview(lua_State* L,World& w) {
     std::istringstream in(data?std::string(data,len):"");lua_pop(L,1);
     w.slot=decodePreview(in,w.maps).value_or(SavePreview{});
 }
-void save(lua_State *L,World &w) {
+void save(lua_State *L,World &w,const Transition* spawn) {
     if(w.slotKind!=World::Slot::ordinary && !epilogueRoom(w.map)) return;
     recordPlayerPosition(L,w);
     std::ostringstream out;
-    out<<"UTPR1\n"<<std::setprecision(17)<<std::quoted(w.map)<<' '<<w.avatar.x<<' '<<w.avatar.y<<' '
-       <<w.avatar.dir<<' '<<std::quoted(w.avatar.header)<<'\n';
+    const double x=spawn?spawn->x:w.avatar.x, y=spawn?spawn->y:w.avatar.y;
+    out<<"UTPR1\n"<<std::setprecision(17)<<std::quoted(w.map)<<' '<<x<<' '<<y<<' '
+       <<(spawn?spawn->dir:w.avatar.dir)<<' '<<std::quoted(w.avatar.header)<<'\n';
     auto &p=w.player;
     out<<p.level<<' '<<p.exp<<' '<<p.gold<<' '<<p.hp<<' '<<p.maxHP()<<' '<<std::quoted(p.name)
        <<' '<<std::quoted(p.weapon->name)<<' '<<std::quoted(p.armor->name)<<'\n';
@@ -2447,7 +2463,13 @@ void save(lua_State *L,World &w) {
         out<<"global "<<std::quoted(std::string(key,len))<<' ';
         switch(lua_type(L,-1)) {
             case LUA_TBOOLEAN:out<<"b "<<bool(lua_toboolean(L,-1));break;
-            case LUA_TNUMBER:out<<"n "<<lua_tonumber(L,-1);break;
+            case LUA_TNUMBER: {
+                double value=lua_tonumber(L,-1);
+                if(spawn && !std::strcmp(key,"PlayerPosX")) value=x;
+                if(spawn && !std::strcmp(key,"PlayerPosY")) value=y;
+                out<<"n "<<value;
+                break;
+            }
             case LUA_TSTRING:{const char *s=lua_tolstring(L,-1,&len);out<<"s "<<std::quoted(std::string(s,len));break;}
             default:throw std::runtime_error("unexpected real global type");
         }
@@ -2458,6 +2480,17 @@ void save(lua_State *L,World &w) {
     auto data=out.str();lua_pushlstring(L,data.data(),data.size());
     if(lua_pcall(L,2,0,0)!=LUA_OK) throw std::runtime_error(lua_tostring(L,-1));
     w.slot=slotPreview(w.maps,w.map,p.name,p.level,w.playSeconds);
+}
+int saveAt(lua_State *L) {
+    auto& w=world(L);
+    auto& star=actor(L);
+    syncActorPosition(L,star);
+    try {
+        Transition spawn{w.map,star.x,star.y-30,8};
+        save(L,w,&spawn);
+        return 0;
+    } catch(const std::exception& e) {lua_pushstring(L,e.what());}
+    return lua_error(L);
 }
 int saveGame(lua_State *L) {
     bool forced=optionalBool(L,1,false);
@@ -2587,6 +2620,15 @@ SavePreview readTitleSlot() {
     if(!preview) throw std::runtime_error("Invalid saved game header");
     return *preview;
 }
+void restoreLegacyWorldBox(lua_State* L) {
+    if(!hasOverworldSave()) return;
+    // Older battle checkpoints only recorded the carried items.
+    std::istringstream in(readOverworldPayload());
+    Transition to; std::string header; Traveler player;
+    if(!readSaveHeader(in,to,header,player)) throw std::runtime_error("Invalid saved game header");
+    readBag(in,8);
+    world(L).box=readBag(in,10);
+}
 void renameTitleSlot(const std::string& previousName,const std::string& name) {
     editOverworldPayload([&](std::string& payload) {
         std::istringstream in(payload);
@@ -2646,6 +2688,9 @@ void loadOverworldSave(lua_State *L) {
             if(!maps.count(m)) throw std::runtime_error("unknown map in save");
             auto &v=maps.at(m);
             in>>std::quoted(v.music)>>std::quoted(v.mod)>>v.kept>>v.noRandom>>v.visited;
+            // Older saves recorded the former soundtrack as a per-room override.
+            if(v.epilogue && v.mod=="Overwork" && v.music=="SmallShock")
+                v.music=w.maps.at(m).music;
         } else if(key=="page" || key=="event") {
             SavedEvent event;
             in>>std::quoted(m)>>std::quoted(name)>>event.page;

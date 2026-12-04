@@ -5,7 +5,7 @@ local stage = math.min(@expectedDeaths@ > 0 and @expectedDeaths@ or previous, 5)
 local ru = GetLanguage() == "ru"
 local intros = ru and {"Раньше", "Колокол", "шаги", "тихо", "каблуком", "ветер"} or {"evenings", "bell", "footsteps", "quietly", "heel", "wind"}
 local openings = ru and {"Человек", "речь", "надеялся", "Имя", "Близко", "обеими"} or {"Human", "speech", "hoped", "tip of my tongue", "so close", "Both hands"}
-local losses = ru and {"", "прикрыл", "левее", "Ты цел", "ковра", "Костяшки"} or {"", "covered", "to your left", "Are you hurt", "carpet", "knuckles"}
+local losses = ru and {"", "прикрыл", "левее", "Ты опять здесь", "ковра", "Костяшки"} or {"", "covered", "to your left", "Here you are again", "carpet", "knuckles"}
 local create, update, beginSpeech = CreateText, Update, EnemyDialogueStarting
 local page, finishedPage = 0, 0
 local caption, acted, checkedOpening

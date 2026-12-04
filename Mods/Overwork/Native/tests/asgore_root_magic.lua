@@ -2,7 +2,7 @@ resumeAsgoreCheckpoint = true
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, signal = Update, PhaseTwoSignal
 local anchored, pulls = 0, 0
-local markX, markY
+local markX
 local ringOpenings, deliberateHits = {}, 0
 local createBar, createText = CreateBarWithSprites, CreateText
 local meter, meterLabel
@@ -31,7 +31,7 @@ function PhaseTwoSignal(hint)
         assert(math.abs(Player.x-markX) > 40, "anchor moved the player back")
         anchored = anchored + 1
     elseif hint == "pull" then
-        assert(math.abs(Player.x-markX) < 1 and math.abs(Player.y-markY) < 1)
+        assert(Player.x==0 and Player.y==0 and phaseTwoTeleporting)
         pulls = pulls + 1
     end
     return signal(hint)
@@ -99,7 +99,7 @@ local function largestAngularGap(seeds)
     return gap
 end
 
-local function defend(spell, testHit, bonus)
+local function defend(spell, testHit, expectCounter)
     local startHits = phaseTwoHits
     local round = phaseTwoRound
     local ring = phaseTwoPattern=="ring"
@@ -107,12 +107,12 @@ local function defend(spell, testHit, bonus)
     press("Confirm")
     waitFor("ENEMYSELECT")
     local ringTarget = phaseTwoRingTarget == "king" and 1 or 2
-    local strikeRing = ring and (round%2==1 and 1 or 2) ~= ringTarget
-    if strikeRing and Player.lastenemychosen~=ringTarget then press("Down") end
+    local strike = expectCounter or (ring and (round%2==1 and 1 or 2) ~= ringTarget)
+    if strike and Player.lastenemychosen~=ringTarget then press("Down") end
     press("Confirm")
     waitFor("ATTACKING")
     -- Across a thirteen-wave rotation the fallback target swaps on each ring.
-    if strikeRing then
+    if strike then
         for _=1,27 do frame() end
         deliberateHits=deliberateHits+1
         press("Confirm")
@@ -120,10 +120,16 @@ local function defend(spell, testHit, bonus)
     waitFor("DEFENDING")
     local wave = assert(Wave[1])
     assert(phaseTwoSpell==spell and phaseTwoHits==deliberateHits)
-    assert(phaseTwoHits==startHits + (strikeRing and 1 or 0))
+    assert(phaseTwoHits==startHits + (strike and 1 or 0))
     local actualHit = wave.OnHit
     wave.OnHit = function() end
-    while phaseTwoTeleporting do frame() end
+    if spell == "anchor" then
+        local createSprite = wave.CreateSprite
+        wave.CreateSprite = function(name, layer, ...)
+            assert(name ~= "px" or layer ~= "Default", "a blocked recall dimmed the screen")
+            return createSprite(name, layer, ...)
+        end
+    end
     local startHP = Player.hp
     if testHit then
         local probe = wave.CreateProjectile("px",0,0)
@@ -154,23 +160,31 @@ local function defend(spell, testHit, bonus)
             firstRootTick=firstRootTick or Time.frameCount
             if firstRootTick==Time.frameCount then lanes[x]=true end
         end
-        -- Both Echo and Afterimage recall the first recorded position.
+        -- Move off the mark to make the return to centre observable.
         if name == "asgore_phase2/memory" and not dodgeX then
-            markX, markY = x, y
+            markX = x
             dodgeX = x > 0 and -105 or 105
         end
         return spawn(name,x,y,...)
     end
     while GetCurrentState() == "DEFENDING" do
-        if dodgeX then Player.MoveTo(dodgeX,35,true) end
+        if dodgeX and not phaseTwoTeleporting then Player.MoveTo(dodgeX,35,true) end
         frame()
     end
     if round==1 then assert(lanes[-48] and lanes[48] and not lanes[0], "breach left middle lane live") end
     if ring then ringOpenings[spell=="breach" and "breach" or "plain"]=largestAngularGap(seeds) end
-    local reward = 30 + (bonus or 0)
+    if expectCounter then
+        assert(GetCurrentState()=="ASGORECOUNTER" and phaseTwoTarget==phaseTwoRingTarget)
+        deliberateHits=deliberateHits+1
+        if deliberateHits < 25 then waitFor("ENEMYDIALOGUE") end
+        waitFor(deliberateHits == 25 and "ASGORESOULS" or "ACTIONSELECT")
+    else
+        assert(GetCurrentState()=="ACTIONSELECT")
+    end
+    local reward = 30 + (expectCounter and 45 or 0)
     assert(AsgoreMagicCharge()==math.min(150,afterContacts+reward),
            ("turn %d expected reward %d, had %d -> %d"):format(round,reward,afterContacts,AsgoreMagicCharge()))
-    assert(phaseTwoHits==deliberateHits, "a spell, an item or a timeout counted as a strike")
+    assert(phaseTwoHits==deliberateHits, "wrong number of manual and counter strikes")
     assert(phaseTwoRound==round+1)
 end
 
@@ -185,7 +199,7 @@ local replay = coroutine.create(function()
     cast(2); defend("anchor")
     assert(anchored==1 and pulls==0)
     cast(3); defend("chain","trident")
-    cast(2,1); defend(nil,false,45) -- Counter survives a clean defense.
+    cast(2,1); defend(nil,false,true) -- A clean defense earns a second strike on the same target.
     cast(2,1); defend(nil,"root")  -- A hit consumes Counter.
     cast(3); defend("chain")     -- An unused shield lasts one defense.
     defend(nil,"root")
@@ -233,6 +247,9 @@ local replay = coroutine.create(function()
            "Breach did not expand the navigable angle of the real ring")
     print(("ring gap for %s: %.0f to %.0f degrees"):format(
           phaseTwoRingTarget or "flower",math.deg(ringOpenings.plain),math.deg(ringOpenings.breach)))
+    defend(nil)
+    phaseTwoHits, deliberateHits = 23, 23
+    cast(2,1); defend(nil,false,true) -- Manual hit 24, then the counter ends the duet.
     print("phase two HATE, counter and single-hit shield verified")
     State("DONE")
 end)

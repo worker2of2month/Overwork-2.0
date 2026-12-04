@@ -77,8 +77,8 @@ end
     check_scene("verified castle audience and battle.*Encounter Asgore.lua"
         overworld --continue --frames 9000)
     file(READ "${checkpoint}" empty_bag)
-    if(NOT empty_bag MATCHES "\"Chara\" \"Burnt Pan\" \"Cloudy Glasses\"\n0\n$")
-        message(FATAL_ERROR "The castle battle should preserve equipped gear and an intentionally empty bag.")
+    if(NOT empty_bag MATCHES "\"Chara\" \"Real Knife\" \"Cloudy Glasses\"\n0\nbox 5 [^\n]+\n$")
+        message(FATAL_ERROR "The castle battle should preserve equipped gear, the empty bag and the five stored items.")
     endif()
     foreach(deaths RANGE 0 4)
         check_scene("audience deaths ${deaths}.*Encounter Asgore.lua"

@@ -27,7 +27,7 @@ local function strike(t, prev, impact, direction, pass)
     if vertical and prev < impact - lockLead then
         -- Follow the soul briefly, then leave the column fixed through release.
         guide.MoveTo(Player.x, 0)
-        sign.MoveTo(Player.x, -direction * (Arena.currentheight / 2 - 11))
+        sign.MoveTo(Player.x, -direction * (Arena.currentheight / 2 - 16))
     end
     if prev < impact - windup then
         if vertical then
@@ -43,13 +43,14 @@ local function strike(t, prev, impact, direction, pass)
             guide.MoveTo(0, y)
             guide.sprite.Scale(Arena.currentwidth / 200, 0.27)
             guide.sprite.rotation = 0
-            sign.MoveTo(-direction * (Arena.currentwidth / 2 - 11), y)
+            sign.MoveTo(-direction * (Arena.currentwidth / 2 - 16), y)
         end
+        sign.sprite.rotation = vertical and 90 * direction or (direction == 1 and 0 or 180)
         guide.sprite.alpha, sign.sprite.alpha = 1, 1
         Audio.PlaySound("Warning")
     end
     if vertical and age < 0 then guide.sprite.alpha = age < -lockLead and 0.55 or 1 end
-    sign.sprite.color = math.floor((age + windup) * 10) % 2 == 0 and {1, 1, 0.5} or {1, 0.25, 0.25}
+    if age < 0 then sign.sprite.alpha = math.floor((age + windup) * 10) % 2 == 0 and 1 or 0.72 end
     local plant
     if age < -downstroke then plant = 0.9 * P.ease((age + windup) / (windup - downstroke - 0.12))
     elseif age < 0 then plant = 0.9 + 0.1 * (1 + age / downstroke)^2
@@ -61,13 +62,14 @@ local function strike(t, prev, impact, direction, pass)
         shotAt, shotDirection, shotVertical = impact, direction, vertical
         if vertical then
             shot = P.trident(guide.x, -direction * (Arena.currentheight / 2 + 2))
-            shot.sprite.Scale(0.80, 0.94)
+            shot.sprite.Scale(0.94, 0.94)
             shot.sprite.rotation = 90 * direction
         else
             shot = P.trident(-direction * (Arena.currentwidth / 2 + 2), guide.y)
-            shot.sprite.Scale(0.80, 0.50)
+            shot.sprite.Scale(0.50, 0.50)
             shot.sprite.rotation = direction == 1 and 0 or 180
         end
+        shot.sprite.Set(P.art .. "throw_tempered")
         shot.SetVar("type", "trident")
         Audio.PlaySound("hammerhit", 0.78)
         Misc.ShakeScreen(6, 3, true)
@@ -104,8 +106,7 @@ local function begin(round)
     end
     shot = nil
     guide = P.piece("warning/WarningTrident", 0, 0)
-    sign = P.piece("warning/warning_exclamation", 0, 0)
-    sign.sprite.Scale(0.52, 0.52)
+    sign = P.piece(P.art .. "throw_entry", 0, 0)
     guide.sprite.alpha, sign.sprite.alpha = 0, 0
 end
 

@@ -9,10 +9,10 @@ function Update()
         assert(encountertext == "[font:uidialog]" .. opening[GetLanguage() == "ru" and 1 or 2], encountertext)
     end
     assert(Player.hp == 99 and UI.hatebtn and not enemies[1].exhausted)
-    assert(Player.weapon == "Burnt Pan" and Player.weaponatk == 10)
+    assert(Player.weapon == "Real Knife" and Player.weaponatk == 99)
     assert(Player.armor == "Cloudy Glasses" and Player.armordef == 6)
     local chosen = {"Snowman Piece", "Snowman Piece", "Legendary Hero", "Legendary Hero", "Snowman Piece",
-                    "Real Knife", "The Locket", "Butterscotch Pie"}
+                    "Nice Cream", "The Locket", "Butterscotch Pie"}
     assert(Inventory.ItemCount == #chosen)
     for i, name in ipairs(chosen) do assert(Inventory.GetItem(i) == name, "wrong saved item in slot " .. i) end
     if not castleTestDie and GetAlMightyGlobal("Overwork.Asgore.LastDefeat") then

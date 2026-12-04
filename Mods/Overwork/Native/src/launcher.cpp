@@ -143,10 +143,13 @@ class Menu {
         case Screen::home: {
             auto encounters=entries(mod/"Lua/Encounters",false);
             fs::path initial=mod/"Lua/Encounters/Encounter Asgore.lua";
-            const bool canResume=fs::is_regular_file(initial) && asgoreContinuation()!=AsgoreContinuation::none;
+            const auto checkpoint=readAsgoreCheckpoint();
+            const auto continuation=asgoreContinuation(checkpoint);
+            const bool canResume=fs::is_regular_file(initial) && continuation!=AsgoreContinuation::none;
+            const bool midpoint=continuation==AsgoreContinuation::battle && checkpoint && checkpoint->progress;
             if(!fs::is_regular_file(initial) && !encounters.empty()) initial=encounters.front();
             rows={{Action::settings,uiText("Settings","Настройки"),""},
-                  {Action::resumeBattle,uiText("Resume","Продолжить"),"",canResume,initial},
+                  {Action::resumeBattle,uiText("Resume","Продолжить"),midpoint?uiText("Phase 2.5","Фаза 2.5"):"",canResume,initial},
                   {Action::direct,uiText("New Game","Новая игра"),"",!encounters.empty(),initial},
                   {Action::debug,uiText("Debug","Отладка"),""},
                   {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""}};
@@ -157,6 +160,8 @@ class Menu {
             rows={{Action::audience,uiText("Meet Asgore","Встреча с Азгором"),"",mod.filename()=="Overwork"},
                   {Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
                   {Action::phases,uiText("ASGORE phases","Фазы Азгора"),"",fs::is_regular_file(mod/"Lua/Encounters/Encounter Asgore.lua")},
+                  {Action::selectBattle,uiText("Phase 2 ending","Концовка второй фазы"),"",
+                   fs::is_regular_file(mod/"Lua/Encounters/Phase 2 - Ending.lua"),mod/"Lua/Encounters/Phase 2 - Ending.lua"},
                   {Action::afterBattle,uiText("After the battle","После боя"),"",mod.filename()=="Overwork"},
                   {Action::invincibility,uiText("Invincibility","Неуязвимость"),sessionInvincibility?uiText("On","Вкл"):uiText("Off","Выкл")},
                   {Action::resumeSave,uiText("Continue","Продолжить"),"Overworld",saved},
@@ -164,7 +169,7 @@ class Menu {
                   {Action::browse,alternateLabels?"MDO LITS":uiText("Select encounter","Выбор боя"),""},
                   {Action::back,uiText("Back","Назад"),""}};
             if(mod.filename()=="Overwork" && savedWorldTime(practiceEpilogueSaveKey))
-                rows.insert(rows.begin()+4,{Action::resumeAfterBattle,uiText("Load after battle","Загрузить после боя"),""});
+                rows.insert(rows.begin()+5,{Action::resumeAfterBattle,uiText("Load after battle","Загрузить после боя"),""});
             break;
         }
         case Screen::mods:
@@ -182,7 +187,7 @@ class Menu {
             }
             rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",
                             fs::is_regular_file(encounter) && fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_final.lua"),encounter});
-            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein","kiln","vise","tridentswing_2"}) {
+            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein","kiln","vise","firepress","tridentswing_2"}) {
                 const auto wave="ASGORE_phase1_"+pattern;
                 rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});
             }
@@ -192,7 +197,8 @@ class Menu {
             const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
             rows={{Action::selectPhase,uiText("Opening","Начало боя"),"1",true,encounter},
                   {Action::selectPhase,uiText("Exhausted Asgore","Уставший Азгор"),"1.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_drag.lua"),encounter},
-                  {Action::selectPhase,uiText("Six SOULs","Шесть душ"),"2",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
+                  {Action::selectPhase,uiText("Asgore and Flowey","Азгор и Флауи"),"2",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
+                  {Action::selectPhase,uiText("Six SOULs after 15 hits","Шесть душ после 15 попаданий"),"2.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
                   {Action::back,uiText("Back","Назад"),""}};
             break;
         }

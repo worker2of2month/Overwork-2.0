@@ -1,0 +1,99 @@
+-- One uninterrupted solo battle, including every SOUL, seven codas and the white ending.
+-- The driver only presses gameplay keys. The native engine moves and collides the real heart.
+dofile(UTPRModRoot .. "/Lua/Encounters/Phase 3 - Barrier.lua")
+@ASGORE_NOHIT_INPUT@
+local routes = (function()
+@ASGORE_DUET_ROUTES@
+end)()
+local scores = require("Libraries/BarrierScores").scores
+local normalUpdate, normalSignal = Update, PhaseTwoSignal
+local drive, gate, gateOrigin, rule, ruleFrame, whiteAt
+local turns, waveFrames, gates, strokes = 0, 0, 0, 0
+local initialHP, initialMax
+local tick = coroutine.yield
+local function waitFor(state)
+    local limit = Time.frameCount + 4000
+    while GetCurrentState() ~= state do
+        assert(Time.frameCount < limit, "timed out waiting for " .. state .. " from " .. GetCurrentState())
+        if GetCurrentState()=="ENEMYDIALOGUE" or GetCurrentState()=="DIALOGRESULT" then
+            Input.Confirm = Time.frameCount % 2
+        end
+        tick()
+    end
+end
+local function pressConfirm()
+    Input.Confirm = 1
+    tick()
+    tick()
+end
+function PhaseTwoSignal(value)
+    local index = tonumber(value:match("^gate(%d+)$"))
+    if index then
+        gate, rule = scores[turns][4][index], nil
+        gateOrigin = (turns==3 or turns==6) and index<=4 and 320 or nil
+        gates = gates + 1
+    elseif value == "orbit" then
+        rule, ruleFrame, gateOrigin = value, 0, nil
+    elseif value == "still" or value == "move" then
+        rule, ruleFrame = value, 0
+        strokes = strokes + 1
+    end
+    return normalSignal(value)
+end
+local replay = coroutine.create(function()
+    waitFor("ACTIONSELECT")
+    assert(#enemies == 1 and enemies[1].phaseTwoActive)
+    initialHP, initialMax = Player.hp, Player.maxhp
+    for i, score in ipairs(scores) do
+        pressConfirm()
+        waitFor("ENEMYSELECT")
+        pressConfirm()
+        waitFor("ATTACKING")
+        for _ = 1, 10 do tick() end
+        pressConfirm()
+        waitFor("DEFENDING")
+        assert(phaseTwoHits==i and phaseTwoPattern==score[1])
+        turns, waveFrames, gate, rule = i, 0, nil, nil
+        drive = routes.start(score[1], "king", true)
+        if score[1] == "echo" then drive() end -- Align the first direction with the solo strike's release.
+        waitFor(i==#scores and "ASGORESOULS" or "ACTIONSELECT")
+        assert(gate and waveFrames > 1000)
+        drive = nil
+    end
+    whiteAt = Time.frameCount
+end)
+function Update()
+    for _, key in ipairs({"Confirm","Cancel","Left","Right","Up","Down"}) do rawset(Input,key,0) end
+    if initialHP then
+        assert(not Player.debugInvincible and not Player.isHurting and Player.hp==initialHP and Player.maxhp==initialMax,
+               ("damage on turn %d, wave frame %d, gate %s, rule %s at %.1f,%.1f"):format(
+                    turns, waveFrames, tostring(gate and gate[1]), tostring(rule),Player.x,Player.y))
+    end
+    if coroutine.status(replay) ~= "dead" then
+        local ok, err = coroutine.resume(replay)
+        assert(ok, debug.traceback(replay,err))
+    end
+    if drive and GetCurrentState()=="DEFENDING" then
+        waveFrames = waveFrames + 1
+        if not gate then drive()
+        elseif rule == "move" then
+            ruleFrame = ruleFrame + 1
+            if ruleFrame % 12 < 6 then Input.Left = 2 else Input.Right = 2 end
+        elseif rule ~= "still" then
+            local x, y = gate[1] + (gateOrigin and gateOrigin - Arena.currentx or 0), gate[2]
+            if rule=="orbit" then
+                ruleFrame = ruleFrame + 1
+                local spin = math.max(0,ruleFrame/60-1.25)/3.65
+                local angle = 2*math.pi*(spin<=1 and spin or 2-spin)
+                x, y = 46*math.cos(angle), 46*math.sin(angle)
+            end
+            if math.abs(Player.x-x)>1.5 then Input[Player.x < x and "Right" or "Left"] = 2 end
+            if math.abs(Player.y-y)>1.5 then Input[Player.y < y and "Up" or "Down"] = 2 end
+        end
+    end
+    normalUpdate()
+    if whiteAt and GetRealGlobal("ow_phase_three_complete") then
+        assert(Time.frameCount - whiteAt > 20*60 and gates==39 and strokes==21)
+        print("seven barrier defenses and soul absorption completed without taking damage")
+    end
+end

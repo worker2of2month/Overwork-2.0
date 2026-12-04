@@ -152,6 +152,7 @@ struct Battle {
     bool deathEscape=true;
     int hurtSoundDelay=0;
     std::string name="Rhenao";
+    std::optional<std::vector<std::string>> worldBox;
     std::vector<SceneLayer> layers{{"Bottom"},{"BelowUI"},{"BelowArena"},
         {"specialEnemyLayer",false,EnemyPlane::UnderArena},{"specialEnemyLayer",false,EnemyPlane::Bound},
         {"specialEnemyLayer",false,EnemyPlane::OverArena},{"BelowPlayer"},{"ArenaRain"},{"ArenaFire"},{"ArenaClipped"},{"none"},{"BelowBullet"},{"",true},{"Top"},{"Default"}};
@@ -1526,6 +1527,24 @@ static int saveAsgoreCheckpoint(lua_State* L) {
     luaL_argcheck(L,armorPhases>=0 && armorPhases<=std::numeric_limits<int>::max(),7,"armor duration out of range");
     const lua_Integer healCooldown=luaL_optinteger(L,13,0);
     luaL_argcheck(L,healCooldown>=0 && healCooldown<=5,13,"heal cooldown out of range");
+    AsgorePhaseTwoProgress progress;
+    const bool midpoint=!lua_isnoneornil(L,14);
+    if(midpoint) {
+        luaL_argcheck(L,!lua_toboolean(L,5) && lua_toboolean(L,12),14,"progress requires phase two");
+        auto integer=[L](int index,int fallback,int minimum,int maximum) {
+            const auto value=luaL_optinteger(L,index,fallback);
+            luaL_argcheck(L,value>=minimum && value<=maximum,index,"checkpoint value out of range");
+            return static_cast<int>(value);
+        };
+        constexpr int limit=std::numeric_limits<int>::max();
+        progress.hits=integer(14,0,AsgorePhaseTwoProgress::firstSavedHit,AsgorePhaseTwoProgress::lastSavedHit);
+        progress.round=integer(15,1,1,limit);
+        progress.mendCooldown=integer(16,0,0,3);
+        progress.pendingBurn=integer(17,0,0,limit);
+        progress.burnTicks=integer(18,0,0,limit);
+        progress.nextBurnTickIn=luaL_optnumber(L,19,0);
+        luaL_argcheck(L,std::isfinite(progress.nextBurnTickIn) && progress.nextBurnTickIn>=0,19,"burn timer out of range");
+    }
     try {
         const auto& s=state(L);
         AsgoreCheckpoint save;
@@ -1539,11 +1558,13 @@ static int saveAsgoreCheckpoint(lua_State* L) {
             save.counterTurn=lua_toboolean(L,11)!=0;
             save.phaseTwo=lua_toboolean(L,12)!=0;
             save.healCooldown=static_cast<int>(healCooldown);
+            if(midpoint) save.progress=progress;
         }
         auto& p=save.player;
         p.level=s.lv; p.hp=s.hp; p.maxhp=s.maxhp; p.name=s.name;
         p.exp=s.exp; p.gold=s.gold; p.defense=s.def;
         p.weapon=battleEquipped(L,true); p.armor=battleEquipped(L,false); p.items=battleItemNames(L);
+        p.box=s.worldBox;
         save.attack=s.atk; save.speed=s.speed; save.attempt=attempt;
         save.hate=hate; save.burning=burning; save.burnElapsed=drain;
         writeAsgoreCheckpoint(save);
@@ -1569,7 +1590,14 @@ static int loadAsgoreCheckpoint(lua_State* L) {
         lua_pushboolean(L,save->counterTurn);
         lua_pushboolean(L,save->phaseTwo);
         lua_pushinteger(L,save->healCooldown);
-        return 13;
+        const auto progress=save->progress.value_or(AsgorePhaseTwoProgress{});
+        lua_pushinteger(L,progress.hits);
+        lua_pushinteger(L,progress.round);
+        lua_pushinteger(L,progress.mendCooldown);
+        lua_pushinteger(L,progress.pendingBurn);
+        lua_pushinteger(L,progress.burnTicks);
+        lua_pushnumber(L,progress.nextBurnTickIn);
+        return 19;
     } catch(const std::exception& e) { lua_pushstring(L,e.what()); }
     return lua_error(L);
 }
@@ -1800,6 +1828,7 @@ void changeSpriteMod(lua_State* L,const std::filesystem::path& root) {
 void showBattleHeart(lua_State* L,bool visible) { state(L).showSoul=visible; }
 void enterWithPlayer(lua_State* L,const Traveler& traveler) {
     auto& s=state(L);
+    if(traveler.box) s.worldBox=traveler.box;
     s.lv=std::clamp(traveler.level,1,99);
     s.exp=traveler.exp;s.gold=traveler.gold;
     s.atk=utpr::baseAttack(s.lv); s.def=traveler.defense;
@@ -1815,6 +1844,7 @@ void leaveWithPlayer(lua_State* L,Traveler& traveler) {
     // Ending an encounter resets temporary battle stat changes for the map.
     traveler.defense=utpr::baseDefense(s.lv);
     traveler.armor=battleEquipped(L,false);traveler.weapon=battleEquipped(L,true);traveler.items=battleItemNames(L);
+    traveler.box=s.worldBox;
 }
 
 bool addBattleRewards(lua_State* L,int experience,int gold) {

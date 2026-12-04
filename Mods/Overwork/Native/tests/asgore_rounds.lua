@@ -182,7 +182,7 @@ local function dodgeStarburst(wave)
         local tip
         wave.CreateProjectile = function(image, x, y, ...)
             local p = create(image, x, y, ...)
-            if image == "asgore_phase1/attack/forge/starburst_ray" then rays[#rays + 1] = {x = x, y = y} end
+            if image == "asgore_phase1/attack/forge/starburst_shard1" then rays[#rays + 1] = {x = x, y = y} end
             if image == "asgore_phase1/attack/forge/starburst_shard0" then latestShard = {p = p, x = x, y = y} end
             if image == "asgore_phase1/attack/forge/falling_ring_tip" then tip = p end
             if image == "asgore_phase1/attack/forge/falling_ring_warning" then

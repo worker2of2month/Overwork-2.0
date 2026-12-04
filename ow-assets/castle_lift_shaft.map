@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 184 394 2
 animator "Player" 0 "StopDown" ""

@@ -1,9 +1,11 @@
-local stock = {"Torn Notebook", "Burnt Pan", "Cloudy Glasses", "Stained Apron", "Snowman Piece", "Legendary Hero"}
-local stockKey = "Overwork.CastleChest.Stocked"
+local stock = {"Cloudy Glasses", "Cave Cheese", "Snowman Piece", "Legendary Hero", "Nice Cream"}
+local stockKey = "Overwork.CastleChest.StockedV2"
+local oldStockKey = "Overwork.CastleChest.Stocked"
 
 function EventPage0()
     if Event.GetPage("CastleChest") == 1 then
         SetRealGlobal(stockKey, nil)
+        SetRealGlobal(oldStockKey, nil)
         Event.SetPage("CastleChest", 2)
     end
 end
@@ -15,6 +17,14 @@ function EventPage2()
     if lastChoice ~= 0 then return end
 
     local stocked = GetRealGlobal(stockKey)
+    local oldStocked = GetRealGlobal(oldStockKey)
+    if stocked == nil and oldStocked ~= nil then
+        -- The old stock list began with two weapons, followed by the same four supplies.
+        if oldStocked >= 1 then Inventory.RemoveItemFromBox("Torn Notebook") end
+        if oldStocked >= 2 then Inventory.RemoveItemFromBox("Burnt Pan") end
+        stocked = math.max(0, oldStocked - 2)
+        SetRealGlobal(oldStockKey, nil)
+    end
     local firstVisit = stocked == nil
     stocked = stocked or 0
     for i = stocked + 1, #stock do

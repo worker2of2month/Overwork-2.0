@@ -142,7 +142,7 @@
 
 ### [Диалоги, звук и смена сцен](../../../%44%6F%63%75%6D%65%6E%74%61%74%69%6F%6E%20%43%59%46%20%30%2E%36%2E%36%20%4C%54%53%20%31/pages/overworld-object-general.html)
 
-- **Вызовы** - `General.SetDialog()`, `General.SetChoice()`, `General.EndDialog()`, `General.Wait()`, `General.WaitForInput()`, `General.GameOver()`, `General.PlayBGM()`, `General.StopBGM()`, `General.PlaySound()`, `General.Save()`, `General.TitleScreen()`, `General.SetBattle()`, `General.EnterShop()`
+- **Вызовы** - `General.SetDialog()`, `General.SetChoice()`, `General.EndDialog()`, `General.Wait()`, `General.WaitForInput()`, `General.GameOver()`, `General.PlayBGM()`, `General.StopBGM()`, `General.PlaySound()`, `General.Save()`, `General.SaveAt(name)`, `General.TitleScreen()`, `General.SetBattle()`, `General.EnterShop()`
 - **Результат выбора** - `lastChoice`
 
 ### [Объект события](../../../%44%6F%63%75%6D%65%6E%74%61%74%69%6F%6E%20%43%59%46%20%30%2E%36%2E%36%20%4C%54%53%20%31/pages/overworld-object-event.html)

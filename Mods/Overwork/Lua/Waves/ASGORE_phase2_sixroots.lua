@@ -12,8 +12,9 @@ local pi = math.pi
 local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/seed2"}
 local gold, pale = {245, 196, 105}, {178, 248, 201}
 local round = Encounter.phaseTwoRound
-local tier = round and math.min(5, math.ceil(round / 4)) or Encounter.attackTier or 1
-local reprise = (round or 1) > 10
+local barrier = Encounter.phaseThreeBattle
+local tier = barrier and 5 or (round and math.min(5, math.ceil(round / 4)) or Encounter.attackTier or 1)
+local reprise = barrier or (round or 1) > 10
 
 local function hint(key)
     Encounter.Call("PhaseTwoSignal", key)
@@ -296,18 +297,39 @@ local function saveMark(life)
     return {x = x, y = y}
 end
 
-local function recall(mark)
-    -- Clear earlier volleys before moving the SOUL. The next strike gets its full warning.
+local recallCover, recallElapsed
+
+local function finishRecall()
+    if not recallCover then return end
+    recallCover.Remove()
+    recallCover = nil
+    Encounter.phaseTwoTeleporting = false
+    Player.SetControlOverride(false)
+end
+
+local function recall()
     clear(false)
     if anchor then
         anchor = false
         hint("anchored")
         Audio.PlaySound("dang", 0.42)
-    else
-        Player.MoveTo(mark.x, mark.y, true)
-        hint("pull")
-        Audio.PlaySound("bwoar", 0.42)
+        return
     end
+    if Player.x == 0 and Player.y == 0 then return end
+
+    recallCover = CreateSprite("px", "Default")
+    local scale = math.min(Misc.WindowWidth / 640, Misc.WindowHeight / 480)
+    recallCover.Scale(math.ceil(Misc.WindowWidth / scale), math.ceil(Misc.WindowHeight / scale))
+    recallCover.MoveTo(320 + Misc.cameraX, 240 + Misc.cameraY)
+    recallCover.color32 = {0, 0, 0}
+    recallElapsed = 0
+    Encounter.phaseTwoTeleporting = true
+    Player.SetControlOverride(true)
+    Player.MoveTo(0, 0, true)
+    Audio.PlaySound("transition")
+    hint("pull")
+    -- The attack clock resumes on reveal, so strikes on the old marks get their full warning.
+    coroutine.yield(0)
 end
 
 local function footprint(mark, delay)
@@ -483,7 +505,9 @@ local function surface(x, seconds)
     soil.p.sprite.SetPivot(0.5, 0)
     soil.p.sprite.SetAnimation(frames, 0.18)
     soil.expire = function()
-        local head = place(path.."strikes/sprout2", x, -70, 0, 0.85, rise, "root")
+        local art = barrier and "strikes/pod2" or "strikes/sprout2"
+        local head = place(path..art, x, -70, 0, 0.85, rise, "root")
+        if barrier then head.p.sprite.Scale(1.3, 1.4) end
         head.p.sprite.SetPivot(0.5, 0)
         head.p.ppcollision = true
     end
@@ -594,49 +618,68 @@ local function hangingFire(lanes)
     wait(0.63)
 end
 
-local attacks = require "PhaseTwoDuets"
+local withSouls = Encounter.phaseTwoSoulsActive == true
+local attacks = withSouls and require("PhaseTwoDuets") or require("PhaseTwoOpening")
 local moves = {
-    cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
+    place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
     diagonal = diagonal, crossfire = crossfire,
     ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = bloom, returning = returning, bud = bud,
     mark = saveMark, recall = recall, footprint = footprint, retrace = retrace, vents = vents, fire = hangingFire,
     scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan
 }
+local kingFirst = Encounter.phaseTwoTarget == "flower"
+local secondLap = Encounter.phaseTwoRepeat
+local orangeLesson = not withSouls and round == 5 and pattern == "switchback"
+local blueLesson = not withSouls and round == 8 and pattern == "iris"
+local souls = (withSouls or orangeLesson) and require("PhaseTwoSoulBeats").new(moves)
+local blueAttack
+
+function moves.soul(id, introductory)
+    clear(true)
+    souls.play(id, kingFirst, secondLap, introductory)
+end
+
+function moves.blueTrident(introductory)
+    clear(false)
+    cue("king", 1.0)
+    Encounter.Call("PhaseTwoSoulCue", "blue")
+    blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory)
+    while not blueAttack.update() do wait(0) end
+    blueAttack.clear()
+    blueAttack = nil
+    Encounter.Call("PhaseTwoSoulCue", "clear")
+end
+
+if orangeLesson then
+    moves.soulLesson = function() moves.soul("bravery", true) end
+elseif blueLesson then
+    moves.soulLesson = function() moves.blueTrident(true) end
+end
+
 local attack = coroutine.create(function()
-    local kingFirst = Encounter.phaseTwoTarget == "flower"
     hint(stagger and "stagger" or pattern)
     cue(kingFirst and "king" or "flower", 1.0)
     wait(stagger and 0.90 or 0.48)
     if stagger then hint(pattern) end
-    attacks[pattern](moves, kingFirst, Encounter.phaseTwoRepeat)
+    attacks[pattern](moves, kingFirst, secondLap)
+    if barrier then
+        local score = require("BarrierScores")
+        score.coda(moves, math.min(round, #score.scores))
+    end
 end)
 
 Arena.MoveToAndResize(320, 80, 276, 144, true, true)
-local teleportCover = CreateSprite("px", "Default")
-local viewScale = math.min(Misc.WindowWidth / 640, Misc.WindowHeight / 480)
-teleportCover.Scale(math.ceil(Misc.WindowWidth / viewScale), math.ceil(Misc.WindowHeight / viewScale))
-teleportCover.MoveTo(320 + Misc.cameraX, 240 + Misc.cameraY)
-teleportCover.color32 = {0, 0, 0}
-Encounter.phaseTwoTeleporting = true
-Player.SetControlOverride(true)
 Player.MoveTo(0, 0, true)
-Audio.PlaySound("transition")
 Player.sprite.alpha = 1
 Encounter.wavetimer = math.huge
 
-local function finishTeleport()
-    teleportCover.Remove()
-    teleportCover = nil
-    Encounter.phaseTwoTeleporting = false
-    Player.SetControlOverride(false)
-end
-
 function Update()
-    clock = clock + Time.dt
-    if teleportCover then
-        if clock + 1e-9 < 1 then return end
-        finishTeleport()
+    if recallCover then
+        recallElapsed = recallElapsed + Time.dt
+        if recallElapsed + 1e-9 < 1 then return end
+        finishRecall()
     end
+    clock = clock + Time.dt
     if surfaceAt and clock >= surfaceAt then
         cue("surface", surfaceSeconds)
         surfaceAt = nil
@@ -646,7 +689,9 @@ function Update()
         if not ok then error(delay) end
         if coroutine.status(attack) == "dead" then EndWave(); return end
         nextCue = clock + delay
+        if recallCover then return end
     end
+    if souls then souls.update(Time.dt) end
     local index = 1
     while index <= #spearBeats do
         local beat = spearBeats[index]
@@ -659,7 +704,9 @@ function Update()
     for i = #objects, 1, -1 do
         local o = objects[i]
         local t = clock - o.start
-        if t >= o.duration then
+        if not o.p.isactive then
+            table.remove(objects, i)
+        elseif t >= o.duration then
             if o.expire then o.expire(o) end
             o.p.Remove()
             table.remove(objects, i)
@@ -668,19 +715,31 @@ function Update()
                 o.live = true
                 if o.liveArt then o.p.sprite.Set(o.liveArt) end
                 if o.danger then o.p.SetVar("danger", o.danger) end
-                o.p.sprite.alpha = 1
+                o.p.sprite.alpha = o.liveAlpha or 1
             end
             if o.motion then o.motion(o, t) end
             if o.pulse then o.p.sprite.alpha = 0.50 + 0.40 * math.abs(math.sin(t * 9)) end
         else
-            o.p.sprite.alpha = (o.previewAt and clock < o.previewAt) and 0 or 0.41 + 0.23 * math.abs(math.sin(t * 9))
+            if o.previewMotion then o.previewMotion(o) end
+            o.p.sprite.alpha = (o.previewAt and clock < o.previewAt) and 0 or
+                (o.previewAlpha or (0.41 + 0.23 * math.abs(math.sin(t * 9))))
         end
     end
 end
 
 function OnHit(projectile)
+    if recallCover then return end
     local danger = projectile.GetVar("danger")
     if not danger or Player.isHurting or Player.debugInvincible then return end
+    local stroke = projectile.GetVar("barrierStroke")
+    if (stroke == "still" and not Player.isMoving) or (stroke == "move" and Player.isMoving) then return end
+    local coolX = projectile.GetVar("coolX")
+    if coolX then
+        local dx = math.abs(Player.x-coolX) + 3
+        local dy = math.abs(Player.y-projectile.GetVar("coolY")) + 3
+        if dx*dx + dy*dy <= 16*16 then return end
+    end
+    if souls and souls.protects(projectile) then return end
     if danger == "root" and clock < rootsClearedUntil then return end
     if danger == "root" and scorch then
         scorch=false
@@ -704,6 +763,7 @@ function OnHit(projectile)
     if chain then
         chain = false
         clear(true)
+        if blueAttack then blueAttack.disperse() end
         hint("chain")
         Audio.PlaySound("dang", 0.55)
         return
@@ -723,6 +783,16 @@ function OnHit(projectile)
 end
 
 function EndingWave()
-    if teleportCover then finishTeleport() end
+    Encounter.phaseTwoClearSoulWave = nil
+    if souls then souls.cleanup() end
+    if blueAttack then
+        blueAttack.clear()
+        blueAttack = nil
+        Encounter.Call("PhaseTwoSoulCue", "clear")
+    end
+    finishRecall()
     clear(false)
 end
+
+-- A death or revival can discard a live wave without calling EndingWave.
+Encounter.phaseTwoClearSoulWave = EndingWave

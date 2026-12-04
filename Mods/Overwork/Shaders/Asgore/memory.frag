@@ -15,6 +15,6 @@ void main() {
     vec2 cell = floor(vec2(p) * 0.5);
     float grain = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
     float wound = step(0.5, pixel.r - max(pixel.g, pixel.b));
-    vec3 tint = mix(vec3(0.36, 0.36, 0.40), vec3(0.66, 0.17, 0.19), wound);
+    vec3 tint = mix(vec3(0.77, 0.74, 0.84), vec3(0.84, 0.32, 0.34), wound);
     finalColor = vec4(tint, pixel.a * ink * step(dissolve, grain)) * fragColor;
 }

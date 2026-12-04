@@ -8,3 +8,9 @@ The stair landing uses masonry and stair treads from the same illustration.
 Undertale and its characters are credited to Toby Fox and the Undertale team.
 Castle music uses the supplied recording "UNDERTALE OST _ small shock (genocide)",
 converted to Ogg Vorbis for the overworld player.
+The supplied Undertale recording "Undertale Audio Files_ 176 - mus_toomuch_320k.mp3"
+was converted to Ogg Vorbis as mus_toomuch.ogg.
+The castle guards' battle uses the supplied recording "Undertale - Anticipation (Post-Genocide)_320k.mp3",
+converted to Ogg Vorbis as anticipation_post_genocide.ogg.
+The distant barrier in the gallery and on the terrace uses the supplied recording
+"Undertale SM64 OST_ 075 - Barrier_320k.mp3" as Overworld/distant_barrier.ogg.

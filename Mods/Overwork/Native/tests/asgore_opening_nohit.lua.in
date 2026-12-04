@@ -1,0 +1,48 @@
+-- Play each natural opening and rematch with both attack targets. This fixture
+-- selects the wave as the encounter does. The replay then drives only the keys.
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+@ASGORE_NOHIT_INPUT@
+local routes = (function()
+@ASGORE_OPENING_ROUTES@
+end)()
+local deck = {"roots","ring","echo","hedge","switchback","bloom","afterimage",
+              "iris","volley","vents","fuse","scythes","weave"}
+local baseUpdate = Update
+local case, hp, cap, drive, frames = 0, nil, nil, nil, 0
+local shortest, longest = math.huge, 0
+
+function Update()
+    baseUpdate()
+    local state = GetCurrentState()
+    if hp then
+        assert(Player.hp == hp and Player.maxhp == cap and not Player.isHurting,
+               ("%s, %s, turn %d, input frame %d took damage"):format(
+                    phaseTwoPattern, phaseTwoTarget, phaseTwoRound, frames))
+    end
+    if state == "ACTIONSELECT" then
+        if drive then
+            shortest, longest = math.min(shortest, frames), math.max(longest, frames)
+        end
+        case = case + 1
+        if case > 52 then
+            print(("all 52 opening routes took zero damage; %.2f to %.2f seconds"):format(shortest/60,longest/60))
+            State("DONE")
+            return
+        end
+        local turn = math.ceil(case/2)
+        phaseTwoRound, phaseTwoRepeat = turn, turn > #deck
+        phaseTwoPattern = deck[(turn - 1) % #deck + 1]
+        phaseTwoTarget = case % 2 == 1 and "king" or "flower"
+        assert(not phaseTwoSoulsActive and not Player.debugInvincible and not phaseTwoSpell)
+        hp, cap, frames = Player.hp, Player.maxhp, 1
+        drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat)
+        drive()
+        nextwaves = {"ASGORE_phase2_sixroots"}
+        State("DEFENDING")
+    elseif state == "DEFENDING" then
+        frames = frames + 1
+        drive()
+    else
+        Input.Confirm = Time.frameCount % 8 == 0 and 1 or 0
+    end
+end

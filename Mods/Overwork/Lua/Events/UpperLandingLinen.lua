@@ -24,4 +24,5 @@ function EventPage1()
             or "I lower the lid. The soft edge of the pillowcase peeks out from underneath."
     end
     General.SetDialog({"[color:ff0000]" .. line}, true)
+    if open then Inventory.SpawnBoxMenu() end
 end

@@ -1,31 +1,32 @@
 local frames = require "Animations/asgore_rescue_frames"
 local root = "asgore_phase2/"
 local fireOpacity = 0.58
+-- Vertical offsets in source pixels. Hold the extremes as each SOUL changes direction.
+local soulOffsets = {0,1,2,3,3,3,2,1,0,-1,-2,-3,-3,-3,-2,-1}
 local guardSlash = {"UI/Battle/spr_slice_o_0", "UI/Battle/spr_slice_o_1", "UI/Battle/spr_slice_o_2"}
 local playerSlash = {guardSlash[1], guardSlash[2], guardSlash[3],
                      "UI/Battle/spr_slice_o_3", "UI/Battle/spr_slice_o_4", "UI/Battle/spr_slice_o_5"}
 -- World coordinates of the exposed shaft between the two gauntlets in guard/brace.
 local blockX, blockY = 349, 368
+local guardLift = {"lift", "raise1", "turn", "raise2", "reach", "catch", "close"}
 -- One heavy breath spans 48 cels; two waves travel through the cape in that time.
 local breathCelTime = 0.075
 local stemFrames = {"flower","idle/flowerRight","idle/flowerTip","idle/flowerRight",
                     "flower","idle/flowerLeft","idle/flowerDip","idle/flowerLeft"}
+local waryStemFrames = {"idle/flowerWaryRest","idle/flowerWaryLean","idle/flowerWaryLow","idle/flowerWaryLow",
+                        "idle/flowerWaryLean","idle/flowerWaryRest","idle/flowerWaryRest","idle/flowerWaryLean"}
 local words = {
     ru = {
-        flower="Флауи", king="Азгор",
-        "Все шесть...[w:8] Вы меня заслонили.",
-        "Ещё шаг назад, король, и раздавишь своего спасителя.",
-        "Прости, цветочек.[w:8] Прикрой их снизу. Я останусь здесь.",
-        saved="СОХРАНЕНО", ready="ВТОРАЯ ФАЗА",
-        souls={"Голубая душа","Оранжевая душа","Синяя душа","Фиолетовая душа","Зелёная душа","Жёлтая душа"}
+        "Шесть душ.[w:8] Я чувствовал удар сквозь них.",
+        "Подними сапог, король. Там мой корень.",
+        "Теперь достанешь до капсул?[w:8] Хорошо. Я держу середину.",
+        saved="СОХРАНЕНО", ready="ВТОРАЯ ФАЗА"
     },
     en = {
-        flower="Flowey", king="Asgore",
-        "All six of you...[w:8] You shielded me.",
-        "One more step back, king, and you'll squash the guy who saved you.",
-        "Oh. Forgive me, little flower.[w:8] Watch over them from below. I'll stay here.",
-        saved="FILE SAVED", ready="PHASE TWO",
-        souls={"Cyan SOUL","Orange SOUL","Blue SOUL","Purple SOUL","Green SOUL","Yellow SOUL"}
+        "Six souls.[w:8] I felt the blow through them.",
+        "Lift your boot, king. That's my root.",
+        "Can you reach the capsules now?[w:8] Good. I'll hold the middle.",
+        saved="FILE SAVED", ready="PHASE TWO"
     }
 }
 
@@ -44,43 +45,24 @@ local ending = {
     {action="slash", wound="foldedLeft", x=-12, height=29, cel=0.060, rest=0.10},
     {action="slash", wound="flutter",    x=-15, height=27, cel=0.060, rest=0.16, petal=-1},
     {action="slash", wound="stoop",      x=-10, height=26, cel=0.065, rest=0.58},
-    {action="slash", wound="struckLow",  x=-15, height=22, cel=0.10,  rest=0.70},
-    {action="gather"},
-    {speaker="king", ru="Я здесь, цветочек. Больно?", en="I'm here, little flower. Does it hurt?"},
-    {speaker="flower", ru="Ещё как. У тебя руки дрожат.", en="Yeah. Your hands are shaking."},
-    {speaker="king", ru="Боюсь тебя уронить.", en="I'm afraid I'll drop you."},
-    {speaker="flower", ru="Только не стряхивай с рук, ладно?", en="Just don't brush me off, okay?"},
-    {soul=1, pose="listen", ru="Король? Вы нас слышите?", en="Your Majesty? Can you hear us?"},
-    {soul=2, ru="Азгор, у вас на рукаве лепесток.", en="Asgore, there's a petal on your sleeve."},
-    {soul=3, ru="Мы помним, как вы стучали по стеклу.", en="We remember how you tapped on the glass."},
-    {soul=4, ru="Я всегда ждала второго стука.", en="I always waited for the second tap."},
-    {soul=5, ru="Теперь наша очередь. Слышите?", en="It's our turn now. Hear that?"},
-    {soul=6, ru="Азгор, мы здесь. Все шестеро.", en="Asgore, we're here. All six of us."},
-    {speaker="flower", ru="Я тоже здесь...", en="I'm here too..."},
-    {speaker="flower", pose="recognize", bloom="lastLook", ru="Папа.", en="Dad."},
-    {speaker="king", pose="weep", ru="Я держу тебя,[w:8] сынок.", en="I've got you,[w:8] son."},
-    {action="dust"},
-    {speaker="king", ru="Вот и всё, человек.[w:12] Я знал, что у тебя хватит сил дойти сюда.", en="So here we are, human.[w:12] I knew you were strong enough to reach me."},
-    {speaker="king", ru="Когда он встал передо мной...[w:12] Я всё ждал, что ты опустишь руку.", en="When he stepped in front of me...[w:12] I kept waiting for you to lower your hand."},
+    {action="slash", wound="struckLow",  x=-15, height=22, cel=0.065, rest=0.82, final=true},
+    {action="reach"},
+    {speaker="flower", voice="v_asriel_memory", pose="recognize", bloom="lastLook", ru="Папа.", en="Dad."},
+    {action="dust", ru="Азриэль.[w:12] Вот чей голос я слышал.", en="Asriel.[w:12] So it was your voice."},
+    {speaker="king", ru="У меня на ладони остался лепесток.", en="There's a petal left in my hand."},
+    {speaker="king", ru="Он помогал мне держать трезубец. Я чувствовал это даже сквозь перчатку.", en="He helped me hold the trident. I could feel it even through my glove."},
     {action="rise"},
     {speaker="king", ru="По вечерам я открывал это окно. Слышно было, как внизу зовут детей ужинать.", en="I used to open that window in the evening. I could hear them calling their children in for supper."},
     {speaker="king", ru="В тех домах ещё горит свет.[w:12] Через этот зал ты к ним не пройдёшь.", en="There are still lights in those houses.[w:12] You won't reach them through this hall."},
-    {action="collapse"}
+    {action="collapse"},
+    {action="warMemory"},
+    {action="afterDust"}
 }
-local soulInk = {"67dfef","ffad5c","839eff","c793ef","77e29d","ffe983"}
-local shieldX, floorY = 323, 228
--- Leave the stem rooted until both hands arrive, then lift it with the palms.
-local pickup = {
-    {0.10,"lowerPaws"}, {0.26,"reach"}, {0.48,"gather"},
-    {0.82,"scoop1",317,246}, {0.96,"scoop2",311,266}, {1.12,"kneel",305,284}
-}
-local wilting = {
-    {0.24,"eyesShut"}, {0.87,"fold"}, {1.38,"fallen"}, {1.87,"remains"}, {2.30,"grains"}
-}
-local getUp = {
-    {0.22,"ending/kneel"}, {0.56,"ending/sink4"}, {0.82,"ending/sink3"},
-    {1.05,"ending/sink2"}, {1.26,"ending/sink1"}, {1.47,"groundstrike/stamp0"}
-}
+-- The fallen bloom rests just beyond the nearest gauntlet.
+local shieldX, floorY = 264, 228
+local riseFrames = {root.."ending/bow"}
+for i=1,12 do riseFrames[#riseFrames+1]=root..("ending/rise/%02d"):format(i) end
+riseFrames[#riseFrames+1]=root.."ending/standing"
 local collapseSounds = {
     {8,"bwoar",0.48}, {35,"hammerhit",0.72}, {49,"Boom",0.58}, {63,"heavydamage",0.46}
 }
@@ -98,6 +80,8 @@ return function(saveCheckpoint)
     local body, fx, flower, hall, capsules = nil, nil, nil, nil, {}
     local glassX = {24,67,110,616,573,530}
     local glassY = 298
+    local soulsJoinedAt
+    local kingIdle = root.."idle/king"
     local fire, soilMask, soil
     local dirt, glint = {}, {}
     local exposure = 0
@@ -108,8 +92,8 @@ return function(saveCheckpoint)
     local soilAt, soilFrom, soilTo, soilDuration = nil, 0, 0, 0
     local dirtAt
     local saved = false
-    local lastSoulTap = 0
-    local whiteout, collapseCue
+    local trident, droppedAt
+    local whiteout, collapseCue, warMemory, wakeAt
     local function sprite(name)
         return CreateSprite(name, "BelowArena")
     end
@@ -124,6 +108,22 @@ return function(saveCheckpoint)
         s.Scale(2,2)
         s.MoveTo(4+2*p[2],464-2*p[3])
         s.alpha = 1
+    end
+    local function createCapsule(p)
+        local base = tile("capsules",p[1])
+        local glass = sprite(base)
+        cel(glass,"capsules",p)
+        local cels = {}
+        for i,offset in ipairs(soulOffsets) do
+            cels[i] = offset == 0 and base or base.."_"..offset
+        end
+        glass.SetAnimation(cels,0.25)
+        return glass
+    end
+    function scene.midpoint()
+        soulsJoinedAt = Time.time
+        kingIdle = root.."idle/kingTired"
+        idleStarted = nil
     end
     local function showFlower(x,y,scale)
         if not flower then
@@ -147,10 +147,9 @@ return function(saveCheckpoint)
         if caption and caption.isactive then caption.Remove() end
         caption = nil
     end
-    local function line(lang, speaker, message, voice)
+    local function line(lang, message, voice)
         endCaption()
-        local prefix = speaker and (speaker .. "\n") or ""
-        caption = makeText("[font:uidialog][effect:none][voice:"..voice.."]"..prefix..message,24,60,780,0.75)
+        caption = makeText("[font:uidialog][effect:none][voice:"..voice.."]"..message,24,60,780,0.75)
         caption.progressmode = "manual"
         lastLang = lang
     end
@@ -181,7 +180,7 @@ return function(saveCheckpoint)
         body.MoveTo(173,232)
         showFlower(170,228,2)
         for i,p in ipairs(frames.capsules) do
-            local glass = capsules[i] or sprite(tile("capsules",p[1]))
+            local glass = capsules[i] or createCapsule(p)
             glass.SetPivot(0.5,0.5)
             glass.Scale(2,2)
             glass.MoveTo(glassX[i],glassY)
@@ -203,7 +202,6 @@ return function(saveCheckpoint)
             glint[i]=ray
         end
         Arena.Show()
-        NewAudio.PlayMusic("src","ASGORE_phase2",true,NewAudio.GetVolume("src"))
         UI.Hide(false)
         Player.sprite.alpha=1
         OpenPhaseTwoMenu()
@@ -219,8 +217,7 @@ return function(saveCheckpoint)
         hall.alpha,fire.alpha=0,0
         body = sprite("empty")
         for i,p in ipairs(frames.capsules) do
-            capsules[i] = sprite(tile("capsules",p[1]))
-            cel(capsules[i],"capsules",p)
+            capsules[i] = createCapsule(p)
             capsules[i].alpha = 0
         end
         fx = sprite("empty")
@@ -236,6 +233,9 @@ return function(saveCheckpoint)
         dodgeAt,dodgeTarget,impactAt=nil,nil,nil
         for _,ray in ipairs(glint) do ray.alpha=0 end
     end
+    function scene.isDodging()
+        return dodgeTarget ~= nil
+    end
     function scene.dodge(target)
         clearDefense()
         dodgeAt,dodgeTarget=Time.time,target
@@ -246,7 +246,7 @@ return function(saveCheckpoint)
             local cy=anchor.absy+(0.5-anchor.ypivot)*anchor.height*anchor.yscale
             enemy.Call("SetSliceAnimOffset",{blockX-cx,blockY+10-cy})
             Player.SetAttackAnim(guardSlash,0.075)
-            body.Set(root.."guard/raise1")
+            body.Set(root.."guard/"..guardLift[1])
             Audio.PlaySound("toss",0.32)
         else
             dirtAt=Time.time
@@ -308,7 +308,7 @@ return function(saveCheckpoint)
             tint(nil)
             if not idleStarted then body.Set(tile("poses",14)) end
             body.MoveTo(173,232)
-            flower.Set(root.."flower")
+            flower.Set(root..(soulsJoinedAt and waryStemFrames[1] or "flower"))
             flower.MoveToAbs(170,228)
             flower.alpha,soil.alpha=1,0
             for _,mote in ipairs(dirt) do mote.alpha=0 end
@@ -330,9 +330,7 @@ return function(saveCheckpoint)
         if dodgeTarget~="king" then return end
         if not impactAt then
             local t=now-dodgeAt
-            if t<0.042 then return "raise1" end
-            if t<0.09 then return "raise2" end
-            if t<0.15 then return "catch" end
+            if t<0.15 then return guardLift[1+math.floor(t/0.15*#guardLift)] end
             return "brace"
         end
         local t=now-impactAt
@@ -345,9 +343,7 @@ return function(saveCheckpoint)
         if t<0.08 then return "recoil" end
         if t<0.16 then return "recover" end
         if t<0.24 then return "brace" end
-        if t<0.31 then return "catch" end
-        if t<0.39 then return "raise2" end
-        if t<0.48 then return "raise1" end
+        if t<0.48 then return guardLift[#guardLift-math.floor((t-0.24)/0.24*#guardLift)] end
         clearDefense()
     end
     local function updateFlower(now)
@@ -362,9 +358,18 @@ return function(saveCheckpoint)
             depth=math.max(depth,duck)
             if emerging and duck==0 then clearDefense() end
         end
-        local cycle=elapsed%3.2
-        local face=stemFrames[1+math.floor(cycle/0.4)]
-        if cycle>=0.58 and cycle<0.68 then face="idle/flowerBlink" end
+        local face
+        if soulsJoinedAt then
+            local cycle=(now-soulsJoinedAt)%4
+            face=waryStemFrames[1+math.floor(cycle/0.5)]
+            if (cycle>=1.04 and cycle<1.14) or (cycle>=1.30 and cycle<1.40) then
+                face="idle/flowerWaryBlink"
+            end
+        else
+            local cycle=elapsed%3.2
+            face=stemFrames[1+math.floor(cycle/0.4)]
+            if cycle>=0.58 and cycle<0.68 then face="idle/flowerBlink" end
+        end
         if depth>0 then face=emerging and "burrow/peek" or "burrow/tuck" end
         local name=root..face
         if flower.spritename~=name then flower.Set(name) end
@@ -403,7 +408,7 @@ return function(saveCheckpoint)
                 p.from=settleFrame(now)
                 p.bridge=math.min((rest-p.from)*0.022,p.duration*0.36)
             else
-                p.idle=tonumber(body.spritename:match("/idle/king(%d+)$"))
+                p.idle=tonumber(body.spritename:match("^"..kingIdle.."(%d+)$"))
                 if p.idle then
                     p.steps=(27-p.idle+24)%48-24
                     p.bridge=math.min(math.abs(p.steps)*0.017,0.19,p.duration*0.24)
@@ -452,7 +457,7 @@ return function(saveCheckpoint)
         end
         if age<p.bridge then
             local t=age/p.bridge
-            if p.idle then return root.."idle/king"..(math.floor(p.idle+p.steps*t+0.5)%48) end
+            if p.idle then return kingIdle..(math.floor(p.idle+p.steps*t+0.5)%48) end
             return stampCel(between(p.from,rest,t))
         end
         local duration=math.max(0.001,p.duration-p.bridge)
@@ -464,9 +469,15 @@ return function(saveCheckpoint)
         -- Only the actual release callback draws contact and starts the stone flecks.
         return stampCel(math.min(contact-1,between(raised,contact,(elapsed-duration+drop)/drop)))
     end
+    local function idleCel(now)
+        idleStarted=idleStarted or now
+        local frame=math.floor((now-idleStarted)/breathCelTime)
+        -- Lower the hand onto the planted shaft before joining the exhale at cel 27.
+        return frame<4 and root.."idle/kingSettle"..frame or kingIdle..((27+frame-4)%48)
+    end
     function scene.finishDefense()
-        idleStarted=nil
         scene.cue("reset")
+        body.Set(idleCel(Time.time))
         UI.Hide(true)
         stage, elapsed, page = "ending", 0, 1
         endCaption()
@@ -489,19 +500,21 @@ return function(saveCheckpoint)
         endCaption()
         page, elapsed = page+1, 0
     end
-    local function updateEnding(lang, w)
+    local function updateEnding(lang)
         local beat = ending[page]
         if not beat then State("DONE"); return end
-        if beat.soul then
-            -- A few specks slip from a petal once, even if the player lingers on this line.
-            for i,mote in ipairs(dirt) do
-                local t=(elapsed-0.09*i)/0.55
-                local side=beat.soul%2==1 and -1 or 1
-                if i<=2 and t>=0 and t<1 then
-                    mote.MoveToAbs(flower.absx-8+side*pixel(18+7*t+i),flower.absy+22-pixel(23*t*t))
-                    mote.alpha=1
-                else mote.alpha=0 end
-            end
+        if idleStarted then
+            local name=idleCel(Time.time)
+            if body.spritename~=name then body.Set(name) end
+        end
+        if droppedAt then
+            local age=Time.time-droppedAt
+            local fall=math.min(1,age/0.55)
+            local bounce=math.max(0,math.min(1,(age-0.55)/0.22))
+            trident.rotation=90*fall*fall-5*math.sin(math.pi*bounce)
+            trident.Scale(2-fall,2)
+            if age>=0.55 and age-Time.dt<0.55 then Audio.PlaySound("hammerhit",0.48) end
+            if age>=0.77 then droppedAt=nil end
         end
         if beat.action == "shield" then
             -- Only the disturbed soil crosses the floor. Flowey resurfaces in front of the king.
@@ -538,11 +551,22 @@ return function(saveCheckpoint)
             local sinceHit=elapsed-2*beat.cel
             if sinceHit>=0 and flower.spritename~=root.."ending/"..beat.wound then
                 flower.Set(root.."ending/"..beat.wound)
-                Audio.PlaySound("hitsound",0.58)
-                if beat.shock then body.Set(root.."ending/stunned") end
+                Audio.PlaySound(beat.final and "heavydamage" or "hitsound",beat.final and 0.84 or 0.58)
+                if beat.shock then
+                    idleStarted=nil
+                    body.Set(root.."ending/stunned")
+                end
                 if beat.petal then dirt[1].Set(root.."ending/loosePetal") end
             end
             if beat.fall and sinceHit>=0 then
+                if not trident then
+                    trident=sprite(root.."ending/trident")
+                    trident.SetPivot(0.5,0)
+                    trident.Scale(2,2)
+                    trident.MoveTo(486,232)
+                    trident.MoveBelow(body)
+                    droppedAt=Time.time
+                end
                 local pose=sinceHit<0.12 and "buckle" or sinceHit<0.25 and "giveWay"
                            or sinceHit<0.39 and "impactKnees" or "stunnedKneel"
                 if body.spritename~=root.."ending/"..pose then
@@ -562,53 +586,35 @@ return function(saveCheckpoint)
                 fx=nil
                 nextEndingBeat()
             end
-        elseif beat.action == "gather" then
-            local recovery=ease(elapsed/1.45)
+        elseif beat.action == "reach" then
+            local recovery=ease(elapsed/0.82)
             hall.alpha=0.35+0.65*recovery
             fire.alpha=fireOpacity*(0.15+0.85*recovery)
             local shade=175+pixel(80*recovery)
             body.color32={shade,shade,shade}
             for _,glass in ipairs(capsules) do glass.alpha=0.35+0.65*recovery end
-            for i=#pickup,1,-1 do
-                local pose=pickup[i]
-                if elapsed>=pose[1] then
-                    local name=root.."ending/"..pose[2]
-                    if body.spritename~=name then
-                        body.Set(name)
-                        if pose[3] then flower.MoveToAbs(pose[3],pose[4]) end
-                    end
-                    break
-                end
-            end
-            if elapsed>=1.45 then nextEndingBeat() end
+            local pose=elapsed<0.16 and "stunnedKneel" or elapsed<0.36 and "lowerPaws" or elapsed<0.68 and "reach" or "listen"
+            if body.spritename~=root.."ending/"..pose then body.Set(root.."ending/"..pose) end
+            if elapsed>=0.82 then nextEndingBeat() end
         elseif beat.action == "dust" then
-            if elapsed>=2.73 and flower.isactive then
-                for _,mote in ipairs(dirt) do mote.Remove() end
-                enemies[2].hp = 0
-                flower.Remove()
-            elseif flower.isactive then
-                for i=#wilting,1,-1 do
-                    local cel=wilting[i]
-                    if elapsed>=cel[1] then
-                        local name=root.."ending/"..cel[2]
-                        if flower.spritename~=name then flower.Set(name) end
-                        break
-                    end
+            if not caption or lastLang~=lang then line(lang,beat[lang] or beat.en,enemies[1].voice) end
+            if caption.isactive then caption.progressmode=elapsed<3.25 and "none" or "manual" end
+            local pose=elapsed<1.6 and "weep" or "bow"
+            if body.spritename~=root.."ending/"..pose then body.Set(root.."ending/"..pose) end
+            if flower.isactive then
+                if elapsed>=1.12 then
+                    flower.Dust(true,true)
+                    enemies[2].hp=0
+                    for _,mote in ipairs(dirt) do mote.Remove() end
+                elseif elapsed>=0.42 and flower.spritename~=root.."ending/eyesShut" then
+                    flower.Set(root.."ending/eyesShut")
                 end
             end
-            if elapsed>=1.38 and body.spritename~=root.."ending/bow" then body.Set(root.."ending/bow") end
-            if elapsed>=3.55 then nextEndingBeat() end
+            if not caption.isactive then nextEndingBeat() end
         elseif beat.action == "rise" then
-            for i=#getUp,1,-1 do
-                local pose=getUp[i]
-                if elapsed>=pose[1] then
-                    if body.spritename~=root..pose[2] then
-                        body.Set(root..pose[2])
-                        if i==#getUp then Audio.PlaySound("trident_pickup",0.38) end
-                    end
-                    break
-                end
-            end
+            -- His hands brace against his knees as the rear boot comes under the hip.
+            local pose=riseFrames[math.min(#riseFrames,1+math.floor(elapsed/0.115))]
+            if body.spritename~=pose then body.Set(pose) end
             if elapsed>=1.9 then nextEndingBeat() end
         elseif beat.action == "collapse" then
             local frame=math.min(95,math.floor(elapsed*12))
@@ -624,45 +630,34 @@ return function(saveCheckpoint)
             elseif fx.spritename~=name then
                 fx.Set(name)
             end
-            fx.alpha=ease(elapsed/0.28)
             while collapseSounds[collapseCue] and frame>=collapseSounds[collapseCue][1] do
                 local cue=collapseSounds[collapseCue]
                 Audio.PlaySound(cue[2],cue[3])
                 collapseCue=collapseCue+1
             end
             whiteout.alpha=ease((elapsed-6.15)/1.75)
-            if elapsed>=8.38 then
+            if elapsed>=8.38 then nextEndingBeat() end
+        elseif beat.action == "warMemory" then
+            if not warMemory then
+                warMemory=require("Animations/asgore_war_memory")(whiteout,enemies[1].voice)
+            end
+            if warMemory(lang,Time.dt) then nextEndingBeat() end
+        elseif beat.action == "afterDust" then
+            if not wakeAt and elapsed>=0.75 then
+                NewAudio.PlaySound("src","intro_noise",false,0.75)
+                wakeAt=elapsed+NewAudio.GetTotalTime("src")+0.65
+            end
+            if wakeAt and elapsed>=wakeAt then
                 phaseTwoRuinsReady=true
                 State("DONE")
             end
         elseif caption and not caption.isactive then
-            if beat.soul~=5 or elapsed>=0.48 then
-                if beat.soul then for _,mote in ipairs(dirt) do mote.alpha=0 end end
-                nextEndingBeat()
-            end
+            nextEndingBeat()
         elseif not caption or lastLang ~= lang then
             if beat.pose then body.Set(root.."ending/"..beat.pose) end
             if beat.bloom then flower.Set(root.."ending/"..beat.bloom) end
-            if beat.soul then
-                local n=beat.soul
-                for i,glass in ipairs(capsules) do glass.alpha=i==n and 1 or 0.52 end
-                flower.Set(root.."ending/petal"..n)
-                local speaker="[color:"..soulInk[n].."]"..w.souls[n].."[color:ffffff]"
-                line(lang,speaker,beat[lang] or beat.en,"uifont")
-            else
-                for _,glass in ipairs(capsules) do glass.alpha=1 end
-                local voice = beat.speaker=="king" and enemies[1].voice or beat.speaker=="flower" and "v_flowey" or "none"
-                line(lang,w[beat.speaker],beat[lang] or beat.en,voice)
-            end
-        end
-        if beat.soul == 5 then
-            local tap=elapsed >= 0.34 and 2 or 1
-            if tap>lastSoulTap then
-                lastSoulTap=tap
-                Audio.PlaySound("ding",0.15)
-            end
-            local sinceTap=elapsed-(tap==2 and 0.34 or 0)
-            capsules[5].alpha=0.72+0.28*(1-ease(sinceTap/0.18))
+            local voice = beat.speaker=="king" and enemies[1].voice or beat.speaker=="flower" and "v_flowey" or "none"
+            line(lang,beat[lang] or beat.en,beat.voice or voice)
         end
     end
     function scene.update(lang)
@@ -688,7 +683,7 @@ return function(saveCheckpoint)
                 for _,glass in ipairs(capsules) do glass.SetPivot(0.5,0.5) end
             end
         elseif stage == "ending" then
-            updateEnding(lang,w)
+            updateEnding(lang)
         elseif stage == "talk" then
             local t=math.min(1,elapsed/1.35)
             t=t*t*(3-2*t)
@@ -721,7 +716,7 @@ return function(saveCheckpoint)
             end
             if not caption or lastLang~=lang then
                 local isFlower = page==2
-                line(lang,isFlower and w.flower or w.king,w[page],isFlower and "v_flowey" or enemies[1].voice)
+                line(lang,w[page],isFlower and "v_flowey" or enemies[1].voice)
             end
         elseif stage == "save" then
             if lastLang~=lang then
@@ -743,10 +738,7 @@ return function(saveCheckpoint)
             if celName then
                 idleStarted=nil
             else
-                idleStarted=idleStarted or now
-                local frame=math.floor((now-idleStarted)/breathCelTime)
-                -- Lower the hand onto the planted shaft before joining the exhale at cel 27.
-                celName=frame<4 and root.."idle/kingSettle"..frame or root.."idle/king"..((27+frame-4)%48)
+                celName=idleCel(now)
             end
             if body.spritename~=celName then body.Set(celName) end
             body.MoveTo(173,232)

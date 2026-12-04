@@ -3,22 +3,22 @@ local pages = {
         "Один удар.[w:8] Пора гасить лампы.",
         "Я всегда оставлял свет у двери.\nДаже когда дети уже спали.",
         'Сын подшучивал надо мной.\n"Папа, мы ведь уже все дома!"',
-        "Посиди со мной минутку, дитя.\nПослушаем, будет ли второй."
+        "Я ждал, что кто-нибудь ещё придёт.\nА второй удар всё не звучал."
     },
     en = {
         "One bell.[w:8] Time to put out the lamps.",
         "I always left a light by the door.\nEven after the children fell asleep.",
         "My son used to tease me.\n\"Dad, we're all home already!\"",
-        "Sit with me a minute, child.\nLet's listen for the second bell."
+        "I waited for someone else to come home.\nThat second bell never rang."
     }
 }
 
 return function(continueFight)
     local speech = continueFight and {
-        ru = {"Я и сегодня оставил свет у двери.\nРука сама потянулась.",
-              "Когда сын не мог уснуть, звал из темноты:[w:8]\n«Папа, я ещё здесь»."},
-        en = {"I left the light on by the door again.\nMy hand still reaches for it.",
-              "When my son couldn't sleep, he'd call from the dark.[w:8]\n\"Dad, I'm still here.\""}
+        ru = {"Я оставил свет у двери.\nЧтобы отставшие увидели, куда идти.",
+              "Я узнавал их по шагам.[w:8]\nА теперь слышу только твои."},
+        en = {"I left a light by the door\nso the stragglers could find their way.",
+              "I knew them by their footsteps.[w:8]\nAll I hear now are yours."}
     } or pages
     UI.Hide(true)
     Arena.Hide()

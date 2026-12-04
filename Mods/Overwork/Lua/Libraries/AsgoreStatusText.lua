@@ -27,7 +27,7 @@ return {
             {"В тронном зале пахнет сырой землёй.", "The throne room smells of damp earth."},
             {"Отблеск пламени скользит по стеклу капсул.", "Firelight flickers across the glass vessels."},
             {"Азгор смотрит на тебя. Флауи смотрит на Азгора.", "Asgore watches you. Flowey watches Asgore."},
-            {"Древко трезубца скребёт по камню.", "The shaft of the trident scrapes against the stone."},
+            {"Трезубец скребёт по камню.", "The trident scrapes against the stone."},
             {"На одном из лепестков Флауи осел пепел.", "Ash has settled on one of Flowey's petals."}
         }},
         {from = 7, lines = {
@@ -43,7 +43,7 @@ return {
             {"Азгор всем весом опирается на трезубец.", "Asgore rests his full weight on his trident."},
             {"Теперь ты слышишь каждый вдох короля.", "You can hear every breath the king takes now."},
             {"В стекле за плечом Азгора отражается улыбка Флауи.", "Flowey's smile is reflected in the glass behind Asgore."},
-            {"Рука Азгора дрожит. Он крепче сжимает древко.", "Asgore's hand trembles. He tightens his grip."},
+            {"Рука Азгора дрожит. Он крепче сжимает трезубец.", "Asgore's hand trembles. He tightens his grip on the trident."},
             {"Искра догорает в складке рваного плаща.", "An ember fades in a fold of the tattered cloak."},
             {"Азгор выпрямляется. За его спиной по-прежнему горят шесть огней.", "Asgore stands tall. Behind him, six lights still shine."}
         }}
@@ -102,12 +102,12 @@ return {
         }},
         {from = 33, lines = {
             {"На плитах у твоих ног чернеют подпалины.", "Scorch marks blacken the tiles at your feet."},
-            {"С древка осыпается каменная крошка.", "Grit falls from the shaft of the trident."},
+            {"С трезубца сыплется каменная крошка.", "Bits of stone fall from the trident."},
             {"Ты слышишь звон своей цепочки.", "You hear your chain rattle."},
             {"Зубец трезубца высекает искру из плиты.", "A tine strikes a spark off the floor."},
             {"Азгор стирает с лица пыль рукавом.", "Asgore wipes the dust from his face with his sleeve."},
             {"Между вами оседает пепел.", "Ash settles between you."},
-            {"Азгор разжимает пальцы и снова берётся за древко.", "Asgore loosens his grip, then takes hold again."}
+            {"Азгор на миг ослабляет хватку.", "Asgore loosens his grip for a moment."}
         }}
     }
 }

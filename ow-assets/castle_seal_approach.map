@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 64 180 6
 animator "Player" 0 "StopDown" ""
@@ -19,7 +19,7 @@ image "lit_lamp 2" "castle_depths/lit_lamp.png" 360 322 18 44 0 0 -2 "" 0
 actor "lit_lamp 2" "none" 369 322 1 0 0 0
 animator "lit_lamp 2" 0 "Fire" "Fire"
 clip "lit_lamp 2" "Fire" 0.125 10 "Overworld/Brazier/04" "Overworld/Brazier/05" "Overworld/Brazier/06" "Overworld/Brazier/07" "Overworld/Brazier/08" "Overworld/Brazier/09" "Overworld/Brazier/00" "Overworld/Brazier/01" "Overworld/Brazier/02" "Overworld/Brazier/03"
-image "bench 3" "castle_depths/bench.png" 22 208 90 32 0 0 0 "" 0
+image "bench 3" "castle_depths/bench-long.png" 22 208 90 32 0 0 0 "" 0
 image "suitcase 4" "castle_depths/wide-travelling-chest.png" 430 228 42 36 0 0 0 "" 0
 wall 0 226 162 226
 wall 162 226 162 294
@@ -37,6 +37,13 @@ wall 380 158 240 158
 wall 240 158 240 114
 wall 240 114 0 114
 wall 0 114 0 226
+# The upper landing ends against the east wall. Its stair cheek stops above the lower turn.
+wall 474 160 532 160
+wall 532 148 480 148
+wall 480 148 480 120
+wall 480 120 474 120
+wall 474 120 474 160
+restore-obstacle 6 474 160 532 160 532 148 480 148 480 120 474 120
 wall 22 224 110 224
 wall 110 224 110 212
 wall 110 212 22 212
@@ -53,5 +60,5 @@ actorbox "SealSave" 21 0 0 12 20 0 0 11
 animator "SealSave" 0 "Sparkle" "Sparkle"
 clip "SealSave" "Sparkle" 0.2 2 "SavePoint/0" "SavePoint/1"
 actorbox "SealWheel" 21 0 0 0 48 0 0 4
-portal 8 226 8 114 "castle_infirmary" 576 100 4 0 0
+portal 8 226 8 114 "castle_infirmary" 614 100 4 0 0
 portal 632 146 632 50 "castle_barrier_chamber" 64 104 6 0 0

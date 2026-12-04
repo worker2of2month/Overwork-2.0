@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 640
 entry 56 452 6
 animator "Player" 0 "StopDown" ""
@@ -72,32 +72,22 @@ wall 250 268 250 304
 image "stone-edge 40" "castle_passages/stone-edge.png" 248 268 4 36 0 0 -5
 wall 320 304 320 416
 image "stone-edge 41" "castle_passages/stone-edge.png" 318 304 4 112 0 0 -5
-image "tread 42" "castle_passages/tread.png" 328 308 120 12 0 0 -2
-image "tread 43" "castle_passages/tread.png" 328 320 120 12 0 0 -2
-image "tread 44" "castle_passages/tread.png" 328 332 120 12 0 0 -2
-image "tread 45" "castle_passages/tread.png" 328 344 120 12 0 0 -2
-image "tread 46" "castle_passages/tread.png" 328 356 120 12 0 0 -2
-image "tread 47" "castle_passages/tread.png" 328 368 120 12 0 0 -2
-image "tread 48" "castle_passages/tread.png" 328 380 120 12 0 0 -2
-image "tread 49" "castle_passages/tread.png" 328 392 120 12 0 0 -2
-image "tread 50" "castle_passages/tread.png" 328 404 120 12 0 0 -2
-image "stone-edge 51" "castle_passages/stone-edge.png" 324 308 4 108 0 0 -1
-image "stone-edge 52" "castle_passages/stone-edge.png" 448 308 4 108 0 0 -1
-image "tread 53" "castle_passages/tread.png" 200 158 110 12 0 0 -2
-image "tread 54" "castle_passages/tread.png" 200 170 110 12 0 0 -2
-image "tread 55" "castle_passages/tread.png" 200 182 110 12 0 0 -2
-image "tread 56" "castle_passages/tread.png" 200 194 110 12 0 0 -2
-image "tread 57" "castle_passages/tread.png" 200 206 110 12 0 0 -2
-image "stone-edge 58" "castle_passages/stone-edge.png" 196 158 4 60 0 0 -1
-image "stone-edge 59" "castle_passages/stone-edge.png" 310 158 4 60 0 0 -1
+image "Upper landing long flight" "castle_passages/upper-landing-long-flight.png" 320 306 136 110 0 0 -2
+image "Upper landing short flight" "castle_passages/upper-landing-short-flight.png" 192 156 120 60 0 0 -2
 # Raised stair cheeks permit entry through the first and last treads.
 wall 328 308 328 416
 wall 448 308 448 416
-wall 200 158 200 218
-wall 310 158 310 218
-image "parapet 60" "castle_passages/parapet.png" 4 418 64 32 0 0 1
-image "parapet 61" "castle_passages/parapet.png" 74 418 64 32 0 0 1
-image "parapet 62" "castle_passages/parapet.png" 144 418 64 32 0 0 1
+wall 200 158 200 216
+wall 310 158 310 216
+image "Upper landing rail 1" "castle_passages/parapet.png" 16 418 66 30 0 0 1
+image "Upper landing rail 2" "castle_passages/parapet.png" 90 418 66 30 0 0 1
+image "Upper landing rail 3" "castle_passages/parapet.png" 164 418 66 30 0 0 1
+image "Upper landing rail 4" "castle_passages/parapet.png" 238 418 66 30 0 0 1
+image "Upper landing pier 1" "castle_passages/parapet-post.png" 4 418 16 30 0 0 1
+image "Upper landing pier 2" "castle_passages/parapet-post.png" 78 418 16 30 0 0 1
+image "Upper landing pier 3" "castle_passages/parapet-post.png" 152 418 16 30 0 0 1
+image "Upper landing pier 4" "castle_passages/parapet-post.png" 226 418 16 30 0 0 1
+image "Upper landing pier 5" "castle_passages/parapet-post.png" 300 418 16 30 0 0 1
 actor "LinenChestShut" "none" 225 472 1 0 0
 image "LinenChestShut" "castle_passages/chest.png" 225 472 100 76 0 0 0 "" 0
 actor "LinenChestRaised" "none" 225 472 1 0 0

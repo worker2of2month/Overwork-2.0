@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 640 480
 entry 52 112 6
 animator "Player" 0 "StopDown" ""
@@ -21,7 +21,7 @@ image "SpareBun" "castle_lower_works/shop-cinnamon-bunny.png" 230 176 24 18 0.5 
 image "SpareTea" "castle_lower_works/shop-sea-tea.png" 277 176 16 28 0.5 0 -33
 image "BunShelf" "castle_lower_works/shop-cinnamon-bunny.png" 217 174 24 18 0.5 0 -32
 image "TeaShelf" "castle_lower_works/shop-sea-tea.png" 263 174 16 28 0.5 0 -32
-image "ApronShelf" "castle_lower_works/shop-stained-apron.png" 318 174 28 28 0.5 0 -32
+image "ApronShelf" "castle_lower_works/shop-cave-cheese.png" 318 174 28 28 0.5 0 -32
 
 wall 0 144 56 144
 wall 56 144 56 220

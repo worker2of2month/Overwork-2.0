@@ -1,0 +1,177 @@
+-- Each invocation starts a new game process against the same campaign save.
+resumeAsgoreCheckpoint = true
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+local update, death, signal = Update, BeforeDeath, PhaseTwoSoulCue
+local tick = coroutine.yield
+local colors, defenses = {}, 0
+
+function PhaseTwoSoulCue(color)
+    if color~="clear" then
+        if not phaseTwoSoulsActive then
+            assert((phaseTwoRound==5 and color=="orange") or (phaseTwoRound==8 and color=="blue"))
+        end
+        colors[color]=true
+    end
+    signal(color)
+end
+
+local function waitFor(state)
+    local limit=Time.frameCount+3500
+    while GetCurrentState()~=state do
+        assert(Time.frameCount<limit, "waiting for "..state.." in "..GetCurrentState())
+        local current=GetCurrentState()
+        if current=="ENEMYDIALOGUE" or current=="DIALOGRESULT" or current=="ASGORESOULS" then
+            Input.Confirm=Time.frameCount%2
+        end
+        tick()
+    end
+end
+
+local function press(key)
+    Input[key]=1
+    tick()
+    tick()
+end
+
+local function fight(connect)
+    SetAction("FIGHT")
+    press("Confirm")
+    waitFor("ENEMYSELECT")
+    press("Confirm")
+    waitFor("ATTACKING")
+    if connect then
+        for i=1,26 do tick() end
+        press("Confirm")
+    end
+end
+
+local function item()
+    local before=Inventory.ItemCount
+    SetAction("ITEM")
+    press("Confirm")
+    waitFor("ITEMMENU")
+    press("Confirm")
+    waitFor("DEFENDING")
+    assert(Inventory.ItemCount==before-1)
+end
+
+local function defend(hits, souls)
+    waitFor("DEFENDING")
+    defenses=defenses+1
+    assert(phaseTwoHits==hits and phaseTwoSoulsActive==souls)
+    -- This replay drives the meter and inventory. Normal collision damage is
+    -- covered in asgore_sixroots and exercised below in a separate death run.
+    Wave[1].OnHit=function() end
+end
+
+local function cast(id)
+    assert(UseAsgoreMagic(id))
+    tick()
+    waitFor("ACTIONSELECT")
+end
+
+local function resources()
+    assert(phaseTwoHits==15 and phaseTwoRound==18 and phaseTwoSoulsActive)
+    assert(phaseTwoPattern=="echo" and Inventory.ItemCount==5)
+    assert(Player.hp==50 and Player.maxhp==77 and AsgoreMagicCharge()==85)
+    assert(AsgoreMagicOptions(1)[7].cooldown==3 and AsgoreMagicOptions(2)[8].cooldown==2)
+    assert(AsgoreMagicOptions(2)[4].available, "pending burn was lost")
+    for i=1,5 do assert(Inventory.GetItem(i)=="HATE") end
+end
+
+local function writeMidpoint()
+    assert(phaseTwoHits==0 and phaseTwoRound==1 and phaseTwoSoulsActive==false)
+    fight(false)
+    defend(0,false)
+    waitFor("ACTIONSELECT")
+    item()
+    defend(0,false)
+    waitFor("ACTIONSELECT")
+    for hit=1,14 do
+        if hit==14 and midpointCase=="write" then
+            Player.hp=30
+            cast("heal")
+        end
+        fight(true)
+        defend(hit,false)
+        waitFor("ACTIONSELECT")
+        assert(phaseTwoHits==hit and not phaseTwoSoulsActive)
+    end
+    local ordinary=midpointCase=="write"
+    local connect=midpointCase~="counterOnly"
+    if ordinary then
+        Player.SetMaxHPShift(77,0,true,false,false)
+        Player.hp=42
+        cast("mend")
+    else cast("counter") end
+    fight(connect)
+    defend(connect and 15 or 14,false)
+    if ordinary then IgnitePlayer() end
+    waitFor("ACTIONSELECT")
+    local hits=midpointCase=="counterExtra" and 16 or 15
+    assert(phaseTwoHits==hits and phaseTwoRound==18 and phaseTwoPattern=="echo" and phaseTwoSoulsActive)
+    assert(colors.orange and colors.blue and not colors.cyan, "expected both short lessons before the midpoint")
+    if ordinary then resources() end
+    print(("saved midpoint from %s at %d confirmed hits"):format(midpointCase,hits))
+    State("DONE")
+end
+
+local function readMidpoint()
+    resources()
+    fight(false)
+    if midpointCase=="die" then
+        waitFor("DEFENDING")
+        assert(phaseTwoHits==15 and not Player.debugInvincible)
+        Player.hp=1
+        while true do tick() end
+    end
+    defend(15,true)
+    waitFor("ACTIONSELECT")
+    assert(colors.cyan and colors.orange and phaseTwoHits==15 and Player.hp==48)
+    item()
+    defend(15,true)
+    waitFor("ACTIONSELECT")
+    for hit=16,25 do
+        fight(true)
+        if hit<25 then
+            defend(hit,true)
+            waitFor("ACTIONSELECT")
+        end
+    end
+    waitFor("ASGORESOULS")
+    assert(phaseTwoHits==25 and defenses==11, "expected two empty turns and nine defenses after real hits")
+    while not phaseTwoRuinsReady do
+        assert(GetCurrentState()=="ASGORESOULS", "another combat turn followed the tenth hit")
+        Input.Confirm=Time.frameCount%2
+        tick()
+    end
+end
+
+local replay=coroutine.create(function()
+    waitFor("ACTIONSELECT")
+    if midpointCase=="resume" or midpointCase=="die" then readMidpoint() else writeMidpoint() end
+end)
+
+local transition=EnteringState
+function EnteringState(nextState,oldState)
+    transition(nextState,oldState)
+    if midpointCase=="resume" and nextState=="DONE" then
+        assert(phaseTwoHits==25 and phaseTwoRuinsReady and defenses==11)
+        print("completed the ending with ten new strikes from the saved midpoint")
+    end
+end
+
+function BeforeDeath()
+    assert(midpointCase=="die" and phaseTwoHits==15 and phaseTwoSoulsActive)
+    death()
+    print("midpoint defeat from live projectiles")
+end
+
+function Update()
+    for _,key in ipairs({"Confirm","Cancel","Left","Right","Up","Down"}) do rawset(Input,key,0) end
+    if coroutine.status(replay)~="dead" then
+        local ok,err=coroutine.resume(replay)
+        assert(ok,debug.traceback(replay,err))
+    end
+    update()
+end

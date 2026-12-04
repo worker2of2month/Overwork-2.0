@@ -6,20 +6,27 @@ local function driveChest()
     local choice, open = General.SetChoice, Inventory.SpawnBoxMenu
     General.SetChoice = function(options, ...)
         assert(options[1] == (GetLanguage() == "ru" and "Открыть" or "Open"))
+        if not restored and GetLanguage() == "ru" then
+            -- Exercise a previously stocked chest on one of the two language runs.
+            for _, name in ipairs({"Torn Notebook", "Burnt Pan", "Cloudy Glasses", "Stained Apron", "Snowman Piece", "Legendary Hero"}) do
+                assert(Inventory.AddItemToBox(name))
+            end
+            SetRealGlobal("Overwork.CastleChest.Stocked", 6)
+        end
         return choice(options, ...)
     end
     Inventory.SpawnBoxMenu = function()
         assert(Inventory.GetItemCount() == 8, "castle bag should be full before exchanging items")
         local keys
         if restored then
-            assert(Player.GetWeapon() == "Burnt Pan" and Player.GetArmor() == "Cloudy Glasses")
+            assert(Player.GetWeapon() == "Real Knife" and Player.GetArmor() == "Cloudy Glasses")
             -- Deposit a Snowman Piece and retrieve the pie previously stored in this box.
-            keys = {"Confirm", "Right", "Down", "Down", "Down", "Confirm", "Cancel"}
+            keys = {"Confirm", "Right", "Down", "Down", "Confirm", "Cancel"}
         else
-            -- Deposit the first three foods, then withdraw a pan, glasses and a Snowman Piece.
+            -- Deposit the first three foods, then withdraw glasses, a Snowman Piece and Nice Cream.
             assert(Player.GetWeapon() == "Real Knife" and Player.GetWeaponATK() == 99)
             assert(Player.GetArmor() == "The Locket" and Player.GetArmorDEF() == 99)
-            keys = {"Confirm", "Confirm", "Confirm", "Right", "Down", "Confirm", "Confirm", "Down", "Confirm", "Cancel"}
+            keys = {"Confirm", "Confirm", "Confirm", "Right", "Confirm", "Down", "Confirm", "Down", "Confirm", "Cancel"}
         end
         local route, start = runtime.Input, Time.frameCount
         runtime.Input = setmetatable({}, {__index = function(_, key)
@@ -34,10 +41,9 @@ local function driveChest()
             end
             ready = true
         else
-            assert(Inventory.GetItemID("Burnt Pan") == 6 and Inventory.GetItemID("Cloudy Glasses") == 7)
-            Player.SetWeapon("Burnt Pan")
+            assert(Inventory.GetItemID("Cloudy Glasses") == 6 and Inventory.GetItemID("Nice Cream") == 8)
             Player.SetArmor("Cloudy Glasses")
-            assert(Inventory.GetItemCount() == 8 and Inventory.GetItemID("Real Knife") == 7 and Inventory.GetItemID("The Locket") == 8)
+            assert(Inventory.GetItemCount() == 8 and Inventory.GetItemID("The Locket") == 8)
             SetRealGlobal("ChestTest.Prepared", true)
             General.Save(true)
             print("saved chest contents, prepared bag and equipment")
@@ -157,7 +163,7 @@ function EventPage0()
             assert(NewAudio.GetPlayTime("StaticKeptAudio") > 1, "music restarted at the door")
         elseif not debugBattle then
             assert(deaths == (GetAlMightyGlobal("Overwork.Asgore.Deaths") or 0))
-            assert(Player.GetWeapon() == "Burnt Pan" and Player.GetArmor() == "Cloudy Glasses")
+            assert(Player.GetWeapon() == "Real Knife" and Player.GetArmor() == "Cloudy Glasses")
             assert(Inventory.GetItemCount() == 8)
         end
         assert(Event.GetSprite("Asgore").spritename == "Overworld/Asgore/cloaked")

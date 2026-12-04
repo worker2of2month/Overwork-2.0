@@ -1,0 +1,538 @@
+-- The first part of Six Roots is fought as the red SOUL. The king reuses the
+-- furnace, bellows and bell from his solo fight; the flower cuts across their lanes.
+local opening = {}
+local pi = math.pi
+local art = "asgore_phase2/strikes/"
+local embers = {art .. "ember0", art .. "ember1", art .. "ember2"}
+local petals = {art .. "seed0", art .. "seed1", art .. "seed2"}
+local gold, leaf = {255, 213, 106}, {174, 245, 196}
+local function aimX(a) return a.clamp(Player.x, -125, 125) end
+local function aimY(a) return a.clamp(Player.y, -60, 60) end
+local function linear(o, t) o.p.MoveTo(o.x + t * o.vx, o.y + t * o.vy) end
+
+local function marker(a, x, y, w, h, color, lead, angle)
+    local o = a.place("px", x, y, 0, lead)
+    o.p.sprite.Scale(w, h)
+    o.p.sprite.rotation = angle or 0
+    o.p.sprite.color32 = color
+    o.pulse = true
+    return o
+end
+
+local function projectile(a, frames, x, y, lead, life, move, kind)
+    local o = a.place(frames[1], x, y, lead, life, move, kind)
+    o.p.sprite.SetAnimation(frames, 0.11)
+    o.p.ppcollision = true
+    return o
+end
+
+-- A bellows curtain. The gold teeth straddle the actual opening and stay with
+-- the leading coals. The nearest edge always gives time to reach the first gap.
+local function curtain(a, gap, vertical, dir)
+    local span, edge = vertical and 138 or 72, vertical and 75 or 141
+    local cross, along = Player.y, Player.x
+    if not vertical then cross, along = Player.x, Player.y end
+    local speed, halfGap = 131, a.breach and 39 or 26
+    local lead = math.max(0.82, (math.abs(along - gap) - halfGap + 12) / Player.speed
+                                  - (edge + dir * cross) / speed + 0.36)
+    for sign = -1, 1, 2 do
+        local edgeLane = gap + sign * halfGap
+        local at = -dir * (edge - 10)
+        marker(a, vertical and edgeLane or at, vertical and at or edgeLane,
+               vertical and 3 or 11, vertical and 11 or 3, gold, lead)
+        for offset = halfGap, 2 * span, 11 do
+            local lane = gap + sign * offset
+            if math.abs(lane) > span + 5 then break end
+            local o = projectile(a, embers, vertical and lane or -dir * edge,
+                                 vertical and -dir * edge or lane, lead, 2 * edge / speed + 0.10, linear, "fire")
+            o.vx, o.vy = vertical and 0 or dir * speed, vertical and dir * speed or 0
+            o.p.sprite.Scale(0.85, 0.85)
+            if offset == halfGap then o.p.sprite.color32 = gold end
+        end
+    end
+    Audio.PlaySound("bwoar", 0.28)
+    return lead
+end
+
+-- A bloom locks its fan before firing. Every seed follows its own green guide,
+-- at a constant speed. If a proposed mouth is beside the SOUL, use the far bank.
+local function slowFan(a, side, y, tilt)
+    local x = side * 125
+    if (Player.x - x)^2 + (Player.y - y)^2 < 78^2 then x = -x end
+    local heading = math.atan(Player.y - y, Player.x - x) + tilt
+    local lead, speed = 0.96, 96
+    local pairs = a.breach and 2 or 4
+    a.bud(x, y, lead)
+    for sign = -1, 1, 2 do
+        for i = 1, pairs do
+            local angle = heading + sign * (0.25 + 0.20 * (i - 1))
+            local dx, dy = math.cos(angle), math.sin(angle)
+            marker(a, x + dx * 33, y + dy * 33, 38, 1, leaf, lead, math.deg(angle))
+            local o = projectile(a, petals, x + 12 * dx, y + 12 * dy, lead, 2.85, linear, "root")
+            o.vx, o.vy = speed * dx, speed * dy
+        end
+    end
+    Audio.PlaySound("blink", 0.27)
+end
+
+-- The pitch and the marked rebound are fixed at launch, as in the forge ricochet.
+local function ricochet(a, dir, rise)
+    local x, vx = -135 * dir, 135 * dir
+    for i = 0, (a.breach and 2 or 4) do
+        local y = -48 + i * (a.breach and 48 or 24)
+        local vy = rise * (50 + i * 6)
+        local lead = 0.84 + i * 0.12
+        local rim = 65 * rise
+        local bounceX = x + vx * (rim - y) / vy
+        marker(a, x + dir * 16, y + 16 * vy / 135, 23, 2, gold, lead, math.deg(math.atan(vy, vx)))
+        if math.abs(bounceX) < 133 then marker(a, bounceX, rim, 9, 3, gold, lead + (rim - y) / vy) end
+        local spark = projectile(a, embers, x, y, lead, 2.06, function(o, t)
+            local h = 65 - math.abs((o.y + o.vy * t + 65) % 260 - 130)
+            o.p.MoveTo(o.x + o.vx * t, h)
+        end, "fire")
+        spark.vx, spark.vy = vx, vy
+    end
+    Audio.PlaySound("Warning_2", 0.29)
+end
+
+local function bell(a, x, y, exitAngle)
+    local gap = a.breach and 0.99 or 0.68
+    local segments = a.breach and 28 or 35
+    for i = 0, segments do
+        local angle = exitAngle + gap + i * (2 * pi - 2 * gap) / segments
+        local dx, dy = math.cos(angle), math.sin(angle)
+        local o = projectile(a, embers, x + 18 * dx, y + 18 * dy, 0.90, 2.35, linear, "fire")
+        o.vx, o.vy = dx * 73, dy * 73
+        if i == 0 or i == segments then
+            o.p.sprite.color32 = gold
+            local tip = marker(a, x + 38 * dx, y + 38 * dy, 30, 2, gold, 0.90, math.deg(angle))
+            if i == 0 then tip.expire = function() Audio.PlaySound("hammerhit", 0.32) end end
+        end
+    end
+    Audio.PlaySound("Warning", 0.33)
+end
+
+local function king(a) a.cue("king", 2.6) end
+local function flower(a) a.cue("flower", 2.6) end
+
+function opening.roots(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    local tooth = aimX(a)
+    if kingFirst then
+        a.plant(tooth, 8)
+        a.cue("burrow", 1.15)
+        a.tunnel(-118, tooth, 1.05)
+        a.wait(1.12)
+        a.surface(tooth)
+    end
+    flower(a)
+    a.root(false, tooth)
+    a.wait(1.55)
+    king(a)
+    if not kingFirst then a.plant(tooth, 7) end
+    -- Roots claim the columns. The first furnace wall teaches the other axis.
+    curtain(a, dir * 28, false, dir)
+    a.wait(1.72)
+    flower(a)
+    a.root(false, aimX(a))
+    a.wait(1.68)
+    -- The root reaches the bank and opens there during the deliberate breath.
+    a.tunnel(tooth, -dir * 96, 0.96)
+    a.wait(1.05)
+    a.surface(-dir * 96)
+    slowFan(a, -dir, -52, -dir * 0.12)
+    a.wait(1.75)
+    king(a)
+    curtain(a, -dir * 22, false, dir)
+    a.wait(1.08)
+    flower(a)
+    a.root(false, aimX(a))
+    a.wait(1.24)
+    king(a)
+    if kingFirst then a.spears({tooth - 40, tooth + 40}, false, 1, 0.95)
+    else a.diagonal(dir) end
+    a.wait(1.10)
+    if repeatTurn then ricochet(a, -dir, -1)
+    else bell(a, -dir * 96, -50, dir > 0 and 0.25 or pi - 0.25) end
+    a.wait(3.42)
+end
+
+function opening.ring(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then a.plant(-56, 7.5); flower(a) end
+    a.ring(dir)
+    a.wait(2.32)
+    king(a)
+    bell(a, -dir * 96, -42, dir > 0 and 0.28 or pi - 0.28)
+    a.wait(2.09)
+    flower(a)
+    slowFan(a, -dir, 40, 0)
+    a.wait(1.74)
+    king(a)
+    a.spears({aimX(a)}, false, 1, 0.92)
+    a.wait(1.74)
+    -- The ringing bank goes quiet before the second bell answers across the field.
+    flower(a)
+    a.halo(dir * 82, 20, 19, dir > 0 and pi or 0, dir * 0.15, 44, 2.6)
+    a.wait(1.16)
+    king(a)
+    if kingFirst then ricochet(a, -dir, 1) else a.spears({-82,82}, false, 1, 0.96) end
+    a.wait(2.37)
+    flower(a)
+    a.ring(-dir)
+    a.wait(1.16)
+    king(a)
+    if repeatTurn then bell(a, 0, -50, pi / 2)
+    else curtain(a, dir * 18, false, -dir) end
+    a.wait(3.44)
+end
+
+function opening.echo(a, kingFirst, repeatTurn)
+    local mark = a.mark(9)
+    if kingFirst then a.spears({mark.x}, false, 1, 0.93)
+    else a.root(false, mark.x) end
+    a.wait(1.40)
+    king(a)
+    ricochet(a, kingFirst and 1 or -1, 1)
+    a.wait(1.74)
+    local reply = a.mark(6)
+    flower(a)
+    if kingFirst then a.root(true, reply.y) else slowFan(a, -1, 48, 0.15) end
+    a.wait(2.22)
+    flower(a)
+    a.recall()
+    -- The bud opens where the player stood when the mark appeared.
+    a.footprint(mark, 1.05)
+    a.wait(0.94)
+    a.footprint(reply, 0.98)
+    a.wait(1.08)
+    king(a)
+    curtain(a, mark.y > 0 and 22 or -22, false, -1)
+    a.wait(1.68)
+    flower(a)
+    slowFan(a, 1, -50, -0.16)
+    a.wait(1.65)
+    king(a)
+    if repeatTurn then a.diagonal(-1) else a.spears({mark.y}, true, 1, 0.94) end
+    a.wait(1.30)
+    flower(a)
+    a.root(false, reply.x)
+    a.wait(0.94)
+    king(a)
+    bell(a, reply.x, reply.y, reply.x > 0 and pi or 0)
+    a.wait(3.32)
+end
+
+function opening.hedge(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then
+        a.plant(-54, 6)
+        a.cue("burrow", 1.25)
+        a.tunnel(118, -54, 1.12)
+        slowFan(a, 1, 45, 0)
+        a.wait(1.24)
+        a.surface(-54, 1.15)
+    end
+    flower(a)
+    a.hedgeRow(dir, 26, 0.88)
+    a.wait(1.52)
+    king(a)
+    curtain(a, -21, false, dir)
+    a.wait(1.35)
+    flower(a)
+    a.hedgeRow(dir, 22, 0.76, false, repeatTurn and -28 or nil)
+    a.wait(2.00)
+    king(a)
+    -- Sweep the lane the SOUL has just left, behind the final briar wall.
+    a.spears({-21}, true, dir, 1.18)
+    a.wait(2.12)
+    -- From the far bank, the ignition and the thorns trade places.
+    if not kingFirst then
+        flower(a)
+        slowFan(a, dir, -52, -0.22)
+        a.wait(1.55)
+    end
+    king(a)
+    curtain(a, 22, false, -dir)
+    a.wait(0.98)
+    flower(a)
+    a.hedgeRow(-dir, -22, 0.82)
+    a.wait(1.26)
+    king(a)
+    if kingFirst then a.spears({aimX(a)}, false, 1, 0.90)
+    else ricochet(a, -dir, -1) end
+    a.wait(3.42)
+end
+
+function opening.bloom(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then bell(a, -75, 38, -0.28); a.wait(1.20); flower(a) end
+    for bank = 1, 4 do
+        flower(a)
+        slowFan(a, dir, bank % 2 == 0 and 52 or -52, dir * 0.18)
+        a.wait(bank == 1 and 1.74 or 1.04)
+        king(a)
+        if bank == 4 then
+            bell(a, -dir * 90, -44, dir > 0 and 0.27 or pi - 0.27)
+            a.wait(0.93)
+            flower(a)
+            slowFan(a, -dir, 36, -dir * 0.18)
+        elseif bank == 2 and repeatTurn then bell(a, dir * 86, 38, dir > 0 and pi or 0)
+        elseif bank == 2 then a.spears({aimX(a)}, false, 1, 0.94)
+        else curtain(a, dir * 31, true, bank == 1 and 1 or -1) end
+        a.wait(bank == 4 and 3.36 or bank == 2 and 2.72 or 2.15)
+        dir = -dir
+    end
+end
+
+function opening.afterimage(a, kingFirst, repeatTurn)
+    local trail = {}
+    for i = 1, 4 do
+        trail[i] = a.mark(9)
+        if (i % 2 == 1) == kingFirst then
+            king(a)
+            a.spears({trail[i].x}, false, 1, 0.90)
+        else
+            flower(a)
+            a.root(true, trail[i].y)
+        end
+        a.wait(i == 1 and 1.80 or 1.38)
+    end
+    flower(a)
+    a.recall()
+    if repeatTurn then a.retrace(trail) end
+    for i = 1, 4 do
+        local mark = trail[kingFirst and i or 5-i]
+        a.footprint(mark, 1.02 + (i - 1) * 0.58)
+    end
+    a.wait(1.82)
+    king(a)
+    bell(a, trail[1].x, trail[1].y, trail[1].x > 0 and pi or 0)
+    a.wait(2.05)
+    flower(a)
+    a.root(true, trail[3].y)
+    a.wait(1.22)
+    king(a)
+    a.spears({trail[2].x,trail[4].x}, false, 1, 0.94)
+    a.wait(1.47)
+    ricochet(a, kingFirst and -1 or 1, -1)
+    a.wait(3.56)
+end
+
+function opening.volley(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then
+        a.spears({-75, 75}, false, 1, 0.90)
+        a.wait(1.34)
+    else
+        a.bud(-115, -48, 1.10)
+        a.bud(115, 48, 1.10)
+        a.wait(0.62)
+    end
+    for i = 1, 4 do
+        flower(a)
+        slowFan(a, dir, dir * 48, dir * 0.14)
+        a.wait(i == 1 and 1.60 or 0.98)
+        if i == 2 or (i == 4 and not kingFirst) then
+            a.root(false, aimX(a))
+            a.wait(0.60)
+        end
+        king(a)
+        if i == 2 then a.diagonal(-dir)
+        elseif i == 3 and repeatTurn then curtain(a, dir * 26, true, -1)
+        elseif i == 4 then a.spears({aimY(a)}, true, dir, 0.92)
+        else ricochet(a, dir, -dir) end
+        if i == 4 then
+            a.wait(0.88)
+            ricochet(a, dir, 1)
+        end
+        a.wait(i == 4 and 3.42 or i == 2 and 2.48 or 1.95)
+        dir = -dir
+    end
+end
+
+function opening.vents(a, kingFirst, repeatTurn)
+    if not kingFirst then
+        a.surface(-71)
+        a.vents(0)
+        a.wait(1.40)
+        king(a)
+    end
+    a.fire(kingFirst and {-78, 0, 78} or {0, 58, -58})
+    flower(a)
+    a.vents(kingFirst and 22 or -21)
+    a.wait(1.78)
+    king(a)
+    curtain(a, -24, repeatTurn, -1)
+    a.wait(2.42)
+    flower(a)
+    -- The root crosses under the extinguished channels; the next jets open
+    -- between the old ones, from the side the runner actually reaches.
+    local bank = kingFirst and -88 or 88
+    a.cue("burrow", 1.25)
+    a.tunnel(-bank, bank, 1.28)
+    a.wait(1.34)
+    a.surface(bank, 1.24)
+    slowFan(a, bank > 0 and 1 or -1, -48, bank > 0 and 0.16 or -0.16)
+    a.wait(1.26)
+    a.vents(kingFirst and -8 or 9)
+    a.wait(1.20)
+    king(a)
+    a.diagonal(kingFirst and 1 or -1)
+    a.wait(1.60)
+    if kingFirst then ricochet(a, -1, 1) else curtain(a, 24, false, 1) end
+    a.wait(3.44)
+end
+
+function opening.scythes(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then a.plant(-dir * 62, 7); flower(a) end
+    a.scythe(-dir * 62, 0.28, dir)
+    a.wait(1.70)
+    king(a)
+    ricochet(a, dir, -1)
+    a.wait(2.04)
+    a.diagonal(-dir)
+    a.wait(2.20)
+    if not kingFirst then a.plant(dir * 62, 6.3) end
+    flower(a)
+    a.scythe(dir * 62, pi - 0.28, -dir)
+    a.wait(1.72)
+    king(a)
+    bell(a, dir * 85, 0, dir > 0 and pi or 0)
+    a.wait(2.38)
+    -- The last blade winds onto the planted hub, while the staff takes the
+    -- player's escape row. The open half of the arena switches sides.
+    flower(a)
+    a.scythe(0, -dir * 0.48, dir)
+    a.wait(1.16)
+    king(a)
+    local y = aimY(a)
+    local lanes = {y}
+    if repeatTurn and not a.breach then lanes[2] = y + (y > 0 and -44 or 44) end
+    a.spears(lanes, true, dir, 0.92)
+    a.wait(2.78)
+end
+
+function opening.weave(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then curtain(a, 28, true, 1); a.wait(1.84) end
+    flower(a)
+    a.weave(dir, true)
+    a.wait(1.62)
+    king(a)
+    -- A horizontal cut can be sidestepped along the vertical weave.
+    a.spears({aimY(a)}, true, dir, 1.0)
+    a.wait(2.58)
+    -- Turn the loom ninety degrees during its quiet beat. The next staff
+    -- travels across that new opening instead of chasing the previous cut.
+    flower(a)
+    if repeatTurn and not kingFirst then
+        -- The opening already wove on both axes. Untie two horizontal rows
+        -- so the following vertical lance can be dodged along their seam.
+        a.hedgeRow(dir, dir * 24, 0.88)
+        a.hedgeRow(dir, -dir * 24, 1.68)
+    else a.weave(-dir, false) end
+    a.wait(1.56)
+    king(a)
+    a.spears({aimX(a)}, false, 1, 0.95)
+    a.wait(2.56)
+    curtain(a, dir * 22, false, dir)
+    a.wait(1.02)
+    flower(a)
+    a.hedgeRow(dir, -dir * 22, 0.88, repeatTurn)
+    a.wait(1.42)
+    king(a)
+    ricochet(a, dir, 1)
+    a.wait(3.46)
+end
+
+function opening.switchback(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then a.spears({-54, 54}, false, 1, 0.95); a.wait(1.62)
+    else a.tunnel(112, -98, 1.05); a.wait(1.08); a.surface(-98) end
+    for bank = 1, 3 do
+        local gap = dir * (bank == 2 and 32 or 20)
+        flower(a)
+        a.hedgeRow(dir, gap, 0.82)
+        a.wait(bank == 1 and 1.48 or 0.98)
+        king(a)
+        curtain(a, -gap, false, dir)
+        a.wait(bank == 1 and 1.50 or 1.12)
+        if bank == 2 and not kingFirst then
+            ricochet(a, dir, 1)
+        elseif bank == 3 then
+            a.diagonal(-dir)
+            a.wait(0.84)
+            flower(a)
+            a.hedgeRow(dir, gap, 0.86, repeatTurn)
+        else a.spears({aimX(a)}, false, 1, 0.91) end
+        a.wait(bank == 3 and 3.08 or 2.26)
+        if bank == 1 and a.soulLesson then a.soulLesson() end
+        if repeatTurn or bank == 1 then dir = -dir end
+    end
+end
+
+function opening.iris(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then a.spears({-42, 42}, true, 1, 0.90); a.wait(1.30) end
+    for pulse = 1, 3 do
+        local x = a.clamp(Player.x, -80, 80)
+        local y = a.clamp(Player.y, -35, 35)
+        local openingAngle = x > 0 and pi or 0
+        flower(a)
+        local drift = repeatTurn and (x > 0 and -42 or 42) or nil
+        a.halo(x, y, 94, openingAngle, dir * 0.12, -23, 2.36, drift)
+        a.wait(pulse == 1 and 1.16 or 0.78)
+        king(a)
+        -- Both rings leave their escape sector on the same side.
+        bell(a, x, y, openingAngle)
+        a.wait(pulse == 1 and 1.86 or 1.42)
+        if pulse == 2 and not kingFirst then
+            a.diagonal(-dir)
+        elseif pulse == 3 then
+            a.spears({x}, false, 1, 0.92)
+            a.wait(0.84)
+            flower(a)
+            slowFan(a, x > 0 and 1 or -1, y > 0 and -48 or 48, 0)
+        else a.spears({x}, false, 1, 1.0) end
+        a.wait(pulse == 3 and 3.24 or 2.50)
+        if pulse == 1 and a.soulLesson then a.soulLesson() end
+        dir = -dir
+    end
+end
+
+function opening.fuse(a, kingFirst, repeatTurn)
+    local dir = kingFirst and 1 or -1
+    if kingFirst then a.plant(-88, 8); flower(a)
+    else a.tunnel(110, -102, 1.05); a.wait(1.12); a.surface(-102) end
+    for row = 1, 2 do
+        flower(a)
+        slowFan(a, dir, -dir * 49, 0.15 * dir)
+        a.wait(row == 1 and 1.44 or 0.94)
+        king(a)
+        ricochet(a, dir, dir)
+        a.wait(row == 1 and 1.62 or 1.22)
+        flower(a)
+        slowFan(a, -dir, -dir * 49, -0.15 * dir)
+        a.wait(1.31)
+        king(a)
+        if row == 1 and repeatTurn then bell(a, -dir * 82, -dir * 44, dir > 0 and 0.26 or pi - 0.26)
+        elseif row == 1 then a.diagonal(dir)
+        else curtain(a, dir * 32, true, -1) end
+        a.wait(row == 1 and 2.70 or 1.40)
+        if row == 2 then
+            -- Two ends meet on the old fuse. Its final spark travels up the
+            -- central shaft or spreads outward in a bell from the lower bank.
+            if kingFirst then a.spears({-82,0,82}, false, 1, 0.97)
+            else bell(a, 0, -48, pi / 2) end
+            a.wait(1.18)
+            flower(a)
+            a.root(true, aimY(a))
+            a.wait(2.30)
+        end
+        dir = -dir
+    end
+end
+
+return opening

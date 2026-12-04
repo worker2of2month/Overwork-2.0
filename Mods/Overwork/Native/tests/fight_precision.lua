@@ -23,7 +23,7 @@ function EncounterStarting()
         end
         original(damage)
         if missed then
-            local missLine = GetLanguage() == "ru" and "Дрогнула рука? У меня тоже." or "Did your hand shake? Mine did, too."
+            local missLine = GetLanguage() == "ru" and "Что же ты медлишь, человек?" or "Why do you hesitate, human?"
             assert(monster.currentdialogue[1] == missLine)
         end
         assert(monster.landedHits == ({1, 2, 2, 2, 3, 4})[round])

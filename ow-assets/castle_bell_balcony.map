@@ -1,4 +1,4 @@
-map "SmallShock" "Overwork" 1 1
+map "mus_toomuch" "Overwork" 1 1
 bounds 864 480
 entry 54 162 6
 animator "Player" 0 "StopDown" ""
@@ -37,25 +37,38 @@ image "stone-edge 24" "castle_passages/stone-edge.png" 700 200 4 84 0 0 -5
 portal 858 108 858 200 "castle_spillway" 54 162 6 0 0
 wall 702 200 864 200
 image "stone-edge 25" "castle_passages/stone-edge.png" 702 198 162 4 0 0 -5
-image "parapet 26" "castle_passages/parapet.png" 708 198 64 30 0 0 -3
-image "parapet 27" "castle_passages/parapet.png" 772 198 64 30 0 0 -3
+image "East landing rail 1" "castle_passages/parapet.png" 716 198 64 30 0 0 -3
+image "East landing rail 2" "castle_passages/parapet.png" 788 198 62 30 0 0 -3
+image "East landing pier 1" "castle_passages/parapet-post.png" 704 198 16 30 0 0 -3
+image "East landing pier 2" "castle_passages/parapet-post.png" 776 198 16 30 0 0 -3
+image "East landing pier 3" "castle_passages/parapet-post.png" 846 198 16 30 0 0 -3
 wall 0 222 150 222
 image "stone-edge 28" "castle_passages/stone-edge.png" 0 220 150 4 0 0 -5
-image "parapet 29" "castle_passages/parapet.png" 6 220 64 30 0 0 -3
-image "parapet 30" "castle_passages/parapet.png" 70 220 64 30 0 0 -3
+image "West landing rail 1" "castle_passages/parapet.png" 14 220 58 30 0 0 -3
+image "West landing rail 2" "castle_passages/parapet.png" 80 220 56 30 0 0 -3
+image "West landing pier 1" "castle_passages/parapet-post.png" 2 220 16 30 0 0 -3
+image "West landing pier 2" "castle_passages/parapet-post.png" 68 220 16 30 0 0 -3
+image "West landing pier 3" "castle_passages/parapet-post.png" 132 220 16 30 0 0 -3
 wall 600 284 702 284
 image "stone-edge 31" "castle_passages/stone-edge.png" 600 282 102 4 0 0 -5
-image "parapet 32" "castle_passages/parapet.png" 606 282 64 30 0 0 -3
+image "Bell approach rail 1" "castle_passages/parapet.png" 614 282 74 30 0 0 -3
+image "Bell approach pier 1" "castle_passages/parapet-post.png" 602 282 16 30 0 0 -3
+image "Bell approach pier 2" "castle_passages/parapet-post.png" 684 282 16 30 0 0 -3
 wall 150 290 226 290
 image "stone-edge 33" "castle_passages/stone-edge.png" 150 288 76 4 0 0 -5
 wall 226 310 600 310
 image "stone-edge 34" "castle_passages/stone-edge.png" 226 308 374 4 0 0 -5
-image "parapet 35" "castle_passages/parapet.png" 232 308 64 30 0 0 -3
-image "parapet 36" "castle_passages/parapet.png" 296 308 64 30 0 0 -3
-image "parapet 37" "castle_passages/parapet.png" 360 308 64 30 0 0 -3
-image "parapet 38" "castle_passages/parapet.png" 424 308 64 30 0 0 -3
-image "parapet 39" "castle_passages/parapet.png" 488 308 64 30 0 0 -3
-image "parapet 40" "castle_passages/parapet.png" 552 308 48 30 0 0 -3
+image "Belfry rail 1" "castle_passages/parapet.png" 240 308 62 30 0 0 -3
+image "Belfry rail 2" "castle_passages/parapet.png" 310 308 62 30 0 0 -3
+image "Belfry rail 3" "castle_passages/parapet.png" 380 308 62 30 0 0 -3
+image "Belfry rail 4" "castle_passages/parapet.png" 450 308 62 30 0 0 -3
+image "Belfry rail 5" "castle_passages/parapet.png" 520 308 66 30 0 0 -3
+image "Belfry pier 1" "castle_passages/parapet-post.png" 228 308 16 30 0 0 -3
+image "Belfry pier 2" "castle_passages/parapet-post.png" 298 308 16 30 0 0 -3
+image "Belfry pier 3" "castle_passages/parapet-post.png" 368 308 16 30 0 0 -3
+image "Belfry pier 4" "castle_passages/parapet-post.png" 438 308 16 30 0 0 -3
+image "Belfry pier 5" "castle_passages/parapet-post.png" 508 308 16 30 0 0 -3
+image "Belfry pier 6" "castle_passages/parapet-post.png" 582 308 16 30 0 0 -3
 wall 540 108 864 108
 image "wall-course 41" "castle_passages/wall-course.png" 540 64 128 44 0 0 -6
 image "wall-course 42" "castle_passages/wall-course.png" 668 64 128 44 0 0 -6
@@ -81,8 +94,8 @@ actorbox "FallenClapper" 21 0 0 8 26 0 0 8
 image "Severed bell rope" "castle_passages/rope.png" 282 236 80 24 0 0 -1
 image "flying-buttress 54" "castle_passages/flying-buttress.png" 20 204 82 132 0 0 -3
 image "flying-buttress 55" "castle_passages/flying-buttress.png" 716 204 82 132 0 0 -3
-actor "HungClapper" "none" 424 317 1 0 0
-image "HungClapper" "castle_passages/hung-clapper.png" 424 317 24 42 0.5 0 -8
+actor "HungClapper" "none" 428 324 1 0 0
+image "HungClapper" "castle_passages/hung-clapper.png" 428 324 16 20 0.5 0 -8
 actor "SignalPlate" "BellWatch" 287 302 1 0 2 0 0 1 0
 actorbox "SignalPlate" 21 0 0 1 28 0 0 2
 animator "SignalPlate" 0 "Step0" "Step0"

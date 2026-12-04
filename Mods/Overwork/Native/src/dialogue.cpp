@@ -67,7 +67,7 @@ struct SpeechBubble {
     fs::path image;
     std::string side;
     Rectangle region{};
-    float insetX=0,insetTop=0,wrap=0;
+    float insetX=0,insetTop=0,insetBottom=0,wrap=0;
     Texture2D texture{};
 };
 template<class Path> struct MugshotSequence {
@@ -107,6 +107,7 @@ struct Text {
     int effectFrame=0,nextTwitch=24;
     size_t sourceLength=0;
     SpeechBubble* speech=nullptr;
+    float speechGrowth=0;
     int speechAnchor=LUA_NOREF;
     Vector2 bubbleAnchor{};
     std::string speechPrefix;
@@ -556,6 +557,12 @@ void layout(lua_State* L,Text& t) {
         wordStart=space;
     }
     t.height=maxY-minY;
+    t.speechGrowth=0;
+    if(t.speech && t.speech->side.rfind("top",0)==0 && !firstGlyph) {
+        const auto& b=*t.speech;
+        const float needed=b.insetTop+battleFontTopInset(L,t.font.c_str())+maxY+b.insetBottom;
+        t.speechGrowth=std::max(0.f,std::ceil(needed-b.region.height));
+    }
     if(t.luaGlyphOrigin) {
         // Markup characters have a zero-initialized position in the source text's
         // character array. Their font rectangles count toward the bubble height.
@@ -632,6 +639,7 @@ SpeechBubble& loadSpeechBubble(lua_State* L,const std::string& name) {
         auto border=sprite.child("border");
         b.insetX=border.attribute("x").as_float();
         b.insetTop=border.attribute("w").as_float();
+        b.insetBottom=border.attribute("y").as_float();
         if(auto rect=sprite.child("rect")) {
             float h=rect.attribute("h").as_float();
             b.region={rect.attribute("x").as_float(),height-rect.attribute("y").as_float()-h,
@@ -1560,7 +1568,7 @@ bool textOrigin(lua_State* L,int obj,const Text& t,Vector2& origin) {
         left=std::round(field(L,-1,"absx",0));
         top=std::round(480-field(L,-1,"absy",0));
         lua_pop(L,1);
-        left+=b.insetX;top+=b.insetTop+battleFontTopInset(L,t.font.c_str());
+        left+=b.insetX;top+=b.insetTop+battleFontTopInset(L,t.font.c_str())-t.speechGrowth;
     } else if(t.battle) {
         auto anchor=battleTextAnchor(L);
         left=anchor.x;top=480-anchor.y+battleFontTopInset(L,t.font.c_str());
@@ -1603,7 +1611,14 @@ void drawContents(lua_State* L,const Text& t,Vector2 origin) {
         if(b.texture.id && !t.letters.empty()) {
             Rectangle bounds{left-b.insetX,top-b.insetTop-battleFontTopInset(L,t.font.c_str()),
                              float(b.texture.width),float(b.texture.height)};
-            DrawTexturePro(b.texture,b.region,bounds,{0,0},0,WHITE);
+            if(t.speechGrowth>0) {
+                // Extend one row from the straight sides. The rounded corners and the
+                // tail pointing at the speaker keep their original pixels.
+                const int middle=static_cast<int>(b.region.height)/2;
+                NPatchInfo patch{b.region,0,middle,0,static_cast<int>(b.region.height)-middle-1,NPATCH_THREE_PATCH_VERTICAL};
+                bounds.height+=t.speechGrowth;
+                DrawTextureNPatch(b.texture,patch,bounds,{0,0},0,WHITE);
+            } else DrawTexturePro(b.texture,b.region,bounds,{0,0},0,WHITE);
         }
     } else if(!t.battle && t.bubble) {
         float bubbleTop=t.luaGlyphOrigin?24.f:10.f;
