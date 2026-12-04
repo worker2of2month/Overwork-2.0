@@ -22,11 +22,13 @@ local function begin(round)
     local sign = round % 4 < 2 and 1 or -1
     local offset = ({0.45, 0.52, 0.52, 0.56, 0.60})[P.tier]
     center = sign * depth * offset
-    -- From the opposite rim, allow a quarter second to read the warning
-    -- and enough travel to get a whole heart inside the closing slot.
-    local across = vertical and Player.y or Player.x
-    local reach = Player.speed * (windup + 0.75 * close - 0.25) + halfGap - 8
-    center = math.max(across - reach, math.min(across + reach, center))
+    if P.tier == 5 then
+        -- From the opposite rim, allow a quarter second to read the warning
+        -- and enough travel to get a whole heart inside the closing slot.
+        local across = vertical and Player.y or Player.x
+        local reach = Player.speed * (windup + 0.75 * close - 0.25) + halfGap - 8
+        center = math.max(across - reach, math.min(across + reach, center))
+    end
     -- On harder settings the closed jaws travel together, carrying the safe slot across.
     shift = P.tier >= 3 and -sign * (16 + 6 * (P.tier - 3)) or 0
     jaws = {}
