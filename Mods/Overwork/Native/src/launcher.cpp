@@ -38,18 +38,17 @@ struct Row {
 constexpr struct {
     CampaignDifficulty difficulty;
     const char* name;
-    const char* hits;
     const char* englishDescription;
     const char* russianDescription;
 } campaignLevels[] = {
-    {CampaignDifficulty::easy, "Daddy don't hurt me", "10 + 15",
-     "A shorter fight with gentler attacks (up to 2/5).", "Короткий бой с простыми атаками (до 2/5)."},
-    {CampaignDifficulty::normal, "Standard", "15 + 15",
-     "Dodge denser volleys as attacks reach 4/5.", "Залпы становятся плотнее. Атаки доходят до 4/5."},
-    {CampaignDifficulty::hard, "Hard", "20 + 20",
-     "Attacks at 5/5. Fewer hints. Autosaves on.", "Атаки 5/5. Меньше подсказок. Есть автосохранения."},
-    {CampaignDifficulty::nightmare, "TRUE GENOCIDE", "20 + 20",
-     "Attacks at 5/5. Minimal hints. No autosaves.", "Атаки 5/5. Минимум подсказок. Без автосохранений."}
+    {CampaignDifficulty::easy, "Daddy don't hurt me",
+     "Wide openings and more time to dodge.", "Широкие проходы и больше времени на уклонение."},
+    {CampaignDifficulty::normal, "Standard",
+     "Closer volleys and narrower openings.", "Залпы плотнее, проходы уже."},
+    {CampaignDifficulty::hard, "Hard",
+     "Heavy fire. Few hints. Autosaves on.", "Плотный огонь. Мало подсказок. Есть автосохранения."},
+    {CampaignDifficulty::nightmare, "TRUE GENOCIDE",
+     "Overlapping attacks. Minimal hints. No autosaves.", "Атаки идут внахлёст. Минимум подсказок. Без автосохранений."}
 };
 
 constexpr Color ink{248,246,235,255}, gold{255,209,57,255}, dim{156,151,148,255};
@@ -180,7 +179,7 @@ class Menu {
         }
         case Screen::difficulty:
             for(const auto& level:campaignLevels)
-                rows.push_back({Action::startCampaign,level.name,level.hits});
+                rows.push_back({Action::startCampaign,level.name,""});
             rows.push_back({Action::back,uiText("Back","Назад"),""});
             break;
         case Screen::debug: {
@@ -390,9 +389,7 @@ class Menu {
         }
         if(page==Screen::difficulty && rows[selected].action==Action::startCampaign) {
             const auto& level=campaignLevels[selected];
-            label(std::string(level.hits)+uiText(" hits on Asgore in phases 1 and 1.5.",
-                                                " попаданий по Азгору в фазах 1 и 1.5."),43,357,18,dim);
-            label(uiText(level.englishDescription,level.russianDescription),43,384,18,ink);
+            label(uiText(level.englishDescription,level.russianDescription),43,370,18,ink);
         }
         if(rows.size()>visible) label(std::to_string(selected+1)+" / "+std::to_string(rows.size()),510,150,14,dim);
         DrawRectangle(42,422,555,1,Color{73,63,54,255});

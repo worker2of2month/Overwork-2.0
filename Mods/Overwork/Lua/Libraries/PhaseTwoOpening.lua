@@ -6,6 +6,14 @@ local art = "asgore_phase2/strikes/"
 local embers = {art .. "ember0", art .. "ember1", art .. "ember2"}
 local petals = {art .. "seed0", art .. "seed1", art .. "seed2"}
 local gold, leaf = {255, 213, 106}, {174, 245, 196}
+-- The outer petals and delayed coals layer onto the same first shot. On
+-- higher settings the player has to move again after clearing the first gap.
+local profiles = {
+    {gate = 44, fanPairs = 1, bellGap = 1.05},
+    {gate = 34, fanPairs = 2, bellGap = 0.84, echoStep = 6},
+    {gate = 24, fanPairs = 3, bellGap = 0.62, echoStep = 4},
+    {gate = 24, fanPairs = 4, bellGap = 0.62, echoStep = 2}
+}
 local function aimX(a) return a.clamp(Player.x, -125, 125) end
 local function aimY(a) return a.clamp(Player.y, -60, 60) end
 local function linear(o, t) o.p.MoveTo(o.x + t * o.vx, o.y + t * o.vy) end
@@ -32,7 +40,8 @@ local function curtain(a, gap, vertical, dir)
     local span, edge = vertical and 138 or 72, vertical and 75 or 141
     local cross, along = Player.y, Player.x
     if not vertical then cross, along = Player.x, Player.y end
-    local speed, halfGap = 159 + 11 * a.maxTier, (a.breach and 39 or 24) + 4 * (5 - a.maxTier)
+    local speed = 159 + 11 * a.maxTier
+    local halfGap = profiles[a.difficulty].gate + (a.breach and 15 or 0)
     local lead = math.max(0.76, (math.abs(along - gap) - halfGap + 12) / Player.speed
                                   - (edge + dir * cross) / speed + 0.36)
     local function bank(sign, openingAt, delay)
@@ -59,8 +68,10 @@ local function curtain(a, gap, vertical, dir)
     -- The trailing bank closes the inside edge of the first gate. Its teeth
     -- appear one beat later, while the leading wall is already travelling.
     for sign = -1, 1, 2 do bank(sign, gap, lead) end
-    local trailingGap = gap > 0 and gap - 28 or gap + 28
-    bank(gap > 0 and 1 or -1, trailingGap, lead + 0.48)
+    if a.difficulty == 4 or (a.difficulty == 3 and vertical) then
+        local trailingGap = gap > 0 and gap - 28 or gap + 28
+        bank(gap > 0 and 1 or -1, trailingGap, lead + 0.48)
+    end
     Audio.PlaySound("bwoar", 0.28)
     return lead
 end
@@ -72,7 +83,8 @@ local function seedFan(a, side, y, tilt)
     if (Player.x - x)^2 + (Player.y - y)^2 < 78^2 then x = -x end
     local heading = math.atan(Player.y - y, Player.x - x) + tilt
     local lead, speed = 0.79, 112 + 10 * a.maxTier
-    local pairs = a.breach and 2 or math.ceil((a.maxTier + 2) / 2)
+    local pairs = profiles[a.difficulty].fanPairs
+    if a.breach then pairs = math.ceil(pairs / 2) end
     a.bud(x, y, lead)
     for sign = -1, 1, 2 do
         for i = 1, pairs do
@@ -85,7 +97,7 @@ local function seedFan(a, side, y, tilt)
             o.vx, o.vy = speed * dx, speed * dy
         end
     end
-    if not a.breach then
+    if a.difficulty >= 2 and not a.breach then
         local dx, dy = math.cos(heading), math.sin(heading)
         local follow = projectile(a, petals, x + 21 * dx, y + 21 * dy, lead + 0.42, 295 / speed, linear, "root")
         follow.p.sprite.color32 = gold
@@ -121,7 +133,8 @@ local function ricochet(a, dir, rise)
 end
 
 local function bell(a, x, y, exitAngle)
-    local gap = a.breach and 0.99 or 0.62
+    local profile = profiles[a.difficulty]
+    local gap = profile.bellGap + (a.breach and 0.37 or 0)
     local speed = 90 + 5 * a.maxTier
     local lead, echoLead = 0.81, 1.32
     local segments = a.breach and 28 or 35
@@ -131,7 +144,7 @@ local function bell(a, x, y, exitAngle)
         local o = projectile(a, embers, x + 18 * dx, y + 18 * dy, lead, 185 / speed, linear, "fire")
         o.vx, o.vy = dx * speed, dy * speed
         if a.difficulty >= 3 then o.previewAlpha = 0.58 end
-        if i%2 == 0 then
+        if profile.echoStep and i % profile.echoStep == 0 then
             local echo = projectile(a, embers, x + 18 * dx, y + 18 * dy, echoLead, 185 / speed, linear, "fire")
             echo.vx, echo.vy = dx * speed, dy * speed
             echo.previewAt = echo.start - 0.70

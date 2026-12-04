@@ -14,6 +14,10 @@ local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
 
 function M.new(a)
     local self = {}
+    local difficulty = a.difficulty
+    local cyanOpening = ({39, 32, 27, 23})[difficulty]
+    local guardCount = ({4, 5, 7, 7})[difficulty]
+    local budFuse = ({1.62, 1.38, 1.12, 1.12})[difficulty]
     local pieces, pods = {}, {}
     local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer, blessing
     local dash
@@ -149,7 +153,7 @@ function M.new(a)
         local side = vertical and Player.x or Player.y
         local gap = clamp(side + (side>0 and -1 or 1)*46, -span+36, span-36)
         for at=-span+3,span,8 do
-            if math.abs(at-gap)>23 then
+            if math.abs(at-gap)>cyanOpening then
                 local thorn=piece(art.."briar2",vertical and at or x,vertical and y or at,lead,flight,linear,"root")
                 thorn.p.sprite.rotation=vertical and (direction>0 and 0 or 180) or (direction>0 and 270 or 90)
                 thorn.vx,thorn.vy=beam.vx,beam.vy
@@ -160,8 +164,9 @@ function M.new(a)
 
     local function threadGate(dir, safe, lead)
         local speed = dir * 250
+        local secondExit = safe == railCount and safe - 1 or safe + 1
         for lane = 1, railCount do
-            if lane ~= safe then
+            if lane ~= safe and not (difficulty == 1 and lane == secondExit) then
                 local y = -54 + (lane-1)*railSpacing
                 for j = -1, 1, 2 do
                     local node = piece(art .. "briar2", -dir * 134, y + j * 5, lead, 1.13, linear, "root")
@@ -237,7 +242,8 @@ function M.new(a)
         guard = require("GreenSoulGuard")()
         local order = kingFirst and {1, 2, 3, 4} or {3, 4, 1, 2}
         local sequence=secondLap and {2,3,4,1,2,1,4} or {1,2,3,4,1,4,3}
-        for i,edge in ipairs(sequence) do
+        for i=1,guardCount do
+            local edge=sequence[i]
             local beatSeconds=guardStrike(order[edge],guardScore[i])
             -- Resume on the scored frame despite floating-point accumulation.
             a.wait(beatSeconds-0.001)
@@ -254,7 +260,8 @@ function M.new(a)
     end
     local function podFan(x, y)
         local heading = math.atan(Player.y - y, Player.x - x)
-        for i = -2, 2 do
+        local pairs = difficulty <= 2 and 1 or 2
+        for i = -pairs, pairs do
             local angle = heading + i * 0.32
             local s = piece(art .. "seed0", x, y, 0, 1.28, linear, "root")
             s.vx, s.vy = 223 * math.cos(angle), 223 * math.sin(angle)
@@ -265,7 +272,7 @@ function M.new(a)
     local function captiveBud(dir)
         local stop = clamp(Player.x + dir * 40, -105, 105)
         local x, y = stop + dir * 25, 61
-        local drag, fuse = 0.29, 1.12
+        local drag, fuse = 0.29, budFuse
         local bud = piece(art .. "pod0", x, y, 0, drag + fuse, function(o, t)
             o.p.MoveTo(stop + (x - stop) * math.max(0, 1 - t / drag), y)
             if t >= drag and not o.bound then
@@ -320,7 +327,8 @@ function M.new(a)
         if soul == "bravery" then
             begin("orange")
             dash.defaultX, dash.defaultY = Player.x>0 and -1 or 1, 0
-            for i=1,(introductory and 1 or secondLap and 3 or 2) do fireCircle(introductory) end
+            local circles = introductory and 1 or math.min(difficulty, secondLap and 3 or 2)
+            for i=1,circles do fireCircle(introductory) end
         elseif soul == "patience" or soul == "relay" then
             local id = "cyan"
             if soul == "relay" and secondLap then id = "orange" end

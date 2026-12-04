@@ -4,6 +4,11 @@ local duets = {}
 local pi = math.pi
 local function aimX(a) return a.clamp(Player.x, -122, 122) end
 local function aimY(a) return a.clamp(Player.y, -59, 59) end
+-- On the return lap Hard doubles the last gate. TRUE GENOCIDE doubles the last two.
+local function doubleGate(difficulty, beat)
+    return (difficulty == 3 and beat == 3) or (difficulty == 4 and beat >= 2)
+end
+local irisTravel = {0, 25, 52, 52}
 
 function duets.roots(a, kingFirst, reprise)
     local side = kingFirst and 1 or -1
@@ -156,7 +161,7 @@ function duets.hedge(a, kingFirst, reprise)
     a.cue("flower",2.7)
     local gap=side*42
     a.hedgeRow(side,gap,0.88,true)
-    if reprise and not a.breach then a.hedgeRow(-side,gap,0.88,true) end
+    if reprise and a.difficulty >= 3 and not a.breach then a.hedgeRow(-side,gap,0.88,true) end
     a.wait(1.92)
     a.cue("king",2.1)
     a.spears({gap},false,1,1.05)
@@ -405,10 +410,12 @@ function duets.switchback(a, kingFirst, reprise)
         a.cue("flower",2.4)
         local slope=dir*(leg==2 and -12 or 12)
         a.hedgeRow(dir,gap,0.82,false,slope)
-        if leg>1 and reprise then a.hedgeRow(-dir,gap,0.82,false,slope) end
+        if reprise and doubleGate(a.difficulty, leg) then
+            a.hedgeRow(-dir,gap,0.82,false,slope)
+        end
         a.wait(1.18)
         local exit=a.clamp(Player.x+dir*42,-84,84)
-        if leg==3 or (reprise and leg==2) then
+        if leg==3 or (reprise and leg==2 and a.difficulty >= 3) then
             a.hedgeRow(dir,exit,0.99,true)
             a.wait(1.06)
         end
@@ -439,10 +446,12 @@ function duets.iris(a, kingFirst, reprise)
         local y=a.clamp(Player.y,-36,36)
         local opening=x>0 and pi or 0
         local spin=(pulse==2 and -1 or 1)*side
-        local travel=pulse==3 and (x>0 and -52 or 52) or 0
+        local travel=pulse==3 and (x>0 and -1 or 1)*irisTravel[a.difficulty] or 0
         a.cue("flower",2.2)
         a.halo(x,y,68,opening-0.23*spin,0.23*spin,-16,2.5,travel)
-        if pulse>=2 and reprise then a.halo(x,y,102,opening-0.23*spin,0.23*spin,-22,2.5,travel) end
+        if reprise and doubleGate(a.difficulty, pulse) then
+            a.halo(x,y,102,opening-0.23*spin,0.23*spin,-22,2.5,travel)
+        end
         a.wait(0.92)
         a.cue("king",2.4)
         if pulse==1 and not kingFirst then a.emberFan(-side)
@@ -469,7 +478,9 @@ function duets.fuse(a, kingFirst, reprise)
         local y=(pass==1 and -54 or 54)*side
         a.cue("flower",3)
         a.bloom(-96,y,0.15*side)
-        if reprise then a.bloom(96,-y,-0.15*side) end
+        if reprise and (a.difficulty == 4 or (a.difficulty == 3 and pass == 2)) then
+            a.bloom(96,-y,-0.15*side)
+        end
         a.wait(0.80)
         a.cue("king",2.1)
         local across=kingFirst==(pass==1)
@@ -477,7 +488,9 @@ function duets.fuse(a, kingFirst, reprise)
         a.wait(1.05)
         a.cue("flower",3)
         a.bloom(-43,y/2,-0.16*side)
-        if reprise then a.bloom(43,-y/2,0.16*side) end
+        if reprise and (a.difficulty >= 3 or (a.difficulty == 2 and pass == 2)) then
+            a.bloom(43,-y/2,0.16*side)
+        end
         a.wait(1.40)
         if pass==2 then
             a.bloom(0,0,0.17)
@@ -487,7 +500,7 @@ function duets.fuse(a, kingFirst, reprise)
             a.wait(1.24)
             a.cue("flower",2.7)
             a.bloom(-96,-y,0.29*side)
-            a.bloom(96,y,-0.29*side)
+            if a.difficulty >= 2 then a.bloom(96,y,-0.29*side) end
             a.wait(2.84)
         else a.soul("justice") end
         side=-side

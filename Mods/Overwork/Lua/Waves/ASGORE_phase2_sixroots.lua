@@ -17,6 +17,12 @@ local round = Encounter.phaseTwoRound
 local extraSpearWarning = taunted and 0.40 or 0
 local maxTier = Encounter.campaignMaxTier or 5
 local difficulty = Encounter.campaignDifficulty or 3
+local balance = ({
+    {hedgeSpeed = 0.80, extraGap = 27, damageScale = 0.60},
+    {hedgeSpeed = 0.90, extraGap = 18, damageScale = 0.80},
+    {hedgeSpeed = 1.00, extraGap = 9,  damageScale = 1.00},
+    {hedgeSpeed = 1.00, extraGap = 0,  damageScale = 1.15}
+})[difficulty]
 local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and math.ceil(round / 4) or Encounter.attackTier or 1)
 local reprise = (round or 1) > 10
 
@@ -196,8 +202,8 @@ local function slopingHedge(o, t)
 end
 
 local function hedgeRow(dir, gap, delay, vertical, drift)
-    local opening = (breach and 34 or 21) - (tier - 1)
-    local speed = 143 + 6 * (tier - 1)
+    local opening = (breach and 34 or 21) - (tier - 1) + balance.extraGap
+    local speed = (143 + 6 * (tier - 1)) * balance.hedgeSpeed
     if pattern == "finale" then speed = speed * 1.40 end
     local edge = vertical and 68 or 134
     local limit = (vertical and 142 or 76) + math.abs(drift or 0)
@@ -788,7 +794,7 @@ function OnHit(projectile)
     end
     local spearHit = danger == "trident"
     local fireHit = danger == "fire"
-    local base = damage[danger] or damage.root
+    local base = math.floor((damage[danger] or damage.root) * balance.damageScale + 0.5)
     if breach and danger == "root" then base = math.ceil(base / 2) end
     local recovery = damage.recovery
     local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})

@@ -26,6 +26,7 @@ local sawOutro, sawPeak, phaseTwoProbe = false, false, 0
 local row, previousX, observedSpeed
 local newWarnings = {}
 local fan, teeth, trajectories, bounces, brightCoals = 0, 0, 0, 0, 0
+local petals = 0
 local drops, sparks = 0, 0
 local sawReady = false
 if @difficulty@ == 4 then
@@ -61,14 +62,17 @@ local function checkHedgeSpeed(state)
                 -- Two furnace curtains, one petal fan, and one bank of bouncing coals.
                 local assisted = @difficulty@ <= 2
                 local bank = math.ceil((cap + 2) / 2) + 1
-                assert(fan == (assisted and 2 or 0) and teeth == (assisted and 6 or 0)
+                local curtainBanks = @difficulty@ == 4 and 6 or 4
+                assert(petals == ({2, 5, 7, 9})[@difficulty@], "incorrect number of petals in the opening fan")
+                assert(fan == (assisted and 2 or 0) and teeth == (assisted and curtainBanks or 0)
                     and trajectories == (assisted and bank or 0) and bounces == (@difficulty@ < 4 and bank or 0)
-                    and brightCoals == 6,
+                    and brightCoals == curtainBanks,
                     ("difficulty %d: fan %d, teeth %d, paths %d, rebounds %d, bright coals %d"):format(
                         @difficulty@, fan, teeth, trajectories, bounces, brightCoals))
             end
             if @difficulty@ == 4 then assert(phaseTwoSoulsActive, "midpoint failed to unlock the six souls") end
-            assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1))) < 0.1,
+            local hedgePace = ({0.80, 0.90, 1, 1})[@difficulty@]
+            assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1)) * hedgePace) < 0.1,
                    "wrong high-round hedge speed in stage " .. phaseTwoProbe .. ": " .. tostring(observedSpeed))
         end
         if phaseTwoProbe == 2 then
@@ -104,7 +108,14 @@ local function checkHedgeSpeed(state)
                 if phaseTwoProbe == 1 and (image == "px" or image == "asgore_phase2/strikes/ember0") then
                     newWarnings[#newWarnings + 1] = p
                 end
-                if not row and image == "asgore_phase2/strikes/briar2" and math.abs(x) == 134 then row = p end
+                if phaseTwoProbe == 1 and image == "asgore_phase2/strikes/seed0" then petals = petals + 1 end
+                if not row and image == "asgore_phase2/strikes/briar2" and math.abs(x) == 134 then
+                    local center = phaseTwoProbe == 1 and 26 or -26
+                    local extraGap = ({27, 18, 9, 0})[@difficulty@]
+                    assert(math.abs(y - center) == 21 - (cap - 1) + extraGap,
+                           "wrong opening between the moving thorns in stage " .. phaseTwoProbe)
+                    row = p
+                end
                 return p
             end
         end

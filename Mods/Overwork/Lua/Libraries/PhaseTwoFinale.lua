@@ -3,11 +3,12 @@
 return function(a, kingFirst)
     local side = kingFirst and 1 or -1
     local gate = side * 56
+    local stakes = a.difficulty == 1 and {-gate} or {-gate, gate}
     -- The opening stakes frame the centre. The flower marks the starting
     -- position once, so leaving it early lets the first volley pass behind.
     a.footprint(a.mark(1.7), 0.92)
     if kingFirst then
-        a.spears({-gate, gate}, false, 1, 0.94)
+        a.spears(stakes, false, 1, 0.94)
         a.wait(1.05)
         a.cue("flower", 2.8)
         a.bloom(-gate, -46, 0.18)
@@ -15,7 +16,7 @@ return function(a, kingFirst)
         a.bloom(-gate, -46, -0.18)
         a.wait(1.05)
         a.cue("king", 2.8)
-        a.spears({-gate, gate}, false, 1, 0.94)
+        a.spears(stakes, false, 1, 0.94)
     end
     a.wait(1.22)
     a.cue("flower", 2.4)
@@ -30,7 +31,10 @@ return function(a, kingFirst)
     a.soul("kindness")
     local row = a.clamp(Player.y, -59, 59)
     a.cue("king", 2.3)
-    a.spears({row, row - 40 * side, row + 40 * side}, true, side, 0.92)
+    local lanes = {row}
+    if a.difficulty >= 2 then lanes[#lanes + 1] = row - 40 * side end
+    if a.difficulty == 4 then lanes[#lanes + 1] = row + 40 * side end
+    a.spears(lanes, true, side, 0.92)
     a.wait(0.48)
     a.cue("flower", 2.6)
     a.returning(-side * 103, 39 * side, math.atan(Player.y - 39 * side, Player.x + side * 103))
@@ -63,7 +67,8 @@ return function(a, kingFirst)
         a.wait(0.28)
         a.cue("king", 2.0)
         local lane = across and a.clamp(mark.y, -58, 58) or a.clamp(mark.x, -122, 122)
-        a.spears({lane, lane + side * 40}, across, side, 0.85)
+        local doubleStrike = a.difficulty == 4 or (a.difficulty == 3 and pass > 1)
+        a.spears(doubleStrike and {lane, lane + side * 40} or {lane}, across, side, 0.85)
         a.wait(1.50 - pass * 0.10)
         side = -side
     end
@@ -73,7 +78,7 @@ return function(a, kingFirst)
     a.hedgeRow(side, 0, 0.90, true)
     a.wait(0.35)
     a.cue("king", 2.4)
-    a.spears({-gate, gate}, false, 1, 0.88)
+    a.spears(stakes, false, 1, 0.88)
     a.wait(0.68)
     -- Turn the final gap ninety degrees after the lances have marked its sides.
     a.cue("flower", 1.8)
