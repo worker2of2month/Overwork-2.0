@@ -40,6 +40,8 @@ run = function()
     if not done then return end
     if order[index] == "finale" then
         assert(frame >= 30 * 60 and frame <= 36 * 60, "unexpected final attack duration")
+    elseif order[index] == "volley" then
+        assert(frame >= 16.5 * 60 and frame <= 18 * 60, "unexpected duration of the faster green volley")
     else
         assert(frame >= 18 * 60 and frame <= 26 * 60, "late duet duration outside its 18–26 second window")
     end

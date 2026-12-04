@@ -2,14 +2,28 @@
 -- the only HP changes in this replay come from the rules under test.
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, signal, sound = Update, PhaseTwoSoulCue, Audio.PlaySound
-local patterns = {"roots", "ring", "hedge", "volley", "bloom", "echo", "echo", "ring", "weave", "iris"}
+local patterns = {"roots", "ring", "hedge", "volley", "bloom", "echo", "echo", "ring", "weave", "iris", "ring"}
 local colors = {{"cyan"}, {"orange"}, {"purple"}, {"green"}, {"yellow"},
-                {"cyan","orange"}, {"orange","cyan"}, {"orange"}, {"purple"}, {"cyan"}}
+                {"cyan","orange"}, {"orange","cyan"}, {"orange"}, {"purple"}, {"cyan"}, {"orange"}}
 local round, wave, active, entered, released, originalTint = 0
 local colorStep, walls, bursts, lastDash, testedRecharge, outsideHit, realHit
 local passed, hurt, steps = {}, {}, {}
 local blocks, misses, pods, shotFirst, fans = 0, 0, {}, false, 0
-local hearts, cyanBars, purpleBars, greenBars = {}, {}, 0, 0
+local hearts, cyanBars, purpleBars = {}, {}, 0
+local shieldSprites, stems = {}, {}
+local guardSides, guardStarts = {}, {}
+local guardAxes={{1,0},{0,1},{-1,0},{0,-1}}
+local phaseCue=PhaseTwoCue
+function PhaseTwoCue(action, arg)
+    assert(action~="shieldKing","Asgore joined the green shield attack")
+    if action=="shieldFlower" then
+        guardSides[#guardSides+1]=arg
+        guardStarts[#guardStarts+1]=Time.frameCount
+    elseif action=="shieldEnd" then
+        guardStarts[#guardStarts+1]=Time.frameCount
+    end
+    return phaseCue(action,arg)
+end
 local rings, flames, thorns, caughtThorn, diagonal = {}, {}, {}, false, false
 local trail, crossedBurst, sawFadingTrail
 local keys = {"Up", "Down", "Left", "Right", "Confirm"}
@@ -44,7 +58,17 @@ function PhaseTwoSoulCue(id)
                        "escape the first closing circle, take damage walking or dashing too early")
             elseif round==6 or round==7 then
                 assert(#walls==2 and walls[1].safe and walls[2].safe, "relay dash did not cross both walls")
+            elseif round==11 then
+                assert(#rings==3 and bursts==3,"expected three timed dash inputs")
+                for _,ring in ipairs(rings) do
+                    assert(ring.safe and not ring.hurt,"a dash after the ignition cue arrived too late")
+                end
             end
+        end
+        if active=="green" then
+            assert(Arena.width==276 and Arena.height==144 and Arena.y==80,"green square survived its section")
+            for _,s in ipairs(shieldSprites) do assert(not s.isactive,"shield art survived cleanup") end
+            for _,s in ipairs(stems) do assert(not s.isactive,"stem survived cleanup") end
         end
         active = nil
         if colorStep==#colors[round] then
@@ -55,7 +79,19 @@ function PhaseTwoSoulCue(id)
 end
 
 Audio.PlaySound = function(name, ...)
-    if active=="green" and name=="dang" then blocks=blocks+1 end
+    if active=="green" and name=="dang" then
+        local index=#guardSides
+        local vine=stems[index]
+        local dx,dy=table.unpack(guardAxes[guardSides[index]])
+        assert(vine.spritename=="asgore_phase2/shield_vine/stop","the stem must recoil on impact")
+        local angle=math.rad(vine.rotation)
+        local length=vine.width * vine.xscale
+        local tipX=vine.absx + math.cos(angle)*length
+        local tipY=vine.absy + math.sin(angle)*length
+        assert(math.abs(tipX-Player.absx-dx*24)<1 and math.abs(tipY-Player.absy-dy*24)<1,
+               "the visible stem missed the blocking edge")
+        blocks=blocks+1
+    end
     if active=="orange" and name=="soul_dash" then bursts=bursts+1 end
     if active=="orange" and name=="soul_dash_clear" then
         assert(bursts>0 and not crossedBurst[bursts], "duplicate fire cue during one dash")
@@ -71,6 +107,16 @@ local function watch(nextWave)
         local sprite=create(name,layer,...)
         if active=="orange" and name=="ut-heart" and layer=="ArenaClipped" then
             trail[#trail+1]=sprite
+        end
+        if active=="green" then
+            if name=="asgore_phase2/shield_vine/rest" then
+                assert(#stems+1==#guardSides,"expected one stem per attack")
+                if #stems>0 then assert(not stems[#stems].isactive,"previous stem remained at its wall") end
+                stems[#guardSides]=sprite
+            else
+                assert(name:match("^Souls/Green/"),"unexpected green wave sprite: "..name)
+                shieldSprites[#shieldSprites+1]=sprite
+            end
         end
         return sprite
     end
@@ -105,12 +151,14 @@ local function watch(nextWave)
                 end
             end
         elseif active=="green" and Player.hp<hp then
-            assert(p.GetVar("shieldSide")==4, "shield missed an attack it faced")
+            assert(p.GetVar("danger")=="root" and p.GetVar("shieldSide")==4,
+                   "the exposed heart should be hit by the lower stem")
             misses=misses+1
         end
     end
     wave.CreateProjectile = function(name,...)
         local p=spawn(name,...)
+        if active=="green" then assert(name=="px","the green attack drew a detached weapon or seed") end
         assert(name~="asgore_phase1/attack/forge/lane_arrow0","a SOUL drew a direction arrow")
         if name=="ut-heart" then
             assert((round==5 and active=="yellow") or ((round==6 or round==7) and active),
@@ -119,10 +167,9 @@ local function watch(nextWave)
         elseif name=="px" then
             if active=="cyan" and round==1 then cyanBars[#cyanBars+1]=p end
             if active=="purple" then purpleBars=purpleBars+1 end
-            if active=="green" then greenBars=greenBars+1 end
         end
         if active=="orange" and name=="px" then walls[#walls+1]={p=p, x=p.x, y=p.y} end
-        if active=="orange" and name:match("/ember0$") and (round==2 or round==8) then
+        if active=="orange" and name:match("/ember0$") and (round==2 or round==8 or round==11) then
             local ring=rings[#rings]
             if not ring or ring.born~=Time.time then
                 ring={born=Time.time}
@@ -141,6 +188,16 @@ local function watch(nextWave)
 end
 
 local function driveOrange()
+    if round==11 then
+        local ring=rings[#rings]
+        if ring and ring[1].isactive and ring[1].sprite.alpha>0.95 then
+            ring.lit=ring.lit or Time.frameCount
+            -- Three separate rings: immediate, ordinary and late reactions
+            -- to the visible flames. A late press still crosses the rim.
+            if Time.frameCount-ring.lit==({0,14,24})[#rings] then Input.Confirm=1 end
+        end
+        return
+    end
     local first=trail[1]
     if #trail>=3 and first.isactive and first.alpha>0 and first.alpha<0.6
        and math.abs(first.absx-Player.absx)>8 then sawFadingTrail=true end
@@ -166,6 +223,14 @@ local function driveOrange()
         local ring=rings[#rings]
         if not ring then return end
         local left,right=ring[#ring/2],ring[#ring]
+        if #rings==3 then
+            -- Dash while the telegraph still follows us. The same held input
+            -- must not fire a second time when the circle locks and closes.
+            Input.Left=ring.pressed and 0 or 2
+            Input.Confirm=ring.pressed and 2 or 1
+            ring.pressed=true
+            return
+        end
         if not left.isactive or not right.GetVar("danger") then return end
         local radius=(right.x-left.x)/2
         if #rings==1 then
@@ -179,14 +244,6 @@ local function driveOrange()
             end
         elseif #rings==2 then
             Input.Left=2
-        elseif not ring.pressed then
-            -- Waste the dash toward the nearest edge; keeping Confirm down
-            -- cannot launch another dash when the circle closes.
-            Input.Left=2
-            Input.Confirm=1
-            ring.pressed=true
-        else
-            Input.Confirm=2
         end
         return
     end
@@ -237,8 +294,17 @@ local function drive()
         if age>0.45 and age<0.65 and Player.y==(round==3 and 54 or 27) and Player.x>15 then steps[round]=1 end
         if age>1.3 and age<1.55 and steps[round]==1 and Player.y==(round==3 and 18 or 0) then steps[round]=2 end
     elseif active=="green" then
-        -- The late duet strikes up, left, down, right. Expose the lower side.
-        Input[age<1.5 and "Up" or age<2.9 and "Left" or age<4.2 and "Up" or "Right"]=2
+        -- Expose only the third strike. All later changes use normal arrow edges.
+        local side=guardSides[#guardSides]
+        if side then
+            Input[({"Right","Up","Left","Down"})[#guardSides==3 and 2 or side]]=2
+            local vine=stems[#guardSides]
+            local dx,dy=table.unpack(guardAxes[side])
+            assert(vine.isactive and vine.absx==Player.absx+dx*46 and vine.absy==Player.absy+dy*46,
+                   "the stem must start on the inside edge of its own wall")
+        end
+        assert(Arena.currentwidth==92 and Arena.currentheight==92,"green section lost its square")
+        assert(Arena.y==148 and Player.absy==199,"the lower attacker must clear the HP readout")
         assert(Player.x==0 and Player.y==0, "green directional input moved the SOUL")
     elseif active=="yellow" and pods[1] and not pods[2] then
         if pods[1].isactive then
@@ -260,13 +326,19 @@ function Update()
             assert(passed.cyan and hurt.cyan and caughtThorn and passed.orange and hurt.orange and outsideHit and diagonal)
             assert(not active and released, "ending an active dash did not release its controls")
             assert(steps[3]==2 and steps[9]==2, "purple failed to switch threads in both layouts")
-            assert(blocks==3 and misses==1, "green shield must block three sides and miss one")
+            assert(blocks==6 and misses==1, "green shield must block six attacks and miss one")
+            assert(table.concat(guardSides,",")=="2,3,4,1,2,1,4")
+            assert(#guardStarts==8,"missing the start or end of a stem attack")
+            for i, frames in ipairs({62,53,44,36,29,24,21}) do
+                assert(guardStarts[i+1]-guardStarts[i]==frames,"unexpected stem tempo on beat "..i)
+            end
             assert(#pods==3 and shotFirst and fans==10, "shoot one pod and let the others fire")
             assert(hearts[5]==1 and hearts[6]==2 and hearts[7]==2,
                    "only the earned shield and the two handoff hearts should appear")
             assert(#cyanBars==2 and cyanBars[1].GetVar("soulRule")=="cyan"
                    and cyanBars[2].GetVar("soulRule")=="cyan","cyan drew more than its two beams")
-            assert(purpleBars==9 and greenBars==1,"expected four and five threads across the two purple layouts")
+            assert(purpleBars==9,"expected four and five threads across the two purple layouts")
+            assert(#shieldSprites==4 and #stems==7,"missing shield or stem")
             print("verified five SOUL controls and restored movement")
             State("DONE")
             return

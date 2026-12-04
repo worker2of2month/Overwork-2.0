@@ -2,6 +2,7 @@ local P = require "TiredPatterns"
 local crossfire = require("ForgeVolley")()
 P.arena(216, 152)
 
+local difficulty = Encounter.campaignDifficulty or 3
 local halfGap = 34 - 2 * P.tier
 local windup = 1.24 - 0.08 * P.tier
 local close = 0.72 - 0.05 * P.tier
@@ -32,6 +33,7 @@ local function begin(round)
     -- On harder settings the closed jaws travel together, carrying the safe slot across.
     shift = P.tier >= 3 and -sign * (16 + 6 * (P.tier - 3)) or 0
     jaws = {}
+    local guideSpan = difficulty == 4 and 36 or span
     for _, side in ipairs({-1, 1}) do
         local edge = center + side * halfGap
         -- Both jaw textures fill the original 216 x 152 rectangular hitbox.
@@ -42,11 +44,11 @@ local function begin(round)
         local shader = fire.sprite.shader
         shader.Set("Asgore", "final_forge")
         local guide = P.bar(vertical and 0 or edge, vertical and edge or 0,
-                            vertical and span or 1, vertical and 1 or span, P.gold)
+                            vertical and guideSpan or 1, vertical and 1 or guideSpan, P.gold)
         jaws[#jaws + 1] = {slab = slab, fire = fire, guide = guide, side = side, edge = edge}
     end
     shiftArrows = {}
-    if shift ~= 0 then
+    if shift ~= 0 and difficulty <= 2 then
         for i = 1, 2 do
             local arrow = P.piece(P.art .. "vise_shift_arrow", 0, 0)
             arrow.sprite.rotation = (vertical and 90 or 0) + (shift < 0 and 180 or 0)

@@ -3,13 +3,14 @@ local rings = require("DescendingFireRings")()
 P.arena(216, 152)
 
 local tier = P.tier
+local difficulty = Encounter.campaignDifficulty or 3
 local rays = 5 + math.ceil(tier / 2)
 local speed = 130 + 10 * tier
 local fuse = 1.40 - 0.07 * tier
 local echoAt = fuse + 0.70
 local echoFuse = fuse - 0.05
 local art = P.art .. "starburst_"
-local shellFrames = {art .. "shell0", art .. "shell1"}
+local shellFrames = {P.art .. "volley_cinder0", P.art .. "volley_cinder1"}
 local flashFrames = {art .. "flash0", art .. "flash1", art .. "flash2"}
 local shardFrames = {art .. "shard0", art .. "shard1", art .. "shard2"}
 local bursts
@@ -23,16 +24,22 @@ local function launchBurst(x, y, axis, launchX, lead)
     burst.shell = P.piece(shellFrames[1], launchX, 76)
     burst.shell.sprite.SetAnimation(shellFrames, 0.075)
     burst.flash = P.piece(flashFrames[1], x, y)
-    burst.flash.sprite.alpha = 0
+    burst.flash.sprite.alpha = difficulty == 4 and 0.65 or 0
+    if difficulty == 4 then burst.flash.sprite.Scale(0.55, 0.55) end
     for i = 1, rays do
         local angle = axis + (i - 1) * 2 * math.pi / rays
         local dx, dy = math.cos(angle), math.sin(angle)
-        local guide = P.bar(x + 24 * dx, y + 24 * dy, 34, 1, P.gold)
-        guide.sprite.rotation = math.deg(angle)
-        guide.sprite.alpha = 0.65
-        local tip = P.piece(shardFrames[2], x + 42 * dx, y + 42 * dy)
-        tip.sprite.Scale(0.55, 0.55)
-        burst.sparks[i] = {guide = guide, tip = tip, dx = dx, dy = dy}
+        local spark = {dx = dx, dy = dy}
+        if difficulty <= 2 then
+            spark.guide = P.bar(x + 24 * dx, y + 24 * dy, 34, 1, P.gold)
+            spark.guide.sprite.rotation = math.deg(angle)
+            spark.guide.sprite.alpha = 0.65
+        end
+        if difficulty <= 3 then
+            spark.tip = P.piece(shardFrames[2], x + 42 * dx, y + 42 * dy)
+            spark.tip.sprite.Scale(0.55, 0.55)
+        end
+        burst.sparks[i] = spark
     end
     Audio.PlaySound("toss", 0.45)
     return burst
@@ -62,22 +69,22 @@ local function updateBurst(burst, t)
         burst.shell.Remove()
         burst.shell = nil
         burst.flash.sprite.alpha = 1
+        burst.flash.sprite.Scale(1, 1)
         burst.flash.sprite.SetAnimation(flashFrames, 0.065)
         Audio.PlaySound("bwoar", 0.55)
+        for _, spark in ipairs(burst.sparks) do
+            if spark.guide then spark.guide.Remove() end
+            if spark.tip then spark.tip.Remove() end
+            spark.flame = P.piece(shardFrames[1], burst.x, burst.y, "falling")
+            spark.flame.sprite.Scale(0.8, 0.8)
+            spark.flame.sprite.SetAnimation(shardFrames, 0.075)
+        end
     end
     if burst.flash and age >= 0.195 then
         burst.flash.Remove()
         burst.flash = nil
     end
     for _, spark in ipairs(burst.sparks) do
-        if spark.guide then
-            spark.guide.Remove()
-            spark.tip.Remove()
-            spark.guide = nil
-            spark.flame = P.piece(shardFrames[1], burst.x, burst.y, "falling")
-            spark.flame.sprite.Scale(0.8, 0.8)
-            spark.flame.sprite.SetAnimation(shardFrames, 0.075)
-        end
         if spark.flame then
             local x, y = burst.x + speed * age * spark.dx, burst.y + speed * age * spark.dy
             if math.abs(x) > 118 or math.abs(y) > 86 then

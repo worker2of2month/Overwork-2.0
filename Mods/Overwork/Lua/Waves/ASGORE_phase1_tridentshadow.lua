@@ -1,4 +1,6 @@
 local dealDamage = require "AsgoreDamage"
+local warningSign = require "FireWarningSign"
+local quiet = (Encounter.campaignDifficulty or 3) >= 3
 local tier = Encounter.attackTier or 5
 local settings = ({
     {pulses = 2, warning = 1.65, blast = 1.25, shelter = 13, aim = 0.65, speed = 155, shots = {0.05}},
@@ -65,14 +67,19 @@ end
 local function aimSpark()
     local direction = Player.x >= 0 and 1 or -1
     local y = Player.y
-    local guide = CreateProjectile("px", 0, y, "ArenaClipped")
-    guide.sprite.Scale(width, 1)
-    guide.sprite.color = {1, 0.82, 0.40}
-    guide.sprite.alpha = 0.62
+    local guide
     local shot = CreateProjectile("hitbox_fire", -direction * (width / 2 - 7), y, "ArenaClipped")
-    shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.08)
-    shot.sprite.Scale(0.84, 0.66)
-    shot.sprite.color = {1, 0.90, 0.60}
+    if quiet then
+        warningSign(shot.sprite, 0.27)
+    else
+        guide = CreateProjectile("px", 0, y, "ArenaClipped")
+        guide.sprite.Scale(width, 1)
+        guide.sprite.color = {1, 0.82, 0.40}
+        guide.sprite.alpha = 0.62
+        shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.08)
+        shot.sprite.Scale(0.84, 0.66)
+        shot.sprite.color = {1, 0.90, 0.60}
+    end
     sparks[#sparks + 1] = {shot = shot, guide = guide, launch = elapsed + settings.aim, dir = direction}
 end
 
@@ -80,9 +87,14 @@ local function advanceSparks()
     for i = #sparks, 1, -1 do
         local spark = sparks[i]
         if elapsed >= spark.launch then
-            if spark.guide then
-                spark.guide.Remove()
-                spark.guide = nil
+            if not spark.launched then
+                if spark.guide then spark.guide.Remove()
+                else
+                    spark.shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.08)
+                    spark.shot.sprite.Scale(0.84, 0.66)
+                    spark.shot.sprite.color = {1, 0.90, 0.60}
+                end
+                spark.launched = true
                 spark.shot.SetVar("type", "spark")
                 Audio.PlaySound("toss", 0.42)
             end

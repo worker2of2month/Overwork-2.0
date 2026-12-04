@@ -1,8 +1,10 @@
 local P = require "TiredPatterns"
 local rings = require("DescendingFireRings")()
+local warningSign = require "FireWarningSign"
 P.arena(216, 152)
 
 local tier = P.tier
+local detailedWarnings = (Encounter.campaignDifficulty or 3) <= 2
 local spokes = ({2, 2, 3, 3, 4})[tier]
 local speed = 1.17 + 0.14 * tier
 local reach = ({156, 156, 168, 168, 180})[tier]
@@ -25,23 +27,34 @@ local function aimFireball(t, vertical)
     local start = -direction * (depth - 7)
     local x, y = vertical and Player.x or start, vertical and start or Player.y
     local shot = P.piece(fireballFrames[1], x, y)
-    shot.sprite.SetAnimation(fireballFrames, 0.09)
-    shot.sprite.Scale(0.65, 0.65)
-    shot.sprite.alpha = 0.65
+    if detailedWarnings then
+        shot.sprite.SetAnimation(fireballFrames, 0.09)
+        shot.sprite.Scale(0.65, 0.65)
+        shot.sprite.alpha = 0.65
+        Audio.PlaySound("Warning", 0.35)
+    else
+        warningSign(shot.sprite, 0.27)
+    end
     shot.ppcollision = true
     fireballs[#fireballs + 1] = {shot = shot, launch = t + fireballWarning,
                                 vertical = vertical, direction = direction, depth = depth, start = start}
-    Audio.PlaySound("Warning", 0.35)
 end
 
 local function advanceFireballs(t)
     for i = #fireballs, 1, -1 do
         local ball = fireballs[i]
         if t < ball.launch then
-            ball.shot.sprite.alpha = 0.65 + 0.35 * P.ease(1 - (ball.launch - t) / fireballWarning)
+            if detailedWarnings then
+                ball.shot.sprite.alpha = 0.65 + 0.35 * P.ease(1 - (ball.launch - t) / fireballWarning)
+            end
         else
             if not ball.launched then
                 ball.launched = true
+                if not detailedWarnings then
+                    ball.shot.sprite.SetAnimation(fireballFrames, 0.09)
+                    ball.shot.sprite.Scale(0.65, 0.65)
+                    ball.shot.sprite.color = P.white
+                end
                 ball.shot.sprite.alpha = 1
                 ball.shot.SetVar("type", "falling")
                 Audio.PlaySound("toss", 0.48)
@@ -60,8 +73,10 @@ local function begin(round)
     startX = round % 2 == 1 and -travel or travel
     hub = P.piece(P.art .. "wheel_axle", startX, 0)
     hub.sprite.Scale(0.7, 0.7)
-    turnSign = P.piece(P.art .. "wheel_turn", startX, 0)
-    turnSign.sprite.Scale(round % 2 == 1 and -1 or 1, 1)
+    if detailedWarnings then
+        turnSign = P.piece(P.art .. "wheel_turn", startX, 0)
+        turnSign.sprite.Scale(round % 2 == 1 and -1 or 1, 1)
+    end
     embers = {}
     fireballs = {}
     for arm = 1, spokes do
@@ -93,12 +108,12 @@ local function tick(round, t, previous)
     hub.MoveTo(pivotX, pivotY)
     hub.sprite.alpha = alpha
     hub.sprite.rotation = math.deg(turn)
-    if not hot then
+    if turnSign and not hot then
         turnSign.sprite.rotation = math.deg(turn)
         turnSign.sprite.alpha = 0.72 + 0.28 * P.ease(t / windup)
     end
     if hot and previous < windup then
-        turnSign.Remove()
+        if turnSign then turnSign.Remove() end
         hub.SetVar("type", "stream")
         Audio.PlaySound("bwoar", 0.5)
     end

@@ -11,6 +11,7 @@ local baseDeck = {"roots","ring","echo","hedge","switchback","bloom","afterimage
 local soulDeck = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave"}
 local soulStart
 local activeSoul, soulsByRound = nil, {}
+local guardSide
 local showSoulCue = PhaseTwoSoulCue
 function PhaseTwoSoulCue(color)
     if color == "clear" then
@@ -33,7 +34,7 @@ local function makeDodgePlayer()
     local player = {}
     local projectiles, directionX, directionY
     local trackingSpear, pressedParry
-    local horizons = {0.07, 0.13, 0.22, 0.32, 0.48}
+    local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.55}
 
     function player.reset()
         projectiles, directionX, directionY = {}, 0, 0
@@ -72,7 +73,10 @@ local function makeDodgePlayer()
                     (math.abs(centerX) < Arena.width/2 + extentX and
                      math.abs(centerY) < Arena.height/2 + extentY))
                 if visible and not item.name:find("memory",1,true) then
-                    local guide = item.name == "px"
+                    local entry = item.name == "warning/warning_exclamation"
+                    local guide = item.name == "px" or entry
+                    -- A sign just below the ceiling marks the column of suspended coals.
+                    if entry and y >= Arena.height/2 - 7 then centerY, height = 0, Arena.height end
                     local margin = guide and 4 or 3
                     result[#result+1] = {x=centerX, y=centerY, vx=vx, vy=vy, cosine=cosine, sine=sine,
                         width=width/2+margin, height=height/2+margin,
@@ -109,6 +113,15 @@ local function makeDodgePlayer()
 
     function player.move()
         -- Read the visible attacks, then steer the SOUL with its current controls.
+        if phaseTwoPattern=="afterimage" and not activeSoul then
+            for _,item in ipairs(projectiles) do
+                local p=item.bullet
+                if p.isactive and item.name=="px" and p.sprite.alpha>0.08 then
+                    local c=p.sprite.color32
+                    if c[1]==102 and c[2]==207 and c[3]==238 then return end -- Let the blue ash settle.
+                end
+            end
+        end
         if activeSoul=="cyan" then
             local beam, thorns=nil,{}
             for _, item in ipairs(projectiles) do
@@ -189,21 +202,8 @@ local function makeDodgePlayer()
             return
         end
         if activeSoul=="green" then
-            local nearest, key=math.huge,nil
-            for _,item in ipairs(projectiles) do
-                local p=item.bullet
-                if p.isactive and p.sprite.alpha>0.95 and
-                   (item.name=="asgore_phase2/strikes/seed0" or item.name=="asgore_phase2/strikes/lance") then
-                    local dx,dy=p.x-Player.x,p.y-Player.y
-                    local distance=dx*dx+dy*dy
-                    if distance<nearest and (p.x-item.x)*dx+(p.y-item.y)*dy<0 then
-                        nearest=distance
-                        if math.abs(dx)>math.abs(dy) then key=dx>0 and "Right" or "Left"
-                        else key=dy>0 and "Up" or "Down" end
-                    end
-                end
-            end
-            if key then Input[key]=2 end
+            -- Face the edge where the attacker appeared during the wind-up.
+            if guardSide then Input[({"Right","Up","Left","Down"})[guardSide]]=2 end
             return
         end
         if activeSoul=="yellow" then
@@ -488,6 +488,8 @@ end
 
 local phaseCue = PhaseTwoCue
 function PhaseTwoCue(action, seconds)
+    if action=="shieldFlower" then guardSide=seconds
+    elseif action=="shieldEnd" then guardSide=nil end
     local cues = cuesByRound[phaseTwoRound] or {}
     cuesByRound[phaseTwoRound] = cues
     cues[#cues+1] = action

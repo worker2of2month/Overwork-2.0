@@ -10,6 +10,7 @@ P.arena(width, height)
 
 local lockAt, throwAt, pinAt = 1.65, 2.65, 3.28
 local tier = Encounter.attackTier or 5
+local quiet = (Encounter.campaignDifficulty or 3) >= 3
 local dropTimes = {8.4, 11.6, 14.8, 17.9, 20.6, 24.0, 27.1}
 if tier <= 2 then
     dropTimes = {8.4, 14.8, 20.6, 27.1}
@@ -32,7 +33,8 @@ local unlit = {0.40, 0.32, 0.27}
 for i = 1, 3 do
     local track = {offset = (i - 2) * toothSpacing}
     track.line = P.bar(0, 0, 1, 1, P.gold)
-    track.notch = P.piece(P.art .. "strike_mark", 0, 0)
+    if quiet then track.notch = P.bar(0, 0, 2, 5, P.gold)
+    else track.notch = P.piece(P.art .. "strike_mark", 0, 0) end
     tracks[i] = track
 end
 local weapon = P.trident(0, 0)
@@ -63,8 +65,10 @@ local function paint(length, alpha, color)
         track.line.sprite.alpha = alpha
         track.line.sprite.color = color
         track.notch.MoveTo(point(width - 3, track))
-        track.notch.sprite.Scale(0.55, 0.55)
-        track.notch.sprite.rotation = angle - 90
+        if not quiet then
+            track.notch.sprite.Scale(0.55, 0.55)
+            track.notch.sprite.rotation = angle - 90
+        end
         track.notch.sprite.alpha = alpha
     end
 end

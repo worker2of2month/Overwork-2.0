@@ -163,17 +163,18 @@ end
 
 local memories = {
     -- Match the standing silhouettes, keeping one scale through each character's collapse.
-    {x = 72, bottomPad = 1, scale = 1, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
-    {x = 530, bottomPad = 1, scale = 1, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
-    {x = 552, bottomPad = 1, scale = 0.78, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
-    {x = 88, bottomPad = 1, scale = 0.875, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
+    {x = 74, bottomPad = 1, scale = 1.90, frames = {{0, "Tori1"}, {0.76, "Tori2"}, {1.06, "Tori3"}, {1.36, "Tori4"}, {1.66, "Tori5"}}},
+    {x = 553, bottomPad = 1, scale = 2.00, frames = {{0, "Papaya"}, {0.76, "Papaya2"}, {1.06, "Papaya3"}, {1.36, "Papaya4"}}},
+    {x = 538, bottomPad = 1, scale = 1.35, frames = {{0, "MTT1"}, {0.76, "MTT2"}, {1.06, "MTT3"}}},
+    {x = 82, bottomPad = 1, scale = 1.50, frames = {{0, "Und1"}, {0.76, "Und2"}, {1.06, "Und3"}, {1.36, "Und4"}, {1.66, "Und5"}}},
     -- Sans battle cels from Dazz and asym's sheet, The Spriters Resource asset 76017.
-    {x = 88, bottomPad = 2, scale = 0.75, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
+    {x = 94, bottomPad = 2, scale = 0.90, frames = {{0, "SansReady"}, {0.55, "SansHit"}, {0.66, "SansWounded"},
                                 {1.02, "SansClutch"}, {1.54, "SansSpent"}}}
 }
 local memorySprite, kneelingSprite
--- Cues in the 16.692 s intro. The final 3.37 s cover the last line and the tears.
-local fallDuration, firstMemoryAt, montageDuration = 0.42, 0.70, 11.60
+-- Give the memories ten extra seconds before the musical intro, keeping the rise on its cue.
+AsgoreMemoryLeadIn = 10
+local fallDuration, firstMemoryAt, montageDuration = 0.42, 0.70, 11.60 + AsgoreMemoryLeadIn
 local memoryDuration = montageDuration / #memories
 local riseAt = firstMemoryAt + montageDuration + 0.24
 local riseDuration = 0.78
@@ -197,24 +198,30 @@ local function updateMemory(elapsed)
         removeMemory()
         return
     end
-    -- Frame and dissolve cues share a 2.90 s timeline, fitted to this memory's slot.
-    local age = (elapsed - index * memoryDuration) * 2.90 / memoryDuration
-    local name = folder .. "monsters/" .. celAt(memory.frames, age)[2]
+    local age = elapsed - index * memoryDuration
+    -- Stretch each character's original sequence between the standing pose and the final dissolve.
+    local lastCue = memory.frames[#memory.frames][1]
+    local firstHit = memory.frames[2][1]
+    local cue = firstHit + (lastCue - firstHit) * (age - 1.05) / 1.65
+    local name = folder .. "monsters/" .. celAt(memory.frames, cue)[2]
     if not memorySprite or memorySprite.spritename ~= name then
         if memorySprite then
             memorySprite.Set(name)
         else
             memorySprite = CreateSprite(name, "BelowArena")
-            memorySprite.MoveBelow(asgoreCape)
+            memorySprite.MoveAbove(kneelingSprite)
             memorySprite.SetPivot(0.5, 0)
             memorySprite.shader.Set("Asgore", "memory")
         end
         memorySprite.shader.SetTexture("spritePixels", name)
         memorySprite.Scale(memory.scale, memory.scale)
-        memorySprite.MoveTo(memory.x, memoryFloorY() - memory.bottomPad * memory.scale)
+        local y = memoryFloorY() - memory.bottomPad * memory.scale
+        memorySprite.MoveTo(memory.x, math.floor(y + 0.5))
     end
-    memorySprite.alpha = math.min(1, age / 0.25)
-    memorySprite.shader.SetFloat("dissolve", math.min(1, math.max(0, (age - 1.82) / 0.92)))
+    local fadeIn = math.min(1, age / 0.70)
+    local dissolve = math.min(1, math.max(0, (age - 2.8) / (memoryDuration - 2.8)))
+    memorySprite.alpha = 0.60 * fadeIn * fadeIn * (3 - 2 * fadeIn) * (1 - dissolve)
+    memorySprite.shader.SetFloat("dissolve", dissolve * dissolve)
 end
 
 local function kneelingPose(depth, standingFold)

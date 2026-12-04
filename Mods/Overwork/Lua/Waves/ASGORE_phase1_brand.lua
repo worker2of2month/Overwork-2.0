@@ -2,6 +2,7 @@ local P = require "TiredPatterns"
 P.arena(224, 152)
 
 local tier = P.tier
+local showLane = (Encounter.campaignDifficulty or 3) <= 2
 local windup = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
 local volleyCount = ({2, 3, 4, 4, 5})[tier]
 local burn = ({0.68, 0.75, 0.82, 0.88, 0.92})[tier]
@@ -48,8 +49,11 @@ local function openPorts(volley)
     volley.scale = (2 * depth + 18) / 160
     local function addPort(lane)
         local function piece(image, depth) return mount(image, volley.side, volley.vertical, lane, depth) end
-        local guide = piece("jet_guide", 0)
-        guide.sprite.Scale(2 * depth / 160, 1)
+        local guide
+        if showLane then
+            guide = piece("jet_guide", 0)
+            guide.sprite.Scale(2 * depth / 160, 1)
+        end
         local jet = piece("jet_ignite0", 0)
         jet.sprite.Scale(volley.scale, jetHeight)
         jet.ppcollision = true
@@ -98,7 +102,7 @@ local function updateVolley(volley, age)
         for _, port in ipairs(volley.ports) do
             if port.jet.isactive then
                 port.jet.Remove()
-                port.guide.Remove()
+                if port.guide then port.guide.Remove() end
             end
             port.nozzle.sprite.alpha = 1-cooled
             if cooled >= 1 then port.nozzle.Remove() end
@@ -119,14 +123,14 @@ local function updateVolley(volley, age)
                 port.frame = frame
             end
             if lighting then
-                port.guide.sprite.alpha = 0
+                if port.guide then port.guide.sprite.alpha = 0 end
                 port.jet.sprite.Scale(volley.scale, jetHeight)
                 port.jet.sprite.alpha = 1
                 port.jet.SetVar("type", "stream")
             end
         else
             local heat = P.ease(age/windup)
-            port.guide.sprite.alpha = 0.42 + heat*0.52
+            if port.guide then port.guide.sprite.alpha = 0.42 + heat*0.52 end
             port.nozzle.sprite.alpha = 0.55 + 0.45*P.ease(age/0.14)
             -- A pilot flame catches inside the mouth before the full jet launches.
             port.jet.sprite.alpha = heat

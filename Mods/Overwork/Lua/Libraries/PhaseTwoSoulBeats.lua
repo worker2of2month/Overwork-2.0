@@ -4,8 +4,10 @@ local colors = {
     cyan = {66, 236, 255}, orange = {255, 157, 55}, purple = {211, 105, 255},
     green = {86, 240, 119}, yellow = {255, 230, 70}
 }
-local keys = {"Right", "Up", "Left", "Down"}
 local axis = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}
+-- Windup, lunge and recovery in frames at 60 Hz.
+local guardScore = {{38,14,10},{35,12,6},{29,10,5},{23,9,4},
+                    {17,8,4},{14,7,3},{12,6,3}}
 local function held(key) return (Input[key] or 0) > 0 end
 local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
@@ -15,6 +17,7 @@ function M.new(a)
     local pieces, pods = {}, {}
     local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer, blessing
     local dash
+    local oldField, melee
     local dashFx=require("SoulDashFeedback")()
 
     local function piece(image, x, y, delay, life, move, danger)
@@ -44,6 +47,14 @@ function M.new(a)
             if o.p.isactive then o.p.Remove() end
         end
         pieces, pods = {}, {}
+        if guard then
+            if melee then melee.remove(); melee=nil end
+            guard.remove()
+            a.cue("shieldEnd",0)
+            Arena.MoveToAndResize(oldField.x,oldField.y,oldField.w,oldField.h,true,true)
+            Player.MoveTo(oldField.soulX,oldField.soulY,true)
+            oldField=nil
+        end
         Player.sprite.color = oldTint
         color, guard, blessing = nil, nil, nil
         Encounter.Call("PhaseTwoSoulCue", "clear")
@@ -66,7 +77,7 @@ function M.new(a)
         dash.defaultX, dash.defaultY = vertical and 0 or -direction, vertical and -direction or 0
         local half, span = vertical and 72 or 138, vertical and 138 or 72
         local start = -direction * (half - 3)
-        local flight = vertical and 1.35 or 1.68
+        local flight = vertical and 0.90 or 1.08
         local lead = 0.94
         local velocity = direction * (2 * half + 13) / flight
         local count = 2
@@ -85,13 +96,13 @@ function M.new(a)
                 ember.vx, ember.vy = wall.vx, wall.vy
             end
             Audio.PlaySound("Warning_2", 0.28)
-            a.wait(i == count and lead + flight + 0.14 or 1.38)
+            a.wait(i == count and lead + flight + 0.14 or 1.18)
         end
     end
 
     local function fireCircle(introductory)
         local lead = introductory and 1.25 or 0.90
-        local flight, radius, count = 1.14, 46, 28
+        local flight, radius, count = introductory and 0.85 or 0.68, 46, 28
         local cx, cy = Player.x, Player.y
         -- Follow the heart during the warning. When the flames ignite the
         -- centre locks in place; a full dash can cross even the initial rim.
@@ -125,7 +136,7 @@ function M.new(a)
         local half = vertical and 72 or 138
         local start = -direction * (half - 4)
         local x, y = vertical and 0 or start, vertical and start or 0
-        local lead, flight = 0.80, 1.48
+        local lead, flight = 0.80, 0.96
         local beam = piece("px", x, y, lead, flight, linear, "root")
         beam.p.sprite.Scale(vertical and 276 or 6, vertical and 6 or 144)
         beam.p.sprite.color32 = colors[id]
@@ -148,12 +159,12 @@ function M.new(a)
     end
 
     local function threadGate(dir, safe, lead)
-        local speed = dir * 167
+        local speed = dir * 250
         for lane = 1, railCount do
             if lane ~= safe then
                 local y = -54 + (lane-1)*railSpacing
                 for j = -1, 1, 2 do
-                    local node = piece(art .. "briar2", -dir * 134, y + j * 5, lead, 1.65, linear, "root")
+                    local node = piece(art .. "briar2", -dir * 134, y + j * 5, lead, 1.13, linear, "root")
                     node.vx, node.vy = speed, 0
                     node.p.sprite.rotation = dir > 0 and 270 or 90
                     node.p.ppcollision = true
@@ -175,61 +186,61 @@ function M.new(a)
         end
         local first = rail == count and rail-1 or rail == 1 and 2 or rail+dir
         threadGate(dir, first, 0.90)
-        a.wait(1.35)
+        a.wait(1.12)
         local second = first<=count/2 and first+2 or first-2
         threadGate(dir, second, 0.80)
         if secondLap then
-            a.wait(1.28)
+            a.wait(1.10)
             threadGate(dir, second <= count/2 and count or 1, 0.90)
         end
-        a.wait(2.58)
+        a.wait(2.08)
     end
 
-    local function positionGuard()
-        local dx, dy = axis[facing][1], axis[facing][2]
-        guard.p.MoveTo(Player.x + 15 * dx, Player.y + 15 * dy)
-        guard.p.sprite.Scale(dx == 0 and 24 or 4, dy == 0 and 24 or 4)
-    end
-    local function guardStrike(side, king, extraWarning)
+    local function guardStrike(side,beat)
         local dx, dy = axis[side][1], axis[side][2]
-        local x, y = Player.x, Player.y
-        -- Leave enough room to see the incoming projectile near an edge.
-        if (dx ~= 0 and 138 - x * dx < 40) or (dy ~= 0 and 72 - y * dy < 32) then
-            side = (side + 1) % 4 + 1
-            dx, dy = axis[side][1], axis[side][2]
-        end
-        local distance = dx ~= 0 and (145 - x * dx) or (79 - y * dy)
-        local arrival = 0.72
-        local sx, sy = x + dx * distance, y + dy * distance
-        a.cue(king and "king" or "flower", 1.4)
-        local o = piece(art .. (king and "lance" or "seed0"), sx, sy, 0.70 + extraWarning, arrival + 0.25,
-            function(b, t)
-                linear(b, t)
-                local ahead = distance * (1 - t / arrival)
-                if ahead < 25 and ahead > 0 and facing == side then
+        if melee then melee.remove() end
+        local lead,travel,recovery=beat[1]/60,beat[2]/60,beat[3]/60
+        a.cue("shieldFlower",side)
+        melee=require("PhaseTwoGuardStrike")(side,lead,travel,recovery)
+        local strike=melee
+        -- The inner edge of this four-pixel contact box is the leading pixel
+        -- of the attacking stem. Flowey's sprite supplies all artwork.
+        local o=piece("px",dx*48,dy*48,lead,travel+1/60,function(b)
+            b.p.MoveTo(dx*(strike.distance+2),dy*(strike.distance+2))
+            if not b.crossedShield and strike.distance<=24 then
+                b.crossedShield=true
+                if facing==side then
+                    strike.block()
+                    guard.block(side)
                     b.p.Remove()
-                    Audio.PlaySound("dang", 0.27)
+                    Audio.PlaySound("dang",0.27)
                 end
-            end, king and "trident" or "root")
-        o.vx, o.vy = -dx * distance / arrival, -dy * distance / arrival
-        o.p.ppcollision = true
-        if king then o.p.sprite.rotation = ({90, 180, 270, 0})[side] end
+            end
+        end,"root")
+        o.previewAlpha,o.liveAlpha=0,0
+        o.p.sprite.alpha=0
+        o.p.sprite.Scale(4,4)
         o.p.SetVar("shieldSide", side)
+        Audio.PlaySound("toss",0.26)
+        return lead+travel+recovery
     end
     local function shield(kingFirst, secondLap)
+        oldField={x=Arena.x,y=Arena.y,w=Arena.width,h=Arena.height,soulX=Player.x,soulY=Player.y}
+        local sideLength=92
+        -- Keep the lower wall and its incoming strikes clear of the HP readout.
+        local bottom=oldField.y+(oldField.h-sideLength)/2+42
+        Arena.MoveToAndResize(oldField.x,bottom,sideLength,sideLength,true,true)
+        Player.MoveTo(0,0,true)
         begin("green")
         Player.SetControlOverride(true)
         facing = 2
-        guard = bar(Player.x, Player.y, 24, 4, "green", math.huge)
-        guard.memory = true
-        positionGuard()
+        guard = require("GreenSoulGuard")()
         local order = kingFirst and {1, 2, 3, 4} or {3, 4, 1, 2}
-        local total = secondLap and 4 or 3
-        for i = 1, total do
-            local king = (i % 2 == 1) == kingFirst
-            local extraWarning = king and a.extraSpearWarning or 0
-            guardStrike(order[secondLap and (i % 4 + 1) or i], king, extraWarning)
-            a.wait((i == total and 1.70 or 1.32) + extraWarning)
+        local sequence=secondLap and {2,3,4,1,2,1,4} or {1,2,3,4,1,4,3}
+        for i,edge in ipairs(sequence) do
+            local beatSeconds=guardStrike(order[edge],guardScore[i])
+            -- Resume on the scored frame despite floating-point accumulation.
+            a.wait(beatSeconds-0.001)
         end
     end
 
@@ -245,8 +256,8 @@ function M.new(a)
         local heading = math.atan(Player.y - y, Player.x - x)
         for i = -2, 2 do
             local angle = heading + i * 0.32
-            local s = piece(art .. "seed0", x, y, 0, 1.85, linear, "root")
-            s.vx, s.vy = 149 * math.cos(angle), 149 * math.sin(angle)
+            local s = piece(art .. "seed0", x, y, 0, 1.28, linear, "root")
+            s.vx, s.vy = 223 * math.cos(angle), 223 * math.sin(angle)
             s.p.ppcollision = true
         end
         Audio.PlaySound("toss", 0.36)
@@ -254,7 +265,7 @@ function M.new(a)
     local function captiveBud(dir)
         local stop = clamp(Player.x + dir * 40, -105, 105)
         local x, y = stop + dir * 25, 61
-        local drag, fuse = 0.38, 1.35
+        local drag, fuse = 0.29, 1.12
         local bud = piece(art .. "pod0", x, y, 0, drag + fuse, function(o, t)
             o.p.MoveTo(stop + (x - stop) * math.max(0, 1 - t / drag), y)
             if t >= drag and not o.bound then
@@ -299,7 +310,7 @@ function M.new(a)
             a.cue("flower", 1.75)
             captiveBud(dir)
             dir = -dir
-            a.wait(i == total and 2.98 or 1.40)
+            a.wait(i == total and 2.44 or 1.18)
         end
     end
 
@@ -376,10 +387,9 @@ function M.new(a)
             dashFx.update(dt)
             updateDash(dt)
         elseif color == "green" then
-            for i, key in ipairs(keys) do
-                if held(key) then facing = i; break end
-            end
-            positionGuard()
+            facing=guard.direction(facing)
+            guard.update(dt,facing)
+            melee.update()
         elseif color == "purple" then
             local change = (held("Up") and 1 or 0) - (held("Down") and 1 or 0)
             if change ~= 0 and change ~= lastSwitch then rail = clamp(rail + change, 1, railCount) end
@@ -399,7 +409,6 @@ function M.new(a)
             dashFx.passFire()
             return true
         end
-        if color == "green" and p.GetVar("shieldSide") == facing then return true end
         if color == "yellow" and blessing and blessing.p.isactive then
             blessing.p.Remove()
             blessing = nil

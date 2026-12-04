@@ -7,37 +7,10 @@ return function(baseline, kingScale)
     local castLight = CreateSprite("asgore_phase1/attack/forge/starburst_flash0","BelowArena")
     castLight.alpha = 0
     local casting
-    local hint = CreateText("", {10, 451}, 615, "Top")
-    hint.HideBubble()
-    hint.progressmode = "NONE"
-    hint.Scale(0.65, 0.65)
-    hint.pixeloutlinewidth = 1
-    hint.alpha = 0
-    local hints = {
-        cyan={"Стой", "Hold still"}, orange={"Z — рывок", "Z to dash"},
-        purple={"Вверх / вниз — смена колеи", "Up / Down to change tracks"}, yellow={"Z — разбить раскалённый клинок", "Z to shatter the white-hot blade"},
-        green={"Стрелки — щит", "Arrows to face the strike"}, blue={"Вверх — прыжок   Z — отбить", "Up to jump   Z to parry"},
-        still={"Голубой замах — стой", "Cyan swing — hold still"}, move={"Оранжевый замах — двигайся", "Orange swing — keep moving"},
-        gate={"Между сталью и пламенем", "Between the steel and the flames"},
-        orbit={"Держись на тёмном камне", "Stay on the dark stone"},
-        recall={"Удар по наковальне стягивает арену", "The anvil strike pulls you to the centre"},
-        brand={"Прочь с метки трезубца!", "Get clear of the three prongs!"},
-        halt={"Стой", "Hold still"}, sweep={"Z — рывок сквозь огонь", "Z to dash through the fire"},
-        track={"Вверх / вниз — уйти с линии трезубца", "Up / Down to leave the line of the thrust"},
-        thrust={"Поверни щит к острию", "Face the incoming thrust"},
-        temper={"Стреляй по светлому клинку", "Shoot the glowing blade"},
-        vault={"Перепрыгни жаровню", "Jump the furnace rail"}, flash={"Z — отбить!", "Z to parry!"}
-    }
-    function scene.soul(id)
-        local line = hints[id]
-        hint.alpha = line and 1 or 0
-        if line then hint.SetText("[font:uidialog][instant]" .. line[GetLanguage()=="ru" and 1 or 2]) end
-    end
     function scene.cue(action, seconds)
         if action=="reset" then
             casting = nil
             castLight.alpha = 0
-            scene.soul("clear")
         end
     end
     function scene.spear(action, seconds, style)
@@ -63,7 +36,6 @@ return function(baseline, kingScale)
         UI.Hide(true)
         Arena.Hide()
         Player.sprite.alpha = 0
-        scene.soul("clear")
         casting = nil
         castLight.alpha = 0
         Audio.Stop()

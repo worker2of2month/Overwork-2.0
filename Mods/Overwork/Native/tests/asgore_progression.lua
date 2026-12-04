@@ -138,7 +138,7 @@ function Update()
             end
             local create = wave.CreateProjectile
             wave.CreateProjectile = function(image, ...)
-                if image == "asgore_phase1/attack/forge/volley_cinder0" then
+                if image == "asgore_phase1/attack/forge/volley_cinder0" and name ~= "ASGORE_phase1_starburst" then
                     assert(hit >= 20 and hit < 40, "exhausted volley outside phase 1.5")
                     volleys[hit] = true
                 end

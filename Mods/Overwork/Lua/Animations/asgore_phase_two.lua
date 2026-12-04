@@ -325,7 +325,14 @@ return function(saveCheckpoint)
     function scene.cue(action,seconds)
         if stage~="battle" then return end
         local now=Time.time
-        if action=="blueDrive" then
+        if action=="shieldFlower" then
+            cast,preparations,swing=nil,{},nil
+            soilFrom,soilTo,soilAt,dirtAt=0,0,nil,nil
+            if dodgeTarget=="flower" then clearDefense() end
+            tint("flower")
+        elseif action=="shieldEnd" then
+            tint(nil)
+        elseif action=="blueDrive" then
             bluePose=seconds and root.."attacks/drive"..seconds
         elseif action=="duet" then
             tint(nil)
@@ -349,6 +356,7 @@ return function(saveCheckpoint)
             soilTo=action=="burrow" and 1 or 0
             soilAt,soilDuration,dirtAt=now,math.max(0.12,math.min(0.65,seconds or 0.32)),now
         elseif action=="reset" then
+            body.alpha=1
             bluePose=nil
             scene.expression(nil)
             clearDefense()

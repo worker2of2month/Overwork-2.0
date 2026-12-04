@@ -44,6 +44,7 @@ local function begin(i, phase)
 end
 
 function EncounterStarting()
+    require("Libraries/LastStandHUD")()
     NewAudio.PlayMusic("src", music, true)
     oldLevel = Player.lv
     for i, g in ipairs(guards) do

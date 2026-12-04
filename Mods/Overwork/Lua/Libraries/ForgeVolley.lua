@@ -1,4 +1,5 @@
 local damage = require "AsgoreDamage"
+local warningSign = require "FireWarningSign"
 local art = "asgore_phase1/attack/forge/"
 local cinders = {art .. "volley_cinder0", art .. "volley_cinder1"}
 local strikes = "asgore_phase2/strikes/"
@@ -10,6 +11,7 @@ local embers = {strikes .. "ember0", strikes .. "ember1", strikes .. "ember2"}
 return function(warningStyle)
     local volley, shots = {}, {}
     local burner = warningStyle == "burner"
+    local quiet = Encounter and (Encounter.campaignDifficulty or 3) >= 3
 
     function volley.aim(x, y, angle, speed, warning)
         local p = CreateProjectile(cinders[1], x, y, "ArenaClipped")
@@ -17,7 +19,9 @@ return function(warningStyle)
         p.ppcollision = true
         p.sprite.rotation = angle
         local mark
-        if burner then
+        if quiet then
+            warningSign(p.sprite, 0.27)
+        elseif burner then
             p.sprite.alpha = 0
             mark = CreateSprite(pods[1], "ArenaClipped")
             mark.SetParent(p.sprite)
@@ -39,7 +43,7 @@ return function(warningStyle)
         end
         local heading = math.rad(angle)
         shots[#shots + 1] = {p = p, mark = mark, age = -warning, warning = warning, x = x, y = y,
-                             vx = speed * math.cos(heading), vy = speed * math.sin(heading)}
+                             vx = speed * math.cos(heading), vy = speed * math.sin(heading), angle = angle}
     end
 
     function volley.update()
@@ -50,12 +54,15 @@ return function(warningStyle)
                 table.remove(shots, i)
             elseif s.age < 0 then
                 s.p.MoveTo(s.x, s.y)
-                if not burner then s.p.sprite.alpha = 1 + 0.4 * s.age / s.warning end
+                if not burner and not quiet then s.p.sprite.alpha = 1 + 0.4 * s.age / s.warning end
             else
                 if not s.launched then
-                    if s.mark then
-                        s.mark.Remove()
+                    if s.mark then s.mark.Remove() end
+                    if s.mark or quiet then
                         s.p.sprite.SetAnimation(cinders, 0.08)
+                        s.p.sprite.Scale(1, 1)
+                        s.p.sprite.rotation = s.angle
+                        s.p.sprite.color = {1, 1, 1}
                     end
                     s.p.sprite.alpha = 1
                     s.p.SetVar("type", "cinder")

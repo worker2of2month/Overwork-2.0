@@ -22,7 +22,10 @@ end
 eyeFrames[#eyeFrames + 1] = "empty"
 
 local function start(profile, slams, phaseTwo, introductory, extraWarning)
-    local attack = {fireSpeed = profile.fire}
+    -- Keep room for a full jump between floor embers; speed up their travel
+    -- independently of the bud's warning and the interval between pairs.
+    local shotSpeed = phaseTwo and profile.fire * 1.40 or profile.fire
+    local attack = {fireSpeed = shotSpeed}
     local previousColor, previousRotation = Player.sprite.color, Player.sprite.rotation
     local oldX, oldY, oldWidth, oldHeight = Arena.x, Arena.y, Arena.width, Arena.height
     if phaseTwo then
@@ -119,7 +122,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         for i = #balls, 1, -1 do
             local ball = balls[i]
             local p = ball.p
-            p.x = p.x + profile.fire * ball.dir
+            p.x = p.x + shotSpeed * ball.dir
             if ball.seed then
                 local progress = (rightX-p.x)/Arena.width
                 p.y = high - 8*math.sin(math.pi*progress)^2
@@ -183,7 +186,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local function strike()
         if not recoverAt then armSpear(not disarmed and not parried) end
         local impactY, previousY = Arena.y + Arena.height + 20, spear.y
-        spear.y = math.max(previousY - 10, impactY)
+        spear.y = math.max(previousY - (phaseTwo and 15 or 10), impactY)
         if phaseTwo and spear.y <= impactY + 36 then
             if ready then showParry(false) end
             if parried then

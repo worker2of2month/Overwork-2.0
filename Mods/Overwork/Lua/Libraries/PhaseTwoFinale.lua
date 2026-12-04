@@ -3,6 +3,9 @@
 return function(a, kingFirst)
     local side = kingFirst and 1 or -1
     local gate = side * 56
+    -- The opening stakes frame the centre. The flower marks the starting
+    -- position once, so leaving it early lets the first volley pass behind.
+    a.footprint(a.mark(1.7), 0.92)
     if kingFirst then
         a.spears({-gate, gate}, false, 1, 0.94)
         a.wait(1.05)
@@ -22,7 +25,7 @@ return function(a, kingFirst)
     a.spears({-23 * side, -54 * side}, true, -side, 0.85)
     a.wait(2.05)
 
-    -- Four blows test the shield. The first unshielded stroke catches the
+    -- The shield exchange ends with an unshielded stroke that catches the
     -- row where the player last stood, with enough warning to leave it.
     a.soul("kindness")
     local row = a.clamp(Player.y, -59, 59)
@@ -71,5 +74,9 @@ return function(a, kingFirst)
     a.wait(0.35)
     a.cue("king", 2.4)
     a.spears({-gate, gate}, false, 1, 0.88)
-    a.wait(1.94)
+    a.wait(0.68)
+    -- Turn the final gap ninety degrees after the lances have marked its sides.
+    a.cue("flower", 1.8)
+    a.hedgeRow(-side, 21 * side, 0.77)
+    a.wait(2.14)
 end

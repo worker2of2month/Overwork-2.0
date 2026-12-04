@@ -133,6 +133,26 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
             return createSprite(name, layer, ...)
         end
     end
+    local spawn, seeds, lanes = wave.CreateProjectile, {}, {}
+    local firstSeedTick, firstRootTick
+    local dodgeX
+    wave.CreateProjectile = function(name, x, y, ...)
+        if ring and name:match("/seed0$") then
+            firstSeedTick=firstSeedTick or Time.frameCount
+            if firstSeedTick==Time.frameCount then seeds[#seeds+1]={x,y} end
+        end
+        -- The next volley runs across these lanes and can start before they expire.
+        if round==1 and name=="asgore_phase2/strikes/briar0" then
+            firstRootTick=firstRootTick or Time.frameCount
+            if firstRootTick==Time.frameCount then lanes[x]=true end
+        end
+        -- Move off the mark to make the return to centre observable.
+        if name == "asgore_phase2/memory" and not dodgeX then
+            markX = x
+            dodgeX = x > 0 and -105 or 105
+        end
+        return spawn(name,x,y,...)
+    end
     local startHP = Player.hp
     if testHit then
         local probe = wave.CreateProjectile("px",0,0)
@@ -158,26 +178,6 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
     -- Count only income from the wave and Counter at its end; the preceding
     -- contact may have its own HATE income.
     local afterContacts = AsgoreMagicCharge()
-    local spawn, seeds, lanes = wave.CreateProjectile, {}, {}
-    local firstSeedTick, firstRootTick
-    local dodgeX
-    wave.CreateProjectile = function(name, x, y, ...)
-        if ring and name:match("/seed0$") then
-            firstSeedTick=firstSeedTick or Time.frameCount
-            if firstSeedTick==Time.frameCount then seeds[#seeds+1]={x,y} end
-        end
-        -- The next volley runs across these lanes and can start before they expire.
-        if round==1 and name=="asgore_phase2/strikes/briar0" then
-            firstRootTick=firstRootTick or Time.frameCount
-            if firstRootTick==Time.frameCount then lanes[x]=true end
-        end
-        -- Move off the mark to make the return to centre observable.
-        if name == "asgore_phase2/memory" and not dodgeX then
-            markX = x
-            dodgeX = x > 0 and -105 or 105
-        end
-        return spawn(name,x,y,...)
-    end
     local lastAnchor = anchored
     while GetCurrentState() == "DEFENDING" do
         if anchored > lastAnchor then

@@ -14,7 +14,7 @@ local recorded = {
         "27RU 8R 1 2R 1 1R 1 2R 1 1R 2 1R 58 21RD 7R 2 1L 1 2L 1 2L 1 1L 1 2L 1" .. " " ..
         "1L 1 1L 2 1L 18 27LU 2L 1 1R 1 1R 1 2R 1 1R 1 2R 1 1R 1 1R 1 1R 3 1R" .. " " ..
         "16 5L 6R 6L 6R 6L 6R 5L 9LD 16L 37 5L 6R 6L 6R 6L 6R 6L",
-        "30 73U 56R 56D 56L 56R 56U 56L 55D 55R 55L 53 18RU 5R 98 23LD 9L 29 5L 6R 6L 6R 6L 6R 4L 17LU" .. " " ..
+        "30 107U 100R 93D 86L 78R 70U 63L 55D 48R 44L 53 18RU 5R 98 23LD 9L 29 5L 6R 6L 6R 6L 6R 4L 17LU" .. " " ..
         "10L 34 26RD 6R 69 26RU 8R 69",
         "30 116Z 16ZL 90Z 32ZR 74Z 16ZR 90Z 32ZL 74Z 32ZL 74Z 16ZR 90Z 53 19LU 102 28RD 3R 71 23RU 6R 33 25LD 5L 32" .. " " ..
         "5L 6R 6L 6R 6L 6R 5L 25LU 3L 34 23RD 1R 79",
@@ -24,7 +24,7 @@ local recorded = {
         "22LD 6L 1 1L 1 1L 1 2L 1 2L 1 1L 1 2L 1 1L 2 1L 20 25RU 7R 1 2R 1 2R 1" .. " " ..
         "1R 1 2R 1 1R 2 1R 60 26RD 6R 30 17LU 7L 38 5L 6R 6L 6R 6L 6R 6L",
         "30 18R 71 18L 72 18R 104 1U 3 1U 3 1U 79 1D 3 1D 3 1D 3 1D 3 1D 57 1U 3 1U" .. " " ..
-        "3 1U 3 1D 93 72U 55R 55D 32 18ZL 98Z 16ZL 90Z 32ZR 74Z 111 1Z 125 1Z 129 1Z 128 1U 24 1Z 95" .. " " ..
+        "3 1U 3 1D 93 107L 74U 41R 32 18ZL 98Z 16ZL 90Z 32ZR 74Z 111 1Z 125 1Z 129 1Z 128 1U 24 1Z 95" .. " " ..
         "1U 24 1Z 95 1U 24 1Z 132 14LU 14L 94 26RD 5R 66 24RU 7R 26 24LD 4L 29 5L 6R 6L 6R 6L 6R" .. " " ..
         "5L 21LU 6L 30 13RU 13R 71 21RD 9R 27 19LD 8L 30 5L 6R 6L 6R 6L 6R 5L 17RU 12R 46 2U 1 2U" .. " " ..
         "1 2U 1 2U 1 1LU 1U 1 1LU 1U 1L 2U 1L 1U 1 1LU 1L 1U 1 2LU 1 1LU 1L 1U 1L 1U" .. " " ..
@@ -47,6 +47,9 @@ local normalUpdate, normalTell = Update, BarrierTell
 local drive, whiteAt
 local turns, waveFrames, gates, strokes = 0, 0, 0, 0
 local casts = {}
+local beforeVolley, pendingThrow
+local defended = {}
+local windupFrame, previousWarning
 local initialHP, initialMax
 local tick = coroutine.yield
 local function waitFor(state)
@@ -65,6 +68,31 @@ local function pressConfirm()
     tick()
 end
 function BarrierTell(key,value)
+    if key=="green" then
+        beforeVolley={x=Arena.x,y=Arena.y,w=Arena.width,h=Arena.height,soulX=Player.x,soulY=Player.y}
+        previousWarning=nil
+    elseif key=="thrust" then
+        assert(beforeVolley and not pendingThrow and Arena.width==92 and Arena.height==92)
+        assert(math.abs(Player.x)<0.01 and math.abs(Player.y)<0.01)
+        pendingThrow=value
+        windupFrame=waveFrames
+    elseif key=="blocked" then
+        assert(value==pendingThrow and Arena.width==92 and Arena.height==92)
+        assert(math.abs(Player.x)<0.01 and math.abs(Player.y)<0.01)
+        local warning=waveFrames-windupFrame
+        assert(warning>=20, "trident warning shorter than a third of a second")
+        assert(previousWarning and warning<previousWarning or not previousWarning and warning>=60,
+               "trident throws must begin slowly and accelerate")
+        previousWarning=warning
+        pendingThrow=nil
+        defended[value]=true
+    elseif key=="clear" and beforeVolley then
+        assert(not pendingThrow and Arena.width==beforeVolley.w and Arena.height==beforeVolley.h)
+        assert(previousWarning<=26, "final trident throw missing its acceleration")
+        assert(Arena.x==beforeVolley.x and Arena.y==beforeVolley.y)
+        assert(math.abs(Player.x-beforeVolley.soulX)<0.01 and math.abs(Player.y-beforeVolley.soulY)<0.01)
+        beforeVolley=nil
+    end
     if key:match("^gate%d+$") then gates=gates+1 end
     if key=="still" or key=="move" then strokes=strokes+1 end
     casts[key]=(casts[key] or 0)+1
@@ -107,7 +135,8 @@ function Update()
     normalUpdate()
     if whiteAt and GetRealGlobal("ow_phase_three_complete") then
         assert(Time.frameCount - whiteAt > 20*60 and gates==39 and strokes==21)
-        for key,count in pairs({brand=10,sweep=10,track=10,thrust=13,temper=10,vault=10,flash=10,orbit=1}) do
+        for side=1,4 do assert(defended[side], "missing trident block on side "..side) end
+        for key,count in pairs({brand=10,sweep=10,track=10,thrust=13,blocked=13,temper=10,vault=10,flash=10,orbit=1}) do
             assert(casts[key]==count, "missing king attack: "..key)
         end
         print("seven barrier defenses and soul absorption completed without taking damage")

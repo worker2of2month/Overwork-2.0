@@ -1,10 +1,12 @@
 local P = require "TiredPatterns"
 local damage = require "AsgoreDamage"
 local crossfire = require("ForgeVolley")()
+local warningSign = require "FireWarningSign"
 P.arena(216, 144)
 local rocks, dust, side, checkedPass
 local fires = {}
 local tier = P.tier
+local quiet = (Encounter.campaignDifficulty or 3) >= 3
 local sweepAt = ({2.40, 2.40, 2.23, 2.14, 2.06})[tier]
 local duration = ({0.96, 0.96, 0.86, 0.80, 0.72})[tier]
 local rest = ({1.02, 1.02, 0.95, 0.90, 0.84})[tier]
@@ -45,12 +47,14 @@ local function strike(t, prev, impact, direction, pass)
             guide.sprite.rotation = 0
             sign.MoveTo(-direction * (Arena.currentwidth / 2 - 16), y)
         end
-        sign.sprite.rotation = vertical and 90 * direction or (direction == 1 and 0 or 180)
+        if not quiet then
+            sign.sprite.rotation = vertical and 90 * direction or (direction == 1 and 0 or 180)
+            Audio.PlaySound("Warning")
+        end
         guide.sprite.alpha, sign.sprite.alpha = 1, 1
-        Audio.PlaySound("Warning")
     end
     if vertical and age < 0 then guide.sprite.alpha = age < -lockLead and 0.55 or 1 end
-    if age < 0 then sign.sprite.alpha = math.floor((age + windup) * 10) % 2 == 0 and 1 or 0.72 end
+    if age < 0 and not quiet then sign.sprite.alpha = math.floor((age + windup) * 10) % 2 == 0 and 1 or 0.72 end
     local plant
     if age < -downstroke then plant = 0.9 * P.ease((age + windup) / (windup - downstroke - 0.12))
     elseif age < 0 then plant = 0.9 + 0.1 * (1 + age / downstroke)^2
@@ -106,7 +110,8 @@ local function begin(round)
     end
     shot = nil
     guide = P.piece("warning/WarningTrident", 0, 0)
-    sign = P.piece(P.art .. "throw_entry", 0, 0)
+    sign = P.piece(quiet and "warning/warning_exclamation" or P.art .. "throw_entry", 0, 0)
+    if quiet then warningSign(sign.sprite, 0.34) end
     guide.sprite.alpha, sign.sprite.alpha = 0, 0
 end
 

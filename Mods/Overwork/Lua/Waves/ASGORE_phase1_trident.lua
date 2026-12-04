@@ -1,5 +1,6 @@
 local dealDamage = require "AsgoreDamage"
 local effects = require "TridentEffects"
+local warningSign = require "FireWarningSign"
 local summonPalm = require "ArenaPalm"
 
 local warningScale = 0.75
@@ -17,6 +18,7 @@ local patterns = {
       rows = 30, rowInterval = 5, rainSpeed = 2.95, rainSway = 10 }
 }
 local tier = Encounter.attackTier or 5
+local quiet = (Encounter.campaignDifficulty or 3) >= 3
 local original = tier >= 4
 local pattern = patterns[tier]
 Encounter.wavetimer = math.huge
@@ -133,13 +135,14 @@ local function prepareThrow()
     end
     local aimY = Player.absy - Player.y + aim
     Audio.PlaySound("bwoar")
-    Audio.PlaySound("Warning")
+    if not quiet then Audio.PlaySound("Warning") end
     warning = effects.create("warning/WarningTrident", "ArenaClipped", -1)
     warning.color = {0.9, 0.9, 0.9}
     warning.Scale(warningScale, warningScale)
     warning.MoveToAbs(Arena.x, aimY)
-    warning_sign = effects.create("asgore_phase1/attack/forge/throw_entry", "ArenaClipped", -1)
-    warning_sign.rotation = direction == 1 and 0 or 180
+    warning_sign = effects.create(quiet and "warning/warning_exclamation" or "asgore_phase1/attack/forge/throw_entry", "ArenaClipped", -1)
+    if quiet then warningSign(warning_sign, 0.34)
+    else warning_sign.rotation = direction == 1 and 0 or 180 end
     warning_sign.MoveToAbs(Arena.x - direction * (Arena.currentwidth / 2 - 16), aimY)
 end
 
@@ -162,7 +165,7 @@ function Update()
             if attack_number < 6 then prepareThrow() end
         end
         if attack_number < 6 then
-            if warning_sign and warning_sign.isactive then
+            if not quiet and warning_sign and warning_sign.isactive then
                 local bright = math.floor((spawntimer - 4) / 6) % 2 == 0
                 warning_sign.alpha = bright and 1 or 0.72
             end

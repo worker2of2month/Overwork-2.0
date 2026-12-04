@@ -124,7 +124,7 @@ local lastAttack
 local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local finale = "ASGORE_phase1_final"
 local finalCue = "AsgoreFinalCue"
-local finalActive, finalScene
+local finalActive, finalScene, finalIntroAt
 -- The tracking trident also has a standalone version in attack practice.
 practice_attacks = {finale, "ASGORE_phase1_tridentswing_2"}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
@@ -179,6 +179,7 @@ local function prepareWave(name, tier)
     nextwaves = {name}
     local practice = #possible_attacks == 1 and practiceTier
     attackTier = math.min(tier or practice or phases.maxTier, phases.maxTier)
+    if practice then campaignDifficulty = ({1, 1, 2, 2, 3})[attackTier] end
     fireballsDifficulty = ({"easy", "normal", "hard", "expert", "master"})[attackTier]
     if name == "ASGORE_phase1_tridentswing" or name == "ASGORE_phase1_tridentswing_2" then
         HideAsgore()
@@ -434,7 +435,7 @@ end
 
 local function startFinalAttack()
     if finalScene == "memories" then FinishAsgoreMemories() end
-    finalScene, finalActive = "bowed", true
+    finalScene, finalActive, finalIntroAt = "bowed", true, nil
     NewAudio.PlayMusic("src", finale, true, NewAudio.GetVolume("src"))
     if NewAudio.Exists(finalCue) then NewAudio.DestroyChannel(finalCue) end
     prepareWave(finale)
@@ -561,32 +562,12 @@ function PhaseTwoSignal(hint)
     return phaseTwoHits
 end
 
+-- Replays use this cue to identify each attack in the barrier fight.
 function BarrierTell(id, direction)
-    phaseTwo.soul(id:match("^gate") or id, direction)
 end
 
-local soulControls = {
-    orange={"Стрелки + Z — рывок сквозь огонь", "Arrows + Z: dash through fire"},
-    cyan={"Встань в просвет. Замри, пока проходит луч.", "Find the gap. Hold still as the beam passes."},
-    purple={"Вверх / вниз — сменить нить", "Tap Up / Down to change thread"},
-    blue={"Вверх — прыжок   Z — отбить удар", "Up to jump   Z to parry"}
-}
-local soulControlHint
 function PhaseTwoSoulCue(id)
     phaseTwoActiveSoul = id ~= "clear" and id or nil
-    if phaseThreeBattle then phaseTwo.soul(id); return end
-    if soulControlHint then
-        if soulControlHint.isactive then soulControlHint.Remove() end
-        soulControlHint=nil
-    end
-    local labels=soulControls[id]
-    if labels then
-        local label=labels[language()=="ru" and 1 or 2]
-        soulControlHint=CreateText("[font:uidialog][novoice][instant]"..label,{16,465},860,"Top")
-        soulControlHint.HideBubble()
-        soulControlHint.progressmode="none"
-        soulControlHint.Scale(0.65,0.65)
-    end
 end
 
 function PhaseTwoDodge(target)
@@ -671,12 +652,26 @@ function Update()
     if missSplit then return end
     if exhausted and closedPose then revealBattlePose() end
     local hits = enemies[1].landedHits
+    local sceneTime = Audio.playtime
+    if finalIntroAt then
+        local leadIn = Time.time - finalIntroAt
+        if leadIn >= 0 then
+            NewAudio.PlayMusic("src", "ASGORE_phase1_final_intro", false, NewAudio.GetVolume("src"))
+            finalIntroAt = nil
+            sceneTime = Audio.playtime
+        else
+            sceneTime = leadIn
+        end
+    end
+    if finalScene == "memories" or finalScene == "tears" then
+        sceneTime = sceneTime + AsgoreMemoryLeadIn
+    end
     if hits == phases.finaleAt and not finalActive then
         local state = GetCurrentState()
         local skip = Input.Menu == 1 and (state == "ENEMYDIALOGUE" or state == "ASGOREBOW")
-        if skip or (finalScene and not Audio.isPlaying) then startFinalAttack() end
+        if skip or (finalScene and not finalIntroAt and not Audio.isPlaying) then startFinalAttack() end
     end
-    if not closedPose and UpdateAsgore(exhausted, finalScene, Audio.playtime, hits, phases.storyHit(hits)) then
+    if not closedPose and UpdateAsgore(exhausted, finalScene, sceneTime, hits, phases.storyHit(hits)) then
         finalScene = "tears"
         local lastStand = rematch and rematch.lastStand or {"За мной ещё есть живые.", "There are still people alive behind me."}
         enemies[1].currentdialogue = {"[noskip]" .. lastStand[selected == "ru" and 1 or 2]}
@@ -729,8 +724,10 @@ end
 local function applyCampaignDifficulty()
     local difficulty = 3
     if not debugBattle and not practicePhase and #possible_attacks > 1 then
-        difficulty = GetRealGlobal("Overwork.Asgore.Difficulty") or 3
+        local saved = GetRealGlobal("Overwork.Asgore.Difficulty")
+        if saved == 1 or saved == 2 or saved == 4 then difficulty = saved end
     end
+    campaignDifficulty = difficulty
     phases = phasePlan(difficulty)
     campaignMaxTier = phases.maxTier
     enemies[1].Call("SetFirstBattleDifficulty", {difficulty})
@@ -768,7 +765,7 @@ function EncounterStarting()
     if not phaseThreeBattle and (not fromCastleAudience or (Inventory.ItemCount == 0 and not GetRealGlobal("Overwork.Castle.PackedBag"))) then
         Inventory.SetInventory(require "Libraries/AsgoreStartingItems")
     end
-    UI.SetStatusSkin("UI/spr_hpname_0", "UI/LastStand/hp_empty", "UI/LastStand/hp_full", "outline", 2)
+    require("Libraries/LastStandHUD")()
     coldIcon = CreateSprite("UI/LastStand/cold_snowflake", "BelowArena")
     coldIcon.SetParent(UI.hplabel)
     coldIcon.SetAnchor(0, 0.5)
@@ -791,10 +788,6 @@ function EncounterStarting()
     hateFill.shader.SetTexture("spritePixels", hateFill.spritename)
     updateChargeBar = require("Libraries/AsgoreChargeBar")(magic)
     updateChargeBar(magic.charge)
-    for _, name in ipairs({"FIGHT", "ACT", "ITEM", "MERCY"}) do
-        local button = UI[name:lower() .. "btn"]
-        UI.ConfigureButton(name, "UI/LastStand/" .. name:lower() .. "_", button.absx)
-    end
     if phaseThreeBattle then
         hitGoal = 7
         magic.enterPhaseTwo(phaseThreeBattle)
@@ -1031,7 +1024,7 @@ function EnemyDialogueEnding()
     end
     if enemies[1].landedHits == phases.finaleAt then
         if not finalScene then
-            NewAudio.PlayMusic("src", "ASGORE_phase1_final_intro", false, NewAudio.GetVolume("src"))
+            finalIntroAt = Time.time + AsgoreMemoryLeadIn
             finalScene = "memories"
             State("ASGOREBOW")
         elseif finalScene == "tears" then

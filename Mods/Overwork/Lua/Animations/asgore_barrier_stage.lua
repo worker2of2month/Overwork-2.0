@@ -45,7 +45,7 @@ return function(baseline, kingScale, frontCapsuleY)
     king.MoveTo(center, baseline)
     king.SetAnimation(poses, 0.2)
     return {
-        update = updateBarrier, king = king, capsules = capsules,
+        update = updateBarrier, king = king, shadow = shadow, capsules = capsules,
         absorb = function() return absorb(king, capsules, positions, hearts) end,
         refill = function()
             for i = 1, #capsules do fillCapsule(i) end

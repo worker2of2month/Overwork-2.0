@@ -179,14 +179,16 @@ local function dodgeStarburst(wave)
     if age == 1 then
         rays, fallingRings, latestShard, targetX, targetY = {}, {}, nil, Player.x, Player.y
         local create = wave.CreateProjectile
+        local ringMarker = campaignDifficulty >= 3 and "warning/warning_exclamation" or "asgore_phase2/strikes/ember0"
         local tip
         wave.CreateProjectile = function(image, x, y, ...)
             local p = create(image, x, y, ...)
             if image == "asgore_phase1/attack/forge/starburst_shard1" then rays[#rays + 1] = {x = x, y = y} end
             if image == "asgore_phase1/attack/forge/starburst_shard0" then latestShard = {p = p, x = x, y = y} end
             if image == "asgore_phase1/attack/forge/falling_ring_tip" then tip = p end
-            if image == "asgore_phase1/attack/forge/falling_ring_warning" then
+            if tip and image == ringMarker then
                 fallingRings[#fallingRings + 1] = {x = x, tip = tip}
+                tip = nil
             end
             return p
         end

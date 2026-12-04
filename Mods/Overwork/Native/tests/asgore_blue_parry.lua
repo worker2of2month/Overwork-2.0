@@ -3,7 +3,7 @@
 Encounter={Call=function() end}
 local makeBullet, sound=CreateProjectileAbs, Audio.PlaySound
 local spear, attack, trial, frame, flashes, deflections, impacts, spearHits
-local litLastFrame, bounced, sparks, restoreAt, restoredX
+local litLastFrame, litAt, bounced, sparks, restoreAt, restoredX
 local bud, firstSeed, seedDipped
 local cases={"short","held","full","interrupt"}
 local tint
@@ -74,10 +74,14 @@ function Update()
     local lit=ink[3]>ink[1] and ink[1]<180
     if lit and not litLastFrame then
         flashes=flashes+1
+        litAt=frame
         assert(#sparks==2 and sparks[1].alpha==0 and sparks[2].alpha==0, "the soul prompted a parry")
     end
+    -- React to the blue blade, including a late press after 300 ms in
+    -- the full duet and after 400 ms in the introductory exercise.
+    local reaction=kind=="short" and 24 or kind=="full" and ({0,9,14,18})[flashes] or 0
     if kind=="held" then rawset(Input,"Confirm",frame==1 and 1 or 2)
-    elseif lit and not litLastFrame then rawset(Input,"Confirm",1) end
+    elseif lit and frame-litAt==reaction then rawset(Input,"Confirm",1) end
     litLastFrame=lit
     local y=spear.y
     local done=attack.update()

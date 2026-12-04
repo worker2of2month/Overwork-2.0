@@ -16,6 +16,7 @@ local gold, pale = {245, 196, 105}, {178, 248, 201}
 local round = Encounter.phaseTwoRound
 local extraSpearWarning = taunted and 0.40 or 0
 local maxTier = Encounter.campaignMaxTier or 5
+local difficulty = Encounter.campaignDifficulty or 3
 local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and math.ceil(round / 4) or Encounter.attackTier or 1)
 local reprise = (round or 1) > 10
 
@@ -106,12 +107,13 @@ end
 
 local function spears(lanes, horizontal, dir, delay)
     local style = horizontal and (dir > 0 and "thrustRight" or "thrustLeft") or "drive"
+    local pace = pattern == "finale" and 1.42 or 1
     delay = spearWindup(delay, style)
     for i, lane in ipairs(lanes) do
         line(lane, horizontal, delay)
         local x, y = horizontal and -dir * 149 or lane, horizontal and lane or 86
-        local o = shot("strikes/lance", x, y, horizontal and dir * 300 or 0,
-                       horizontal and 0 or -248, delay, horizontal and 1.10 or 0.80, "trident")
+        local o = shot("strikes/lance", x, y, horizontal and dir * 300 * pace or 0,
+                       horizontal and 0 or -248 * pace, delay, (horizontal and 1.10 or 0.80) / pace, "trident")
         o.p.sprite.rotation = horizontal and (dir > 0 and 270 or 90) or 180
     end
     Audio.PlaySound("Warning_2", 0.31)
@@ -196,6 +198,7 @@ end
 local function hedgeRow(dir, gap, delay, vertical, drift)
     local opening = (breach and 34 or 21) - (tier - 1)
     local speed = 143 + 6 * (tier - 1)
+    if pattern == "finale" then speed = speed * 1.40 end
     local edge = vertical and 68 or 134
     local limit = (vertical and 142 or 76) + math.abs(drift or 0)
     for side = -1, 1, 2 do
@@ -543,18 +546,28 @@ local function returning(x, y, heading)
 end
 
 local fireFrames = {path.."strikes/ember0", path.."strikes/ember1", path.."strikes/ember2"}
+local fireSign = require "FireWarningSign"
+local function fireEntry(x, y, duration)
+    local mark = place("warning/warning_exclamation", x, y, 0, duration)
+    fireSign(mark.p.sprite, 0.25)
+    return mark.p
+end
+
 local function emberFan(side)
-    -- Lock the aim during the fist animation. Each spark marks one outgoing path.
     local x,y=side*126,58
     local aim=math.atan(Player.y-y,Player.x-x)
     cue("fist",0.75)
-    for i=-2,2 do
-        local angle=aim+i*0.25
-        local dx,dy=math.cos(angle),math.sin(angle)
-        local mark=place(fireFrames[1],x+dx*25,y+dy*25,0,0.75)
-        mark.pulse=true
+    if difficulty >= 3 then
+        fireEntry(x, y, 0.75)
+    else
+        for i=-2,2 do
+            local angle=aim+i*0.25
+            local dx,dy=math.cos(angle),math.sin(angle)
+            local mark=place(fireFrames[1],x+dx*25,y+dy*25,0,0.75)
+            mark.pulse=true
+        end
+        Audio.PlaySound("Warning_2",0.32)
     end
-    Audio.PlaySound("Warning_2",0.32)
     wait(0.75)
     cue("open",0.65)
     for i=-2,2 do
@@ -593,8 +606,12 @@ local function hangingFire(lanes)
             group[#group + 1] = p
         end
         groups[i] = group
-        line(x, false, (4 - i) * 0.53 + 1.05 + (i - 1) * 0.42)
-        Audio.PlaySound("blink", 0.27)
+        if difficulty >= 3 then
+            group.warning = fireEntry(x, 65, math.huge)
+        else
+            line(x, false, (4 - i) * 0.53 + 1.05 + (i - 1) * 0.42)
+            Audio.PlaySound("blink", 0.27)
+        end
         wait(0.53)
     end
     wait(0.63)
@@ -602,6 +619,7 @@ local function hangingFire(lanes)
     cue("open", 2.1)
     wait(0.07) -- The unfolding hand reaches the open-palm cel before the first drop.
     for _, group in ipairs(groups) do
+        if group.warning and group.warning.isactive then group.warning.Remove() end
         for _, o in ipairs(group) do
             if o.p.isactive then
                 -- These are the same projectiles that were held above the field.
@@ -623,6 +641,7 @@ if Encounter.phaseTwoFinalDefense or not withSouls then
 end
 local moves = {
     maxTier = maxTier,
+    difficulty = difficulty,
     extraSpearWarning = extraSpearWarning,
     place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
     diagonal = diagonal, crossfire = crossfire,

@@ -1,5 +1,7 @@
 local P = require "TiredPatterns"
 local Flames = require "RicochetFlames"
+local warningSign = require "FireWarningSign"
+local quiet = (Encounter.campaignDifficulty or 3) >= 3
 P.arena(212, 144)
 local spear, carried, notches, legs, sparks
 local tier = P.tier
@@ -39,8 +41,14 @@ local function begin(round)
         local x = (-126 + (i - 0.5) * stride) * side
         local y = 69 * sign
         path[#path + 1] = {x = x, y = y}
-        notches[i] = P.piece(P.art .. "strike_mark", x, y)
-        notches[i].sprite.rotation = sign > 0 and 0 or 180
+        if quiet then
+            notches[i] = P.piece("warning/warning_exclamation", x, y - sign * 4)
+            warningSign(notches[i].sprite, 0.26)
+            notches[i].sprite.alpha = i == 1 and 1 or 0
+        else
+            notches[i] = P.piece(P.art .. "strike_mark", x, y)
+            notches[i].sprite.rotation = sign > 0 and 0 or 180
+        end
         sign = -sign
     end
     local last = path[#path]
@@ -68,7 +76,7 @@ local function begin(round)
     carried.sprite.alpha = 0
     launchX = nil
     redirectAt = -1
-    Audio.PlaySound("Warning")
+    if not quiet then Audio.PlaySound("Warning") end
 end
 
 local function fireFan(x, y, aim, count, spacing, wait, velocity, fromHand)
@@ -141,8 +149,10 @@ local function tick(t, prev)
     if t < windup then
         local ready = P.ease(t / windup)
         P.pose(-9 * ready, -8 * ready, 5 * ready)
-        for i, notch in ipairs(notches) do
-            notch.sprite.alpha = t >= (i - 1) * 0.15 and 1 or 0.18
+        if not quiet then
+            for i, notch in ipairs(notches) do
+                notch.sprite.alpha = t >= (i - 1) * 0.15 and 1 or 0.18
+            end
         end
         return
     end
@@ -208,6 +218,7 @@ local function tick(t, prev)
         end
         if notches[i] and notches[i].isactive then
             notches[i].Remove()
+            if quiet and notches[i + 1] then notches[i + 1].sprite.alpha = 1 end
             redirectAt = leg.finish
             scatter(leg.b)
             Audio.PlaySound("hammerhit", 0.45)

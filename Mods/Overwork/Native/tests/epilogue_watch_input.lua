@@ -52,6 +52,15 @@ function Update()
     if state == "ACTIONSELECT" then
         assert(NewAudio.GetAudioName("src", false) == "anticipation_post_genocide" and Audio.isPlaying,
                "wrong castle guard battle music")
+        if stateFrames == 2 then
+            for _, name in ipairs({"FIGHT", "ACT", "ITEM", "MERCY"}) do
+                local button = UI[name:lower() .. "btn"]
+                local frame = UI.GetCurrentButton() == name and "_1" or "_0"
+                assert(button.alpha == 1 and button.spritename == "UI/LastStand/" .. name:lower() .. frame, name)
+            end
+            assert(UI.hpbar.background.spritename == "UI/LastStand/hp_empty")
+            assert(UI.hpbar.fill.spritename == "UI/LastStand/hp_full")
+        end
         confirm = stateFrames == 2
     elseif state == "ENEMYSELECT" then
         -- Start with the other guard on the second language run.

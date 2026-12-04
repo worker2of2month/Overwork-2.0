@@ -2,6 +2,7 @@
 local score = require("BarrierScores")
 local dashFx = require("SoulDashFeedback")()
 local round = math.min(Encounter.phaseTwoRound or 1,#score.scores)
+local difficulty = Encounter.campaignDifficulty or 3
 local spell = Encounter.phaseTwoSpell
 local forge = "asgore_phase1/attack/forge/"
 local art = "asgore_phase3/attacks/"
@@ -9,11 +10,10 @@ local firewalls = {art.."firewall_0", art.."firewall_1", art.."firewall_2"}
 local colors = {cyan={87,229,253}, orange={255,150,46}, purple={203,110,255},
     green={93,238,126}, yellow={255,226,73}, blue={37,89,255}}
 local steel, white = {170,188,220}, {255,247,193}
-local dirs = {{1,0},{0,1},{-1,0},{0,-1}}
-local keys = {"Right","Up","Left","Down"}
 local objects, blades = {}, {}
 local time, nextBeat = 0, 0
 local mode, guard, rail, facing, jumpSpeed, parryUntil, parryReady, guardShot
+local volley, beforeVolley
 local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
 local oldColor = Player.sprite.color
 local ward, quenchedUntil = spell, -1
@@ -69,17 +69,28 @@ local function setMode(id)
     if mode=="orange" then
         dashFx.clear()
         dashEnd=0
+    elseif mode=="green" then
+        guard.remove()
+        volley.remove()
+        -- Revival can already have requested the action-menu arena.
+        if Arena.width==92 and Arena.height==92 then
+            Arena.MoveToAndResize(beforeVolley.x,beforeVolley.y,beforeVolley.w,beforeVolley.h,true,true)
+            Player.MoveTo(beforeVolley.soulX,beforeVolley.soulY,true)
+        end
+        guard,volley,beforeVolley=nil,nil,nil
     end
     mode=id
     Player.SetControlOverride(id=="purple" or id=="green" or id=="blue")
     Player.sprite.color=oldColor
     if id then Player.sprite.color32=colors[id] end
     tell(id or "clear")
-    if guard and guard.p.isactive then guard.p.Remove() end
-    guard=nil
     if id=="green" then
+        beforeVolley={x=Arena.x,y=Arena.y,w=Arena.width,h=Arena.height,soulX=Player.x,soulY=Player.y}
+        Arena.MoveToAndResize(320,136,92,92,true,true)
+        Player.MoveTo(0,0,true)
         facing=2
-        guard=place(art.."shield",Player.x,Player.y+14,0,math.huge)
+        volley=require("BarrierTridentVolley")()
+        guard=require("GreenSoulGuard")()
     elseif id=="purple" then
         rail=clamp(math.floor(Player.y/42+0.5),-1,1)
     elseif id=="blue" then
@@ -98,7 +109,7 @@ local function coldSteel(count)
         tell("brand",side)
         for j=-1,1 do
             local at=x+j*13
-            guide(at,0,2,144,lead,white)
+            if difficulty < 3 then guide(at,0,2,144,lead,white) end
             local p=shape(forge.."prong_glow0",at,0,148,5,lead,0.28,"trident",steel)
             paint(p,"prong",148/32,1,false,true)
             p.p.sprite.rotation=90
@@ -148,7 +159,7 @@ local function tracks(count)
         for lane=-1,1 do
             if lane~=safe then
                 local y=lane*42
-                guide(0,y,276,2,lead,colors.purple)
+                if difficulty < 4 then guide(0,y,276,2,lead,colors.purple) end
                 for side=-1,1,2 do
                     local tooth=shape(forge.."prong_glow0",side*144,y,145,12,lead,0.63,"trident",steel,
                         function(o,t) o.p.MoveTo(side*(143-142*math.min(t/0.32,1)),o.y) end)
@@ -166,24 +177,21 @@ end
 
 local function honorGuard(count)
     setMode("green")
-    local order={2,1,4,3,1,2,3,4,1,3}
+    local order=count==3 and {3,2,1} or {2,1,4,3,1,2,3,4,1,3}
     for i=1,count do
         local side=order[i]
-        local dx,dy=table.unpack(dirs[side])
-        -- The shield finds a fixed footing before the king sends his thrusts.
-        local x,y=Player.x,Player.y
-        local reach=(dx~=0 and 140-x*dx or 74-y*dy)
-        local lead=windup(i==1 and 0.65 or 0.36,dx)
-        guide(x+dx*reach/2,y+dy*reach/2,dx~=0 and reach or 2,dy~=0 and reach or 2,lead,white)
-        local lance=shape(forge.."prong_glow0",x+dx*reach,y+dy*reach,26,6,lead,0.58,"trident",white,linear)
-        paint(lance,"prong")
-        lance.p.sprite.rotation=math.deg(math.atan(-dy,-dx))
-        lance.vx,lance.vy=-dx*reach/0.43,-dy*reach/0.43
-        lance.p.SetVar("shieldSide",side)
+        local tempo=(i-1)/(count-1)
+        local lead=0.90-0.60*tempo+(bait and 0.40 or 0)
+        local push=0.34-0.20*tempo
+        local recoil=0.32-0.16*tempo
+        local rest=0.21-0.14*tempo
+        bait=false
+        volley.prepare(side,time,lead,push,recoil)
+        Audio.PlaySound("Warning_2",0.30)
         tell("thrust",side)
         wait(lead)
-        cast("release",0,dx)
-        wait(0.55)
+        Audio.PlaySound("toss",0.30)
+        wait(push+recoil+rest)
     end
 end
 
@@ -301,10 +309,13 @@ end
 local function updateControls(dt)
     local dx=(held("Right") and 1 or 0)-(held("Left") and 1 or 0)
     if mode=="green" then
-        for i,k in ipairs(keys) do if held(k) then facing=i;break end end
-        local x,y=table.unpack(dirs[facing])
-        guard.p.MoveTo(Player.x+x*15,Player.y+y*15)
-        guard.p.sprite.rotation=(facing-2)*90
+        facing=guard.direction(facing)
+        guard.update(dt,facing)
+        if volley.update(time,facing) then
+            guard.block(facing)
+            Audio.PlaySound("dang",0.45)
+            tell("blocked",facing)
+        end
     elseif mode=="purple" then
         if Input.Up==1 then rail=math.min(1,rail+1) end
         if Input.Down==1 then rail=math.max(-1,rail-1) end
@@ -391,11 +402,6 @@ function OnHit(p)
     if (stroke=="still" and not Player.isMoving) or (stroke=="move" and Player.isMoving) then return end
     if p.GetVar("dashFront") and time<dashEnd then
         dashFx.passFire()
-        return
-    end
-    if mode=="green" and p.GetVar("shieldSide")==facing then
-        p.Remove()
-        Audio.PlaySound("dang",0.32)
         return
     end
     if p.GetVar("parryable") and time<parryUntil then p.Remove(); return end

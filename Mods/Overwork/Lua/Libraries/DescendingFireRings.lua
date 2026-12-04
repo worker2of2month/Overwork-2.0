@@ -1,8 +1,12 @@
+local showWarningSign = require "FireWarningSign"
 local art = "asgore_phase1/attack/forge/falling_ring"
 local flames = {art .. "0", art .. "1"}
+local ember = "asgore_phase2/strikes/ember"
+local emberFrames = {ember .. "0", ember .. "1", ember .. "2"}
 
 return function()
     local rings, active = {}, {}
+    local quietWarning = (Encounter.campaignDifficulty or 3) >= 3
 
     local function remove(ring)
         if ring.marker and ring.marker.isactive then ring.marker.Remove() end
@@ -13,27 +17,34 @@ return function()
 
     function rings.drop(x, offset, speed, radius, gapAngle, halfGap, warning)
         local top = Arena.height / 2
-        local ring = {startY = top + offset, age = -warning, speed = speed, radius = radius, pieces = {}}
+        local ring = {x = x, startY = top + offset, age = -warning, speed = speed, radius = radius,
+                      distance = 2 * top + offset + radius, turn = x < 0 and 72 or -72, pieces = {}}
         -- Both gold tips travel with the opening. Adjacent flames overlap along
         -- the rest of the circumference, including at the largest radius.
         local arc = 360 - 2 * halfGap
-        local steps = math.ceil(radius * math.rad(arc) / 8)
+        local steps = math.ceil(1.33 * radius * math.rad(arc) / 8)
         for i = 0, steps do
             local angle = gapAngle + halfGap + arc * i / steps
-            local dx, dy = radius * math.cos(math.rad(angle)), radius * math.sin(math.rad(angle))
+            local dx, dy = math.cos(math.rad(angle)), math.sin(math.rad(angle))
             local tip = i == 0 or i == steps
-            local p = CreateProjectile(tip and art .. "_tip" or flames[1], x + dx, ring.startY + dy, "ArenaClipped")
+            local p = CreateProjectile(tip and art .. "_tip" or flames[1], x + radius * dx, ring.startY + radius * dy, "ArenaClipped")
             if not tip then p.sprite.SetAnimation(flames, 0.1) end
             p.sprite.rotation = angle + 90
             p.sprite.alpha = 0.38
             p.ppcollision = true
-            ring.pieces[#ring.pieces + 1] = {shot = p, dy = dy}
+            ring.pieces[#ring.pieces + 1] = {shot = p, dx = dx, dy = dy, angle = angle}
         end
-        -- The small wheel remains visible even when the entire arc is above the arena.
-        ring.marker = CreateProjectile(art .. "_warning", x, top - 12, "ArenaClipped")
-        ring.marker.sprite.rotation = gapAngle
+        -- Show where the ring will enter while its opening is still offscreen.
+        if quietWarning then
+            ring.marker = CreateProjectile("warning/warning_exclamation", x, top - 9, "ArenaClipped")
+            showWarningSign(ring.marker.sprite, 0.25)
+        else
+            ring.marker = CreateProjectile(emberFrames[1], x, top - 6, "ArenaClipped")
+            ring.marker.sprite.SetAnimation(emberFrames, 0.12)
+            ring.marker.sprite.Scale(0.75, 0.75)
+            Audio.PlaySound("trident_pickup", 0.30)
+        end
         active[#active + 1] = ring
-        Audio.PlaySound("trident_pickup", 0.30)
     end
 
     function rings.update()
@@ -42,7 +53,11 @@ return function()
             ring.age = ring.age + Time.dt
             if ring.age >= 0 then
                 local y = ring.startY - ring.speed * ring.age
-                if y + ring.radius < -Arena.height / 2 - 8 then
+                local progress = math.min(1, ring.speed * ring.age / ring.distance)
+                local turn = ring.turn * progress^2 * (3 - 2 * progress)
+                local c, s = math.cos(math.rad(turn)), math.sin(math.rad(turn))
+                local radius = ring.radius * (1 + 0.33 * math.sin(math.pi * progress)^2)
+                if y + radius < -Arena.height / 2 - 8 then
                     remove(ring)
                     table.remove(active, i)
                 else
@@ -53,7 +68,9 @@ return function()
                         Audio.PlaySound("toss", 0.35)
                     end
                     for _, piece in ipairs(ring.pieces) do
-                        piece.shot.y = y + piece.dy
+                        piece.shot.MoveTo(ring.x + radius * (piece.dx * c - piece.dy * s),
+                                          y + radius * (piece.dx * s + piece.dy * c))
+                        piece.shot.sprite.rotation = piece.angle + turn + 90
                         if launch then
                             piece.shot.sprite.alpha = 1
                             piece.shot.SetVar("type", "stream")

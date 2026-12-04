@@ -5,7 +5,7 @@ local tier, current = 1, nil
 local pieces, warnedAt, armedAt, previousLead
 local name, tired
 local wheelShots, wheelRingLanes, thrusts, lastGuide
-local attackWarnings, longestLead, ringTip, ringCrossed
+local attackWarnings, longestLead, fallingRings, ringTips
 
 function EnemyDialogueEnding()
     choose()
@@ -15,7 +15,7 @@ function EnemyDialogueEnding()
     assert(enemies[1].exhausted == tired)
     current, pieces, warnedAt, armedAt = nil, {}, nil, nil
     wheelShots, wheelRingLanes, thrusts, lastGuide = {}, {}, {}, nil
-    attackWarnings, longestLead, ringTip, ringCrossed = {}, 0, nil, false
+    attackWarnings, longestLead, fallingRings, ringTips = {}, 0, {}, {}
 end
 
 function Update()
@@ -30,17 +30,24 @@ function Update()
         current = wave
         assert(wave.scriptname == name)
         local create = wave.CreateProjectile
+        local ringMarker = campaignDifficulty >= 3 and "warning/warning_exclamation" or "asgore_phase2/strikes/ember0"
         wave.CreateProjectile = function(image, x, y, ...)
             local p = create(image, x, y, ...)
-            if image == "asgore_phase1/attack/forge/wheel_axle" or image == "asgore_phase1/attack/forge/starburst_shell0" then
+            if image == "asgore_phase1/attack/forge/wheel_axle" or (name == "ASGORE_phase1_starburst" and image == "asgore_phase1/attack/forge/volley_cinder0") then
                 attackWarnings[#attackWarnings + 1] = {p = p, at = Time.wave}
-            elseif image == "asgore_phase1/attack/forge/falling_ring_tip" and not ringTip then
-                ringTip = {p = p, x = x, y = y, at = Time.wave}
+            elseif image == "asgore_phase1/attack/forge/falling_ring_tip" then
+                ringTips[#ringTips + 1] = p
+            elseif #ringTips > 0 and image == ringMarker then
+                assert(#ringTips == 2, "falling ring must mark both ends of its opening")
+                local a, b = ringTips[1], ringTips[2]
+                local dx, dy = b.x - a.x, b.y - a.y
+                fallingRings[#fallingRings + 1] = {a=a, b=b, x=x, tipY=a.y, at=Time.wave,
+                    startAngle=math.atan(dy,dx), startFacing=a.sprite.rotation, span=math.sqrt(dx^2+dy^2)}
+                if name == "ASGORE_phase1_firewheel" then wheelRingLanes[#wheelRingLanes + 1] = x end
+                ringTips = {}
             end
             if name == "ASGORE_phase1_firewheel" and image == "firebullet0" then
                 wheelShots[#wheelShots + 1] = {p = p, x = x, y = y, warning = Time.wave}
-            elseif name == "ASGORE_phase1_firewheel" and image == "asgore_phase1/attack/forge/falling_ring_warning" then
-                wheelRingLanes[#wheelRingLanes + 1] = x
             elseif name == "ASGORE_phase1_kiln" then
                 if image == "asgore_phase1/attack/forge/kiln_lane0" then
                     lastGuide = Time.wave
@@ -65,13 +72,22 @@ function Update()
             table.remove(attackWarnings, i)
         end
     end
-    if ringTip and ringTip.p.isactive then
-        if ringTip.p.GetVar("type") then
-            local minLead = name == "ASGORE_phase1_firewheel" and 1.08 or 0.5
-            assert(Time.wave - ringTip.at >= minLead and math.abs(ringTip.p.x - ringTip.x) < 0.01)
-            if ringTip.p.y < -10 then ringCrossed = true end
-        else
-            assert(math.abs(ringTip.p.y - ringTip.y) < 0.01, "ring moved during its warning")
+    for _, ring in ipairs(fallingRings) do
+        local a, b = ring.a, ring.b
+        if a.isactive and b.isactive then
+            if a.GetVar("type") then
+                assert(Time.wave - ring.at >= 1.08 and b.GetVar("type") == "stream" and a.ppcollision and b.ppcollision)
+                local dx, dy = b.x - a.x, b.y - a.y
+                local scale = math.sqrt(dx^2 + dy^2) / ring.span
+                local turn = (math.deg(math.atan(dy,dx) - ring.startAngle) + 180) % 360 - 180
+                local facingError = (a.sprite.rotation - ring.startFacing - turn + 180) % 360 - 180
+                assert(math.abs(facingError) < 0.1, "tip sprite did not rotate with the live opening")
+                if scale > 1.25 then ring.expanded = true end
+                if ring.expanded and scale < 1.15 then ring.contracted = true end
+                if turn * (ring.x < 0 and 1 or -1) > 50 and a.y < -10 then ring.crossed = true end
+            else
+                assert(not b.GetVar("type") and math.abs(a.y - ring.tipY) < 0.01, "ring moved during its warning")
+            end
         end
     end
     if not armedAt then
@@ -109,7 +125,10 @@ end
 function DefenseEnding()
     local lead = longestLead
     if name == "ASGORE_phase1_starburst" or name == "ASGORE_phase1_firewheel" then
-        assert(ringCrossed, "missing descending fire ring")
+        assert(#fallingRings > 0, "missing descending fire ring")
+        for _, ring in ipairs(fallingRings) do
+            assert(ring.crossed and ring.contracted, "ring did not rotate its opening and change diameter during descent")
+        end
     else
         assert(warnedAt and armedAt, "missing warning or live hazard")
         lead = armedAt - warnedAt

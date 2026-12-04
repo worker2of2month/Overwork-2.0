@@ -47,9 +47,9 @@ constexpr struct {
     {CampaignDifficulty::normal, "Standard", "15 + 15",
      "Dodge denser volleys as attacks reach 4/5.", "Залпы становятся плотнее. Атаки доходят до 4/5."},
     {CampaignDifficulty::hard, "Hard", "20 + 20",
-     "Full-strength attacks (5/5) with autosaves.", "Атаки в полную силу (5/5). Есть автосохранения."},
+     "Attacks at 5/5. Fewer hints. Autosaves on.", "Атаки 5/5. Меньше подсказок. Есть автосохранения."},
     {CampaignDifficulty::nightmare, "TRUE GENOCIDE", "20 + 20",
-     "Full-strength attacks (5/5). No autosaves.", "Атаки в полную силу (5/5). Без автосохранений."}
+     "Attacks at 5/5. Minimal hints. No autosaves.", "Атаки 5/5. Минимум подсказок. Без автосохранений."}
 };
 
 constexpr Color ink{248,246,235,255}, gold{255,209,57,255}, dim{156,151,148,255};

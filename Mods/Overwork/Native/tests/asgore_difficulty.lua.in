@@ -24,6 +24,8 @@ local opening, exhausted, finale, newStrikes = 0, 0, 0, 0
 local missed = checkpointRun == "resume"
 local sawOutro, sawPeak, phaseTwoProbe = false, false, 0
 local row, previousX, observedSpeed
+local newWarnings = {}
+local fan, teeth, trajectories, bounces, brightCoals = 0, 0, 0, 0, 0
 local drops, sparks = 0, 0
 local sawReady = false
 if @difficulty@ == 4 then
@@ -55,6 +57,16 @@ end
 local function checkHedgeSpeed(state)
     if state == "ACTIONSELECT" then
         if phaseTwoProbe > 0 then
+            if phaseTwoProbe == 1 then
+                -- Two furnace curtains, one petal fan, and one bank of bouncing coals.
+                local assisted = @difficulty@ <= 2
+                local bank = math.ceil((cap + 2) / 2) + 1
+                assert(fan == (assisted and 2 or 0) and teeth == (assisted and 6 or 0)
+                    and trajectories == (assisted and bank or 0) and bounces == (@difficulty@ < 4 and bank or 0)
+                    and brightCoals == 6,
+                    ("difficulty %d: fan %d, teeth %d, paths %d, rebounds %d, bright coals %d"):format(
+                        @difficulty@, fan, teeth, trajectories, bounces, brightCoals))
+            end
             if @difficulty@ == 4 then assert(phaseTwoSoulsActive, "midpoint failed to unlock the six souls") end
             assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1))) < 0.1,
                    "wrong high-round hedge speed in stage " .. phaseTwoProbe .. ": " .. tostring(observedSpeed))
@@ -89,10 +101,27 @@ local function checkHedgeSpeed(state)
             local spawn = wave.CreateProjectile
             wave.CreateProjectile = function(image, x, y, ...)
                 local p = spawn(image, x, y, ...)
+                if phaseTwoProbe == 1 and (image == "px" or image == "asgore_phase2/strikes/ember0") then
+                    newWarnings[#newWarnings + 1] = p
+                end
                 if not row and image == "asgore_phase2/strikes/briar2" and math.abs(x) == 134 then row = p end
                 return p
             end
         end
+        -- Scale and color are applied by the attack immediately after CreateProjectile returns.
+        for _, p in ipairs(newWarnings) do
+            local s = p.sprite
+            local w, h = s.xscale, s.yscale
+            if s.spritename == "px" then
+                if w == 16 and h == 1 then fan = fan + 1 end
+                if w == 11 and h == 3 then teeth = teeth + 1 end
+                if w == 23 and h == 2 then trajectories = trajectories + 1 end
+                if w == 9 and h == 3 then bounces = bounces + 1 end
+            elseif s.color32[1] == 255 and s.color32[2] == 213 and s.color32[3] == 106 then
+                brightCoals = brightCoals + 1
+            end
+        end
+        newWarnings = {}
         if row and row.isactive and row.GetVar("danger") and not observedSpeed then
             if previousX and math.abs(row.x - previousX) > 0.01 then
                 observedSpeed = math.abs(row.x - previousX) / Time.dt
@@ -104,6 +133,7 @@ end
 
 function Update()
     update()
+    assert(campaignDifficulty == @difficulty@, "wrong campaign difficulty inside the encounter")
     local state, monster = GetCurrentState(), enemies[1]
     age = state == previous and age + 1 or 1
     previous = state

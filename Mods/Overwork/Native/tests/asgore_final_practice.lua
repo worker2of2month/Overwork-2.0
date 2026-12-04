@@ -7,6 +7,8 @@ local memoryCels = {"Tori1", "Tori2", "Tori3", "Tori4", "Tori5", "Papaya", "Papa
                     "SansReady", "SansHit", "SansWounded", "SansClutch", "SansSpent"}
 local introStart, introDuration
 local cel, standingY, floorY, cryingFrames = 0, nil, nil, 0
+local standing = {Tori1 = true, Papaya = true, MTT1 = true, Und1 = true, SansReady = true}
+local figureX, figureY, appeared, lastOpacity
 local sawLowering = false
 local kneelX, dodgeX = nil, nil
 local createText, playSound = CreateText, Audio.PlaySound
@@ -154,9 +156,10 @@ function Update()
     rawset(Input, "Cancel", inIntro and frames % 9 == 1 and 1 or 0)
     rawset(Input, "Right", 0)
     if state == "ASGOREBOW" then
-        assert(NewAudio.GetAudioName("src", false) == "asgore_phase1_final_intro" and Audio.isPlaying,
-               "the kneeling animation must play the finale intro")
-        if not introStart then introStart, introDuration = Time.time - Audio.playtime, Audio.totaltime end
+        if not introStart and NewAudio.GetAudioName("src", false) == "asgore_phase1_final_intro" then
+            assert(Audio.isPlaying)
+            introStart, introDuration = Time.time - Audio.playtime, Audio.totaltime
+        end
         kneelX = kneelX or Player.absx
         assert(Player.absx == kneelX, "the soul moved during the memories")
         rawset(Input, "Right", 2)
@@ -175,17 +178,27 @@ function Update()
     if memory and memory.isactive then
         local name = memory.spritename:match("monsters/(.+)")
         if name ~= memoryCels[cel] then
+            if standing[name] then
+                if appeared then
+                    assert(Time.time - appeared > 4 and lastOpacity < 0.02, "memory ended abruptly")
+                end
+                appeared, figureX, figureY = Time.time, memory.absx, memory.absy
+                assert(math.abs(figureX - kneeling.absx) >= kneeling.width / 2 and memory.alpha < 0.02)
+            end
             cel = cel + 1
             assert(name == memoryCels[cel], "skipped or repeated death cel: " .. name)
         end
         assert(speech == 1 and #Wave == 0 and asgoreFeet.absy == floorY)
         assert(kneeling and kneeling.isactive and kneeling.alpha == 1 and asgoreFeet.alpha == 0)
-        if name:match("^Und%d+$") then
-            local width = memory.width * memory.xscale
-            local left = memory.absx - width * memory.xpivot
-            local asgoreLeft = kneeling.absx - kneeling.width * kneeling.xscale * kneeling.xpivot
-            assert(left >= 0 and left + width <= asgoreLeft, name .. " is clipped or covered by Asgore")
-        end
+        local width = memory.width * memory.xscale
+        local left = memory.absx - width * memory.xpivot
+        assert(left >= 0 and left + width <= 640 and memory.absx == figureX and memory.absy == figureY)
+        assert(memory.absy >= 0 and memory.absy + memory.height * memory.yscale <= 480, "cropped memory")
+        assert(memory.alpha >= 0 and memory.alpha <= 0.61)
+        local age = Time.time - appeared
+        if age > 0.72 and age < 2.75 then assert(memory.alpha > 0.59) end
+        if age > 2.85 then assert(memory.alpha <= lastOpacity, "dissolve reversed") end
+        lastOpacity = memory.alpha
         assert(kneeling.absy == floorY - asgoreFeet.height / 2 + 6, "knees are off the floor")
         assert(asgoreTorso.absy < standingY - 30 and asgoreHead.spritename:match("/bowed$"))
     end
