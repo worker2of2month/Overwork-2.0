@@ -1,5 +1,6 @@
 -- The king strikes every cue himself. All coordinates are local to the 276 x 144 forge.
 local score = require("BarrierScores")
+local dashFx = require("SoulDashFeedback")()
 local round = math.min(Encounter.phaseTwoRound or 1,#score.scores)
 local spell = Encounter.phaseTwoSpell
 local forge = "asgore_phase1/attack/forge/"
@@ -65,6 +66,10 @@ local function clearVolleys()
     end
 end
 local function setMode(id)
+    if mode=="orange" then
+        dashFx.clear()
+        dashEnd=0
+    end
     mode=id
     Player.SetControlOverride(id=="purple" or id=="green" or id=="blue")
     Player.sprite.color=oldColor
@@ -306,17 +311,20 @@ local function updateControls(dt)
         Player.MoveTo(clamp(Player.x+dx*Player.speed*dt,-129,129),
             Player.y+clamp(rail*42-Player.y,-270*dt,270*dt),true)
     elseif mode=="orange" then
+        dashFx.update(dt)
         if Input.Confirm==1 and time>=dashReady then
             local dy=(held("Up") and 1 or 0)-(held("Down") and 1 or 0)
             if dx==0 and dy==0 then dx=dashDefault end
             local length=math.sqrt(dx*dx+dy*dy)
             dashX,dashY=dx/length,dy/length
             dashEnd,dashReady=time+0.19,time+0.62
-            Audio.PlaySound("toss",0.32)
+            dashFx.start()
         end
         Player.SetControlOverride(time<dashEnd)
         if time<dashEnd then
+            local fromX,fromY=Player.absx,Player.absy
             Player.MoveTo(clamp(Player.x+dashX*290*dt,-129,129),clamp(Player.y+dashY*290*dt,-63,63),true)
+            dashFx.trace(fromX,fromY)
         end
     elseif mode=="yellow" then
         if held("Confirm") and time>=fireReady then fireShot();fireReady=time+0.17 end
@@ -381,7 +389,10 @@ function OnHit(p)
     if not danger or Player.isHurting or Player.debugInvincible then return end
     local stroke=p.GetVar("barrierStroke")
     if (stroke=="still" and not Player.isMoving) or (stroke=="move" and Player.isMoving) then return end
-    if p.GetVar("dashFront") and time<dashEnd then return end
+    if p.GetVar("dashFront") and time<dashEnd then
+        dashFx.passFire()
+        return
+    end
     if mode=="green" and p.GetVar("shieldSide")==facing then
         p.Remove()
         Audio.PlaySound("dang",0.32)

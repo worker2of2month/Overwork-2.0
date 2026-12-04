@@ -11,6 +11,7 @@ local passed, hurt, steps = {}, {}, {}
 local blocks, misses, pods, shotFirst, fans = 0, 0, {}, false, 0
 local hearts, cyanBars, purpleBars, greenBars = {}, {}, 0, 0
 local rings, flames, thorns, caughtThorn, diagonal = {}, {}, {}, false, false
+local trail, crossedBurst, sawFadingTrail
 local keys = {"Up", "Down", "Left", "Right", "Confirm"}
 
 function PhaseTwoSoulCue(id)
@@ -22,17 +23,23 @@ function PhaseTwoSoulCue(id)
         assert(tint[1]~=originalTint[1] or tint[2]~=originalTint[2] or tint[3]~=originalTint[3],
                "active SOUL kept its ordinary colour")
         active, entered = id, Time.time
-        if id=="orange" then walls, rings, flames, bursts, lastDash = {}, {}, {}, 0, nil end
+        if id=="orange" then
+            walls, rings, flames, bursts, lastDash = {}, {}, {}, 0, nil
+            trail, crossedBurst, sawFadingTrail = {}, {}, false
+        end
         if id=="cyan" then thorns={} end
     elseif active then
         local tint = Player.sprite.color32
         for i=1,3 do assert(tint[i]==originalTint[i], "SOUL tint survived cleanup") end
         if active=="orange" then
+            for _,mark in ipairs(trail) do assert(not mark.isactive,"dash trail survived the orange SOUL") end
             for i=#walls,1,-1 do
                 if walls[i].p.GetVar("soulRule")~="orange" then table.remove(walls,i) end
             end
             if round==2 then
                 assert(#rings==3 and bursts==2 and testedRecharge, "held or cooling-down Confirm fired again")
+                assert(crossedBurst[1], "the protected ring crossing made no sound")
+                assert(sawFadingTrail, "no fading dash trail among "..#trail.." heart sprites")
                 assert(rings[1].safe and rings[1].escaped and rings[2].hurt and rings[3].hurt,
                        "escape the first closing circle, take damage walking or dashing too early")
             elseif round==6 or round==7 then
@@ -49,12 +56,24 @@ end
 
 Audio.PlaySound = function(name, ...)
     if active=="green" and name=="dang" then blocks=blocks+1 end
-    if active=="orange" and name=="toss" then bursts=bursts+1 end
+    if active=="orange" and name=="soul_dash" then bursts=bursts+1 end
+    if active=="orange" and name=="soul_dash_clear" then
+        assert(bursts>0 and not crossedBurst[bursts], "duplicate fire cue during one dash")
+        crossedBurst[bursts]=true
+    end
     return sound(name,...)
 end
 
 local function watch(nextWave)
     wave = nextWave
+    local create=wave.CreateSprite
+    wave.CreateSprite=function(name,layer,...)
+        local sprite=create(name,layer,...)
+        if active=="orange" and name=="ut-heart" and layer=="ArenaClipped" then
+            trail[#trail+1]=sprite
+        end
+        return sprite
+    end
     local hit, spawn = wave.OnHit, wave.CreateProjectile
     realHit=hit
     wave.OnHit = function(p)
@@ -122,6 +141,9 @@ local function watch(nextWave)
 end
 
 local function driveOrange()
+    local first=trail[1]
+    if #trail>=3 and first.isactive and first.alpha>0 and first.alpha<0.6
+       and math.abs(first.absx-Player.absx)>8 then sawFadingTrail=true end
     if round==8 and lastDash and Time.time-lastDash>0.04 then
         -- Interrupt an active dash after an ordinary attack hits it.
         local seed=wave.CreateProjectile("asgore_phase2/strikes/seed0",Player.x,Player.y)

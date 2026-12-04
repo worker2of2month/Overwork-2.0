@@ -15,6 +15,7 @@ function M.new(a)
     local pieces, pods = {}, {}
     local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer, blessing
     local dash
+    local dashFx=require("SoulDashFeedback")()
 
     local function piece(image, x, y, delay, life, move, danger)
         local o = a.place(image, x, y, delay, life, move, danger)
@@ -38,6 +39,7 @@ function M.new(a)
         if not color then return end
         if color == "green" or color == "purple" or dash then Player.SetControlOverride(false) end
         dash = nil
+        dashFx.clear()
         for _, o in ipairs(pieces) do
             if o.p.isactive then o.p.Remove() end
         end
@@ -351,24 +353,19 @@ function M.new(a)
         dash.cooldown = math.max(0, dash.cooldown - dt)
         if pressed and not dash.held and dash.cooldown == 0 then
             dash.dx, dash.dy = dx, dy
-            dash.left, dash.cooldown, dash.trail = 0.20, 0.60, 0
+            dash.left, dash.cooldown = 0.20, 0.60
             Player.SetControlOverride(true)
-            Audio.PlaySound("toss", 0.32)
+            dashFx.start()
         end
         dash.held = pressed
         dash.active = dash.left > 0
         if dash.active then
             dx, dy = dash.dx, dash.dy
             local step = math.min(dt, dash.left)
-            dash.trail = dash.trail - step
-            if dash.trail <= 0 then
-                local spark = piece("asgore_phase2/spark", Player.x, Player.y, 0, 0.11)
-                spark.p.sprite.color32 = colors.orange
-                spark.p.sprite.Scale(0.5, 0.5)
-                dash.trail = 0.055
-            end
+            local fromX,fromY=Player.absx,Player.absy
             Player.MoveTo(clamp(Player.x + dx * 280 * step, -129, 129),
                           clamp(Player.y + dy * 280 * step, -63, 63), true)
+            dashFx.trace(fromX,fromY)
             dash.left = dash.left - step
             if dash.left == 0 then Player.SetControlOverride(false) end
         end
@@ -376,6 +373,7 @@ function M.new(a)
 
     function self.update(dt)
         if dash then
+            dashFx.update(dt)
             updateDash(dt)
         elseif color == "green" then
             for i, key in ipairs(keys) do
@@ -397,7 +395,10 @@ function M.new(a)
     function self.protects(p)
         local rule = p.GetVar("soulRule")
         if rule == "cyan" then return not Player.isMoving end
-        if rule == "orange" then return dash and dash.active end
+        if rule == "orange" and dash and dash.active then
+            dashFx.passFire()
+            return true
+        end
         if color == "green" and p.GetVar("shieldSide") == facing then return true end
         if color == "yellow" and blessing and blessing.p.isactive then
             blessing.p.Remove()
