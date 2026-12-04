@@ -706,6 +706,9 @@ function EncounterStarting()
         beginSecondPhase(true)
         return
     end
+    UI.background.Set("asgore_phase2/hall")
+    UI.background.Scale(2, 2)
+    UI.background.alpha = 1
     if (resumeAsgoreCheckpoint and not retryOpening) or practicePhase=="1.5" then
         if resumeAsgoreCheckpoint then
             local rematches = require("Libraries/AsgoreRematches")

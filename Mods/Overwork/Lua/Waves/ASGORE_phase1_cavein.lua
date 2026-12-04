@@ -14,7 +14,6 @@ local windup, downstroke, hold, recovery = 0.60, 0.09, 0.12, 0.25
 local throwSpeed = ({400, 440, 480, 530, 580})[tier]
 local lockLead = ({windup, windup, windup, 0.48, 0.36})[tier]
 local guide, sign, shot, shotAt, shotDirection, shotVertical
-local ember, igniteAt
 
 local function strike(t, prev, impact, direction, pass)
     local age = t - impact
@@ -102,7 +101,7 @@ local function begin(round)
         local y = (i - 10) * 8
         fires[i] = P.flame(-125 * side, y, 0.65, "front")
     end
-    shot, ember = nil, nil
+    shot = nil
     guide = P.piece("warning/WarningTrident", 0, 0)
     sign = P.piece("warning/warning_exclamation", 0, 0)
     sign.sprite.Scale(0.52, 0.52)
@@ -166,15 +165,6 @@ local function tick(round, t, prev)
         if rock then
             rock.breakAt = launch + duration
             rock.slab.sprite.color = P.gold
-            if pass < sweeps - 1 then
-                -- Mark the spot where the soul sheltered. Ignite it only after the front has left.
-                ember = P.piece("firebullet0", Player.x, Player.y)
-                ember.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.10)
-                ember.sprite.Scale(0.65, 0.25)
-                ember.sprite.alpha = 0.65
-                ember.ppcollision = true
-                igniteAt = math.max(rock.breakAt + 0.18, t + 0.48)
-            end
         end
     end
     if sweep and prev < launch then Audio.PlaySound("bwoar") end
@@ -191,16 +181,6 @@ local function tick(round, t, prev)
     else
         strike(t, prev, rocks[1].at, -side)
     end
-    if ember and t >= igniteAt then
-        if t >= igniteAt + 0.48 then
-            ember.Remove()
-            ember = nil
-        elseif prev < igniteAt then
-            ember.sprite.Scale(1.05, 1.15)
-            ember.sprite.alpha = 1
-            ember.SetVar("type", "fire")
-        end
-    end
     if shot then
         local edge = (shotVertical and Arena.currentheight or Arena.currentwidth) / 2
         local tip = -(edge + 2) + (t - shotAt) * throwSpeed
@@ -215,7 +195,7 @@ end
 -- Keep the same cover boundary for the visible flame front and its contact.
 function OnHit(p)
     local kind = p.GetVar("type")
-    if kind == "heavy" or kind == "trident" or kind == "fire" then P.hit(p)
+    if kind == "heavy" or kind == "trident" then P.hit(p)
     elseif kind == "front" and p.sprite.alpha == 1 and not shelterRock(Player.x, Player.y, p.GetVar("direction")) then
         damage("stream")
     end

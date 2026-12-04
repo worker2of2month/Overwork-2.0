@@ -117,21 +117,25 @@ local blocked, buried, intendedTarget = 0, 0, nil
 local lore = require("Libraries/AsgoreStatusText").sixSouls
 local lastStatusRound, lastStatusLine
 local spear = PhaseTwoSpear
-local attackPoses = {}
+local struck, stampPoses = {}, {}
 function PhaseTwoSpear(action, seconds, style)
     spear(action, seconds, style)
     if action == "release" then
-        assert(body and body.spritename == "asgore_phase2/attacks/"..style.."7",
-               "Asgore did not strike on the projectile's release")
+        assert(body and body.spritename == "asgore_phase2/groundstrike/stamp24",
+               "The ferrule must meet the floor on projectile release")
+        struck[style]=true
     end
 end
 local function watchOffense()
-    local style, frame = body.spritename:match("^asgore_phase2/attacks/(%a+)(%d+)$")
-    if style then
-        local seen = attackPoses[style] or {}
-        attackPoses[style] = seen
-        seen[tonumber(frame)] = true
-    end
+    local name=body.spritename
+    local series, frame=name:match("^asgore_phase2/groundstrike/(%a+)(%d+)$")
+    if not series then return end
+    frame=tonumber(frame)
+    if series=="again" then
+        if frame>=6 and frame<=10 then stampPoses.second=true end
+    elseif frame>=14 and frame<=19 then stampPoses.raised=true
+    elseif frame>=26 and frame<=32 then stampPoses.braced=true
+    elseif frame>=40 and frame<=47 then stampPoses.settled=true end
 end
 
 local function kingIdle(name)
@@ -541,9 +545,10 @@ function EnteringState(next, old)
         if route~="asgore" then assert(signatures.flower[name], "missing the flower-target version of " .. name) end
     end
     for _, style in ipairs({"thrustLeft", "thrustRight", "cutLeft", "cutRight", "drive"}) do
-        local seen = attackPoses[style] or {}
-        assert(seen[6] and seen[8] and seen[16], "missing windup, extension or recovery for "..style)
+        assert(struck[style], "missing staff strike for "..style)
     end
+    assert(stampPoses.raised and stampPoses.braced and stampPoses.settled and stampPoses.second,
+           "expected a full floor strike and a shorter repeated tap")
     for i=1,2 do assert(enemies[i].hp == initialHP[i]) end
     if dodgePlayer then
         assert(Player.hp > 0, "ordinary controls failed to survive all target variants")

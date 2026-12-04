@@ -72,6 +72,7 @@ return function(cloak, reveal, pages, setBattleButtons)
         elseif caption and caption.lineComplete and Input.Confirm == 1 then
             elapsed = math.max(elapsed, cueTimes[page + 1] or 18.2)
         end
+        UI.background.alpha = backgroundAlpha * ease(elapsed / 1.35)
         local function crossed(time) return before < time and elapsed >= time end
         if crossed(0.32) and elapsed < 18.2 then Audio.PlaySound("asgore_intro_bell", 0.7) end
         if elapsed < 18.2 then

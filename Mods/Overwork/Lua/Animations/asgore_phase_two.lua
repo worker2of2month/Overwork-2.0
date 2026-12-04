@@ -45,7 +45,7 @@ return function(saveCheckpoint)
     local fire, soilMask, soil
     local dirt, glint = {}, {}
     local exposure = 0
-    local preparation, swing, flowerAt
+    local preparations, swing, flowerAt = {}
     local dodgeAt, dodgeTarget, impactAt
     local cast, castAt, castDuration
     local idleStarted
@@ -229,13 +229,13 @@ return function(saveCheckpoint)
         elseif action=="fist" then
             tint("king")
             cast,castAt,castDuration=action,now,math.max(0.14,math.min(0.42,(seconds or 2)*0.22))
-            preparation,swing=nil,nil
+            preparations,swing={},nil
             body.Set(root.."casting/lift0")
             body.MoveTo(173,232)
         elseif action=="open" then
             tint("king")
             cast,castAt,castDuration=action,now,math.max(0.46,math.min(0.86,seconds or 0.72))
-            preparation,swing=nil,nil
+            preparations,swing={},nil
             body.Set(root.."casting/unfold")
             body.MoveTo(173,232)
         elseif action=="burrow" or action=="surface" then
@@ -245,7 +245,7 @@ return function(saveCheckpoint)
             soilAt,soilDuration,dirtAt=now,math.max(0.12,math.min(0.65,seconds or 0.32)),now
         elseif action=="reset" then
             clearDefense()
-            cast,preparation,swing,dirtAt,soilAt=nil,nil,nil,nil,nil
+            cast,preparations,swing,dirtAt,soilAt=nil,{},nil,nil,nil
             soilFrom,soilTo=0,0
             tint(nil)
             if not idleStarted then body.Set(tile("poses",14)) end
@@ -322,39 +322,89 @@ return function(saveCheckpoint)
             else mote.alpha=0 end
         end
     end
+    -- The staff rises straight off the stone. Its ferrule returns to the sole line on cel 24.
+    local raised, contact, braced, rest = 16, 24, 32, 48
+    local function between(first,last,t)
+        return first+(last-first)*math.min(1,math.max(0,t))
+    end
+    local function stampCel(frame,repeatLift)
+        local series=repeatLift and "again" or "stamp"
+        return root.."groundstrike/"..series..math.floor(frame+0.5)
+    end
+    local function settleFrame(now)
+        local age=now-swing
+        if age<0.17 then return between(contact,braced,age/0.17) end
+        return between(braced,rest,(age-0.17)/0.42)
+    end
+    local function beginWindup(p,now)
+        p.at=now
+        p.duration=math.max(0.001,p.due-now)
+        p.bridge=0
+        if not p.reprise then
+            if swing then
+                p.from=settleFrame(now)
+                p.bridge=math.min((rest-p.from)*0.022,p.duration*0.36)
+            else
+                p.idle=tonumber(body.spritename:match("/idle/king(%d+)$"))
+                if p.idle then
+                    p.steps=(27-p.idle+24)%48-24
+                    p.bridge=math.min(math.abs(p.steps)*0.017,0.19,p.duration*0.24)
+                end
+            end
+        end
+        swing=nil
+    end
     function scene.spear(action,seconds,style)
         if stage~="battle" then return end
         local now=Time.time
         cast=nil
         if action=="release" then
-            swing={style=style, at=now}
-            body.Set(root.."attacks/"..style.."7")
-            body.MoveTo(61,232)
-            if preparation and preparation.style==style and now+Time.dt >= preparation.at+preparation.duration then
-                preparation=nil
+            for i,p in ipairs(preparations) do
+                if p.style==style and p.due<=now+Time.dt+0.001 then
+                    table.remove(preparations,i)
+                    break
+                end
             end
+            swing=now
+            body.Set(stampCel(contact))
         else
-            preparation={style=style, at=now, duration=seconds, reprise=action=="repeat"}
+            local due=now+seconds
+            for _,p in ipairs(preparations) do
+                if p.style==style and math.abs(p.due-due)<0.001 then return end
+            end
+            preparations[#preparations+1]={style=style,due=due,reprise=action=="repeat"}
         end
     end
     local function strikeCel(now)
+        local p=preparations[1]
+        if p and not p.at and (not swing or now-swing>=0.15 or p.reprise) then
+            beginWindup(p,now)
+        end
         if swing then
-            local age=now-swing.at
-            if age<0.63 and (not preparation or age<0.145) then
-                local frame=math.min(19,7+math.floor(age/0.048))
-                return root.."attacks/"..swing.style..frame
-            end
+            local frame=settleFrame(now)
+            if frame<rest then return stampCel(frame) end
             swing=nil
+            idleStarted=now-4*breathCelTime
         end
-        if preparation then
-            local t=math.min(1,(now-preparation.at)/preparation.duration)
-            local frame=math.min(6,math.floor(t*8))
-            if preparation.reprise then
-                -- Draw the weapon back along the arc of the first cut.
-                frame=math.max(6,10-math.floor(t*5))
-            end
-            return root.."attacks/"..preparation.style..frame
+        if not p or not p.at then return end
+        local age=now-p.at
+        if p.reprise then
+            -- The second tap starts in the braced pose, at half the height of the first.
+            return stampCel(math.min(14,between(0,15,age/p.duration)),true)
         end
+        if age<p.bridge then
+            local t=age/p.bridge
+            if p.idle then return root.."idle/king"..(math.floor(p.idle+p.steps*t+0.5)%48) end
+            return stampCel(between(p.from,rest,t))
+        end
+        local duration=math.max(0.001,p.duration-p.bridge)
+        local drop=math.min(0.15,duration*0.40)
+        local elapsed=age-p.bridge
+        if elapsed<duration-drop then
+            return stampCel(between(0,raised,elapsed/(duration-drop)))
+        end
+        -- Only the actual release callback draws contact and starts the stone flecks.
+        return stampCel(math.min(contact-1,between(raised,contact,(elapsed-duration+drop)/drop)))
     end
     function scene.finishDefense()
         idleStarted=nil
@@ -461,8 +511,7 @@ return function(saveCheckpoint)
                 celName=frame<4 and root.."idle/kingSettle"..frame or root.."idle/king"..((27+frame-4)%48)
             end
             if body.spritename~=celName then body.Set(celName) end
-            -- The attack canvas adds 56 native pixels at the left for the extended weapon.
-            body.MoveTo(strike and 61 or 173,232)
+            body.MoveTo(173,232)
             updateFlower(now)
         end
     end

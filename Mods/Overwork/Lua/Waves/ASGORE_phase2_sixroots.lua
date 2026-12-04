@@ -130,7 +130,7 @@ local function diagonal(dir)
         local lance = shot("strikes/lance", x, b+x*slope, vx, vx*slope, delay, 1.12, "trident")
         lance.p.sprite.rotation = math.deg(math.atan(vx*slope, vx)) - 90
         if pass > 1 then
-            spearBeat(clock+delay-0.18, "repeat", style, 0.18)
+            spearBeat(clock+delay-0.21, "repeat", style, 0.21)
             spearBeat(clock+delay, "release", style)
         end
     end
@@ -537,7 +537,7 @@ function Update()
     while index <= #spearBeats do
         local beat = spearBeats[index]
         if clock >= beat.at then
-            if beat.action=="release" then Audio.PlaySound("spearswing",0.34) end
+            if beat.action=="release" then Audio.PlaySound("hammerhit",0.38) end
             Encounter.Call("PhaseTwoSpear",{beat.action,beat.seconds,beat.style})
             table.remove(spearBeats,index)
         else index=index+1 end
