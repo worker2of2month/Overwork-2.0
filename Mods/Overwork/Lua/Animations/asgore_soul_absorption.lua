@@ -35,7 +35,7 @@ local function orbitAngle(elapsed)
 end
 
 -- The completed sequence holds on white until the encounter releases it.
-return function(king, capsules, positions)
+return function(king, capsules, positions, hearts)
     local spirits = {}
     for i, pos in ipairs(positions) do
         local lid = CreateSprite(root .. "lid", "BelowArena")
@@ -43,10 +43,8 @@ return function(king, capsules, positions)
         lid.Scale(2, 2)
         lid.MoveTo(pos[1], pos[2])
         lid.alpha = 0
-        local heart = CreateSprite(root .. "soul-" .. (i - 1), "BelowArena")
-        heart.Scale(2, 2)
-        heart.alpha = 0
-        spirits[i] = {heart = heart, lid = lid, x = pos[1], y = pos[2]}
+        -- The lit pixel cluster behind the glass is the same sprite that takes flight.
+        spirits[i] = {heart = hearts[i], lid = lid, x = pos[1], y = pos[2]}
     end
     local glint = CreateSprite("asgore_phase2/spark", "BelowArena")
     glint.alpha = 0
@@ -102,7 +100,6 @@ return function(king, capsules, positions)
 
     local function remove()
         for _, spirit in ipairs(spirits) do
-            spirit.heart.Remove()
             spirit.lid.Remove()
         end
         glint.Remove()

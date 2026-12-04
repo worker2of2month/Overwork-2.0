@@ -13,7 +13,7 @@ local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
 function M.new(a)
     local self = {}
     local pieces, pods = {}, {}
-    local color, oldTint, facing, guard, rail, lastSwitch, shotTimer, blessing
+    local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer, blessing
     local dash
 
     local function piece(image, x, y, delay, life, move, danger)
@@ -52,22 +52,22 @@ function M.new(a)
         clear()
         oldTint, color = Player.sprite.color, id
         Player.sprite.color32 = colors[id]
+        if id=="orange" then
+            dash = {left=0, cooldown=0, held=held("Confirm"), active=false}
+        end
         Encounter.Call("PhaseTwoSoulCue", id)
         Audio.PlaySound("blink", 0.35)
     end
 
-    local function orangeWalls(direction, vertical, introductory)
-        if not dash then
-            dash = {left = 0, cooldown = 0, held = held("Confirm"), active = false}
-        end
+    local function orangeWalls(direction, vertical)
         -- With no arrow held, the dash goes into the advancing wall.
         dash.defaultX, dash.defaultY = vertical and 0 or -direction, vertical and -direction or 0
         local half, span = vertical and 72 or 138, vertical and 138 or 72
         local start = -direction * (half - 3)
         local flight = vertical and 1.35 or 1.68
-        local lead = introductory and 1.30 or 0.94
+        local lead = 0.94
         local velocity = direction * (2 * half + 13) / flight
-        local count = introductory and 1 or 2
+        local count = 2
         for i = 1, count do
             local x, y = vertical and 0 or start, vertical and start or 0
             local wall = piece("px", x, y, lead, flight, linear, "fire")
@@ -87,10 +87,41 @@ function M.new(a)
         end
     end
 
-    local function sweep(id, direction, vertical, introductory)
-        if id == "orange" then orangeWalls(direction, vertical, introductory); return end
+    local function fireCircle(introductory)
+        local lead = introductory and 1.25 or 0.90
+        local flight, radius, count = 1.14, 46, 28
+        local cx, cy = Player.x, Player.y
+        -- Follow the heart during the warning. When the flames ignite the
+        -- centre locks in place; a full dash can cross even the initial rim.
+        local function track(o)
+            cx, cy = Player.x, Player.y
+            o.p.MoveTo(cx + radius * o.dx, cy + radius * o.dy)
+        end
+        local function contract(o, t)
+            local r = math.max(0, radius * (1 - t / flight))
+            o.p.MoveTo(cx + r * o.dx, cy + r * o.dy)
+        end
+        for i=1,count do
+            local angle = 2 * math.pi * i / count
+            local dx, dy = math.cos(angle), math.sin(angle)
+            local flame = piece(art.."ember0", cx+radius*dx, cy+radius*dy, lead, flight, contract, "fire")
+            flame.dx, flame.dy, flame.previewMotion = dx, dy, track
+            flame.p.sprite.SetAnimation({art.."ember0",art.."ember1",art.."ember2"},0.13)
+            flame.p.sprite.rotation = math.deg(angle)-90
+            flame.p.sprite.color32 = colors.orange
+            flame.p.SetVar("soulRule","orange")
+        end
+        Audio.PlaySound("Warning_2",0.30)
+        a.wait(lead)
+        dash.defaultX, dash.defaultY = Player.x>0 and -1 or 1, 0
+        Audio.PlaySound("blink",0.30)
+        a.wait(flight+0.22)
+    end
+
+    local function sweep(id, direction, vertical)
+        if id == "orange" then orangeWalls(direction, vertical); return end
         local half = vertical and 72 or 138
-        local start = -direction * (half + 6)
+        local start = -direction * (half - 4)
         local x, y = vertical and 0 or start, vertical and start or 0
         local lead, flight = 0.80, 1.48
         local beam = piece("px", x, y, lead, flight, linear, "root")
@@ -99,16 +130,28 @@ function M.new(a)
         beam.p.SetVar("soulRule", id)
         local speed = -2 * start / flight
         beam.vx, beam.vy = vertical and 0 or speed, vertical and speed or 0
+        -- The thorns travel with the cyan beam. Find the opening first, then
+        -- hold still while the strip of light passes through it.
+        local span = vertical and 138 or 72
+        local side = vertical and Player.x or Player.y
+        local gap = clamp(side + (side>0 and -1 or 1)*46, -span+36, span-36)
+        for at=-span+3,span,8 do
+            if math.abs(at-gap)>23 then
+                local thorn=piece(art.."briar2",vertical and at or x,vertical and y or at,lead,flight,linear,"root")
+                thorn.p.sprite.rotation=vertical and (direction>0 and 0 or 180) or (direction>0 and 270 or 90)
+                thorn.vx,thorn.vy=beam.vx,beam.vy
+            end
+        end
         a.wait(lead + flight + 0.10)
     end
 
     local function threadGate(dir, safe, lead)
         local speed = dir * 167
-        for lane = -1, 1 do
+        for lane = 1, railCount do
             if lane ~= safe then
-                local y = lane * 44
-                for j = -1, 1 do
-                    local node = piece(art .. "briar2", -dir * 144, y + j * 10, lead, 1.75, linear, "root")
+                local y = -54 + (lane-1)*railSpacing
+                for j = -1, 1, 2 do
+                    local node = piece(art .. "briar2", -dir * 134, y + j * 5, lead, 1.65, linear, "root")
                     node.vx, node.vy = speed, 0
                     node.p.sprite.rotation = dir > 0 and 270 or 90
                     node.p.ppcollision = true
@@ -117,23 +160,25 @@ function M.new(a)
         end
         Audio.PlaySound("Warning", 0.28)
     end
-    local function threads(dir, secondLap)
+    local function threads(dir, secondLap, count)
         begin("purple")
         Player.SetControlOverride(true)
-        rail = clamp(math.floor(Player.y / 44 + 0.5), -1, 1)
+        railCount,railSpacing=count,108/(count-1)
+        rail = clamp(1+math.floor((Player.y+54)/railSpacing+0.5),1,count)
         lastSwitch = 0
-        for lane = -1, 1 do
-            local thread = bar(0, lane * 44, 276, 1, "purple", math.huge)
+        for lane = 1,count do
+            local thread = bar(0, -54+(lane-1)*railSpacing, 276, 1, "purple", math.huge)
             thread.memory = true
             thread.p.sprite.color32 = {108, 48, 134}
         end
-        local first = rail == 0 and dir or -rail
+        local first = rail == count and rail-1 or rail == 1 and 2 or rail+dir
         threadGate(dir, first, 0.90)
         a.wait(1.35)
-        threadGate(dir, 0, 0.80)
+        local second = first<=count/2 and first+2 or first-2
+        threadGate(dir, second, 0.80)
         if secondLap then
             a.wait(1.28)
-            threadGate(dir, -first, 0.80)
+            threadGate(dir, second <= count/2 and count or 1, 0.90)
         end
         a.wait(2.58)
     end
@@ -256,15 +301,18 @@ function M.new(a)
         end
     end
 
-    function self.play(soul, kingFirst, secondLap, introductory)
+    function self.play(soul, kingFirst, secondLap, introductory, pattern)
         local dir = kingFirst and 1 or -1
         if secondLap then dir = -dir end
-        if soul == "patience" or soul == "bravery" or soul == "relay" then
-            local id = soul == "bravery" and "orange" or "cyan"
+        if soul == "bravery" then
+            begin("orange")
+            dash.defaultX, dash.defaultY = Player.x>0 and -1 or 1, 0
+            for i=1,(introductory and 1 or secondLap and 3 or 2) do fireCircle(introductory) end
+        elseif soul == "patience" or soul == "relay" then
+            local id = "cyan"
             if soul == "relay" and secondLap then id = "orange" end
             begin(id)
-            sweep(id, dir, secondLap, introductory)
-            if introductory and soul == "bravery" then clear(); return end
+            sweep(id, dir, secondLap)
             if soul == "relay" then
                 id = id == "cyan" and "orange" or "cyan"
                 -- Both hearts stay visible while the old beam crosses to its new owner.
@@ -286,7 +334,7 @@ function M.new(a)
                 begin(id)
             end
             sweep(id, -dir, not secondLap)
-        elseif soul == "perseverance" then threads(dir, secondLap)
+        elseif soul == "perseverance" then threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4)
         elseif soul == "kindness" then shield(kingFirst, secondLap)
         elseif soul == "justice" then shooting(dir, secondLap)
         else error("unknown phase two SOUL: " .. tostring(soul)) end
@@ -336,10 +384,10 @@ function M.new(a)
             positionGuard()
         elseif color == "purple" then
             local change = (held("Up") and 1 or 0) - (held("Down") and 1 or 0)
-            if change ~= 0 and change ~= lastSwitch then rail = clamp(rail + change, -1, 1) end
+            if change ~= 0 and change ~= lastSwitch then rail = clamp(rail + change, 1, railCount) end
             lastSwitch = change
             local horizontal = (held("Right") and 1 or 0) - (held("Left") and 1 or 0)
-            local dy = clamp(rail * 44 - Player.y, -dt * 240, dt * 240)
+            local dy = clamp(-54 + (rail-1)*railSpacing - Player.y, -dt*240, dt*240)
             Player.MoveTo(clamp(Player.x + horizontal * Player.speed * dt, -129, 129), Player.y + dy, true)
         elseif color == "yellow" then
             shotTimer = math.max(0, shotTimer - dt)

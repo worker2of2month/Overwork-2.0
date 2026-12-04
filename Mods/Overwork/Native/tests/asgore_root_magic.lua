@@ -137,14 +137,22 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
     if testHit then
         local probe = wave.CreateProjectile("px",0,0)
         probe.SetVar("danger",testHit)
-        actualHit(probe)
-        if spell == "chain" or spell == "scorch" then
-            assert(Player.hp == startHP and not Player.isHurting, "first contact escaped the shield")
-            if spell=="scorch" then for i=1,14 do frame() end end
+        if spell == "chain" then
+            for i=1,3 do
+                actualHit(probe)
+                actualHit(probe) -- Contacts in the same volley share a shield charge.
+                assert(Player.hp == startHP and not Player.isHurting)
+                for tick=1,46 do frame() end
+            end
+        elseif spell == "scorch" or spell == "rime" then
             actualHit(probe)
+            assert(Player.hp == startHP and not Player.isHurting)
+            for tick=1,65 do frame() end
         end
+        actualHit(probe)
         local expectedDamage = {fire=13, root=16, trident=18}
-        assert(Player.hp == startHP-(protectedDamage or expectedDamage[testHit]) and Player.isHurting, "wrong damage for " .. testHit)
+        local expected = protectedDamage or expectedDamage[testHit]
+        assert(Player.hp == startHP-expected and Player.isHurting == (expected > 0), "wrong damage for " .. testHit)
         probe.Remove()
     end
     -- Count only income from the wave and Counter at its end; the preceding
@@ -170,7 +178,16 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
         end
         return spawn(name,x,y,...)
     end
+    local lastAnchor = anchored
     while GetCurrentState() == "DEFENDING" do
+        if anchored > lastAnchor then
+            local probe = wave.CreateProjectile("px",0,0)
+            probe.SetVar("danger","trident")
+            actualHit(probe)
+            probe.Remove()
+            assert(Player.hp == startHP and not Player.isHurting, "anchor did not protect the recall")
+            lastAnchor = anchored
+        end
         if dodgeX and not phaseTwoTeleporting then Player.MoveTo(dodgeX,35,true) end
         frame()
     end
@@ -207,7 +224,7 @@ local replay = coroutine.create(function()
     assert(AsgoreMagicCharge()==145, "phase two checkpoint truncated at 100")
     checkMeter(145)
     assert(not AsgoreMagicOptions(2)[2].available)
-    cast(1); defend("breach","root")
+    cast(1); defend("breach","root",false,8)
     cast(1); defend("breach")
     cast(2); defend("anchor")
     assert(anchored==1 and pulls==0)
@@ -226,12 +243,15 @@ local replay = coroutine.create(function()
     local hp=Player.hp
     for i=1,140 do frame() end
     assert(Player.hp==hp,"phase two burn expired while choosing a spell")
-    cast(4); defend(nil)
-    assert(Player.hp==hp and not AsgoreMagicOptions(2)[4].available)
+    cast(4); defend(nil,"fire")
+    assert(Player.hp==hp-13 and Player.maxhp==cap-1 and not AsgoreMagicOptions(2)[4].available)
     cap=Player.maxhp
-    cast(5); defend("rime","fire")
+    IgnitePlayer()
+    hp=Player.hp
+    cast(5); defend("rime","fire",false,0)
+    assert(Player.hp==hp, "rime did not extinguish the pending burn")
     assert(Player.maxhp==cap and not AsgoreMagicOptions(2)[4].available,"rime allowed a new burn")
-    cast(6); defend("scorch","root")
+    cast(6); defend("scorch","root",false,0)
     defend(nil,"fire")
     hp=Player.hp
     defend(nil)
@@ -285,7 +305,7 @@ local replay = coroutine.create(function()
     defend(nil)
     phaseTwoHits, deliberateHits = 23, 23
     cast(2,1); defend(nil,false,true) -- Manual hit 24, then the counter ends the duet.
-    print("phase two HATE, counter and single-hit shield verified")
+    print("phase two HATE, counter and three shield charges verified")
     State("DONE")
 end)
 

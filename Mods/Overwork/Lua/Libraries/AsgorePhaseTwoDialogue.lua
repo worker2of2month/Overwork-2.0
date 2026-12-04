@@ -1,48 +1,48 @@
-local function king(ru, en)
-    return {speaker=1, ru=ru, en=en}
+local function king(ru, en, face)
+    return {speaker=1, ru=ru, en=en, face=face}
 end
 
-local function flower(ru, en)
-    return {speaker=2, ru=ru, en=en}
+local function flower(ru, en, face)
+    return {speaker=2, ru=ru, en=en, face=face}
 end
 
 return {
     turns = {
-        {king("За мной ещё живые. Дальше хода нет.", "There are still people alive behind me. This is as far as you go."),
-         flower("Слышал, идиот? А корни ты опять не заметил.", "Hear that, idiot? You missed the roots again.")},
-        {flower("Глубже режь. До корня всё равно не достанешь.", "Cut deeper. You'll still never reach the root.")},
-        {king("Ты этот зал уже прошёл однажды.", "You've walked this hall once before.")},
-        {flower("Он помнит, где стоять. И как ты бьёшь.", "He remembers where to stand. How you swing.")},
-        {king("А помнишь чай? Ты грел ладони о стакан.", "Do you remember the tea? You warmed your hands on the cup.")},
-        {flower("Ты ему чай, а он считает шаги до твоей спины.", "You pour the tea. He counts the steps behind your chair.")},
-        {king("Откуда знаешь, что он сделает?", "How do you know what he'll do?")},
-        {flower("Я тоже сбрасывал. Я знал, кто как умрёт.", "I used to reset too. I knew how each of them would die.")},
-        {king("Прикрой разрыв. Он метит между нами.", "Close the gap. He's aiming between us."),
-         flower("Пусть бьёт. Я жду.", "Let him swing. I'm waiting.")},
-        {flower("Опять туда же, идиот. Теперь и я твой ход запомнил.", "Same spot, idiot. Now I know your move too.")},
-        {king("Постой. Ты слышишь стук за спиной?", "Wait. Hear that knocking behind us?")},
-        {flower("Я убрал лозу. А стекло всё дрожит.", "I pulled my vine away. The glass is still shaking.")},
-        {king("Один удар. Ещё один в ответ.", "One knock. Another in reply.")},
-        {flower("Ты тоже слышишь, человек? Рука дрогнула.", "You hear it too, human? Your hand slipped.")},
-        {king("Все шестеро. И каждого я помню.", "All six. I remember every one.")},
-        {flower("Души проснулись. Зря ты потянулся к ним, идиот.", "The souls are awake. You should've kept your hands off them, idiot.")},
-        {king("Шесть раз я опускал трезубец.", "Six times I brought my trident down.")},
-        {flower("А что ты говорил им перед тем, как ударить?", "What did you tell them before you struck?")},
-        {king("«Прости». Одно и то же слово. Все шесть раз.", "“Forgive me.” The same words. All six times.")},
-        {flower("Рано скалишься, идиот. Он ещё держит трезубец.", "Quit grinning, idiot. He's still holding that trident.")},
-        {flower("Дай мне древко, король. Перехвати.", "Let me hold the shaft, King. Get a better grip.")},
-        {king("Держу. Спасибо, друг.", "I've got it. Thank you, friend.")},
-        {flower("Ну же, идиот. Ты ведь хотел добраться до него?", "Come on, idiot. You wanted to get to him, didn't you?")},
-        {king("Флауи, отойди. Он метит в сердце.", "Flowey, step aside. He's aiming for my heart."),
-         flower("Знаю. Потому и стою здесь.", "I know. That's why I'm standing here.")}
+        {king("Я ведь дал тебе уйти.", "I gave you a chance to leave.", "watch"),
+         flower("Ты это помнишь, да? Поэтому и не ушёл.", "You remember that, don't you? That's why you stayed.", "smirk")},
+        {flower("Хочешь посмотреть, что будет, если ударить ещё раз?", "Want to see what happens if you hit him again?", "smirk")},
+        {king("Тогда послушай. Я тебя не пропущу.", "Then listen to me. I can't let you through.", "watch")},
+        {flower("Слышал, идиот? Или тебе надо начать сначала?", "Hear that, idiot? Or do you need to start over?", "glare")},
+        {king("Можешь начать сначала. Я всё равно встречу тебя здесь.", "Start over if you like. I'll still be here.", "watch")},
+        {flower("Он может и сотню раз вернуться, король.", "He could come back a hundred times, King.", "watch")},
+        {king("Значит, сто раз попрошу его остановиться.", "Then I'll ask him to stop a hundred times.", "watch")},
+        {flower("А на сто первый ты хоть мне дашь договорить?", "And on the hundred and first, do I get a word in?", "smirk")},
+        {king("Говори. Может, тебя он услышит.", "Go ahead. Maybe he'll listen to you.", "watch"),
+         flower("Ладно. Я ведь тоже так делал.", "All right. I used to do it too.", "watch")},
+        {flower("Убивал. Загружался. Думал, никто не вспомнит. Знакомо, идиот?", "Kill. Load. Who'd remember? Sound familiar, idiot?", "glare")},
+        {king("Флауи... Ты тоже это слышишь?", "Flowey... do you hear that too?", "watch")},
+        {flower("Да. Кто-то стучит в стекло.", "Yeah. Someone's knocking on the glass.", "watch")},
+        {king("Я столько раз просил у них прощения.", "I've asked them to forgive me so many times.", "afraid")},
+        {flower("И что, хоть раз ответили?", "Did they ever answer you?", "watch")},
+        {king("Впервые. Все шестеро.", "It's the first time. All six of them.", "afraid")},
+        {flower("Ты куда смотришь, идиот? Они тебя не звали.", "What are you looking at, idiot? They weren't calling you.", "grin")},
+        {king("Когда первый человек пришёл ко мне, мне тоже хотелось, чтобы он сдался.", "When the first human came to me, I wanted them to give up too.", "watch")},
+        {flower("А если бы сдался? Ты бы его отпустил?", "And if they had? Would you have let them go?", "watch")},
+        {king("Нет. Тогда... нет. А тебя ещё могу.", "No. Back then... no. But I can still let you go.", "afraid")},
+        {flower("Эй, идиот. Он ждёт ответа.", "Hey, idiot. He's waiting for an answer.", "glare")},
+        {flower("Король. У тебя рука дрожит. Давай подержу.", "King. Your hand's shaking. Let me help.", "afraid")},
+        {king("Человек... пожалуйста. Положи нож.", "Human... please. Put the knife down.", "afraid")},
+        {flower("Ну вот и ответ. Король, отойди.", "There's your answer. King, step back.", "glare")},
+        {king("Флауи, что ты делаешь?", "Flowey, what are you doing?", "afraid"),
+         flower("Мне страшно, ясно? Я уже видел, как ты умираешь.", "I'm scared, okay? I've seen you die before.", "afraid")}
     },
     flowerOpening = {
-        flower("Идиот. Ты ударил туда, где я был.", "Idiot. You struck the spot I left behind."),
-        king("Смотри на меня, человек. Пусть цветок уйдёт.", "Look at me, human. Let the flower go.")
+        flower("В меня первым? Ха. Меня-то за что, идиот?", "Me first? Heh. What did I do, idiot?", "smirk"),
+        king("Оставь его. Это я тебя остановил.", "Leave him be. I'm the one who stopped you.", "watch")
     },
     quiet = {
-        {king("Рука устала? Можешь положить оружие.", "Is your arm tired? You can put your weapon down.")},
-        {flower("Что, идиот, ждёшь, кто первым отвернётся?", "What's the matter, idiot? Waiting for one of us to look away?")},
-        {king("Я подожду. Решай, человек.", "I'll wait. It's your choice, human.")}
+        {king("Вот так. Можешь просто разжать руку.", "That's it. Just open your hand.", "watch")},
+        {flower("Ну? Что тебя держит?", "Well? What's stopping you?", "watch")},
+        {king("Времени хватит. Я подожду.", "There's time. I'll wait.", "afraid")}
     }
 }

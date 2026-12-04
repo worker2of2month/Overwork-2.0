@@ -3,9 +3,11 @@ local score = require("BarrierScores")
 local round = math.min(Encounter.phaseTwoRound or 1,#score.scores)
 local spell = Encounter.phaseTwoSpell
 local forge = "asgore_phase1/attack/forge/"
+local art = "asgore_phase3/attacks/"
+local firewalls = {art.."firewall_0", art.."firewall_1", art.."firewall_2"}
 local colors = {cyan={87,229,253}, orange={255,150,46}, purple={203,110,255},
     green={93,238,126}, yellow={255,226,73}, blue={37,89,255}}
-local ember, steel, white = {255,118,53}, {170,188,220}, {255,247,193}
+local steel, white = {170,188,220}, {255,247,193}
 local dirs = {{1,0},{0,1},{-1,0},{0,-1}}
 local keys = {"Right","Up","Left","Down"}
 local objects, blades = {}, {}
@@ -38,6 +40,14 @@ local function shape(image,x,y,w,h,delay,duration,kind,tint,motion)
     o.p.sprite.color32=tint
     return o
 end
+-- Paint the original projectile rectangle with battle art. Keeping its source
+-- texture preserves the native per-pixel collision mask and its animation.
+local function paint(o, image, tilesX, tilesY, vertical, longProng)
+    local shader = o.p.sprite.shader
+    shader.Set("Asgore","barrier_attack")
+    shader.SetTexture("attackInk",art..image)
+    shader.SetVector("layoutInk",{tilesX or 1,tilesY or 1,vertical and 1 or 0,longProng and 1 or 0})
+end
 local function linear(o,t) o.p.MoveTo(o.x+o.vx*t,o.y+o.vy*t) end
 local function guide(x,y,w,h,life,tint)
     return shape("px",x,y,w,h,0,life,nil,tint)
@@ -64,7 +74,7 @@ local function setMode(id)
     guard=nil
     if id=="green" then
         facing=2
-        guard=guide(Player.x,Player.y+14,24,4,math.huge,colors.green)
+        guard=place(art.."shield",Player.x,Player.y+14,0,math.huge)
     elseif id=="purple" then
         rail=clamp(math.floor(Player.y/42+0.5),-1,1)
     elseif id=="blue" then
@@ -85,6 +95,7 @@ local function coldSteel(count)
             local at=x+j*13
             guide(at,0,2,144,lead,white)
             local p=shape(forge.."prong_glow0",at,0,148,5,lead,0.28,"trident",steel)
+            paint(p,"prong",148/32,1,false,true)
             p.p.sprite.rotation=90
         end
         wait(lead)
@@ -107,8 +118,10 @@ local function bellows(count)
         dashDefault=-dir
         local lead=windup(0.55,dir)
         local x=-dir*137
-        local wall=shape(forge.."firewall_strip0",x,0,9,144,lead,1.52,"fire",colors.orange,linear)
+        local wall=shape(forge.."firewall_strip0",x,0,9,144,lead,1.52,"fire",white,linear)
         wall.p.sprite.SetAnimation({forge.."firewall_strip0",forge.."firewall_strip1",forge.."firewall_strip2"},0.08)
+        paint(wall,"firewall_0",1,3)
+        wall.fireFrame = 1
         wall.vx,wall.vy=dir*188,0
         wall.p.SetVar("dashFront",true)
         tell("sweep",dir)
@@ -134,6 +147,7 @@ local function tracks(count)
                 for side=-1,1,2 do
                     local tooth=shape(forge.."prong_glow0",side*144,y,145,12,lead,0.63,"trident",steel,
                         function(o,t) o.p.MoveTo(side*(143-142*math.min(t/0.32,1)),o.y) end)
+                    paint(tooth,"prong",145/32,1,false,true)
                     tooth.p.sprite.rotation=side==1 and 180 or 0
                 end
             end
@@ -157,6 +171,7 @@ local function honorGuard(count)
         local lead=windup(i==1 and 0.65 or 0.36,dx)
         guide(x+dx*reach/2,y+dy*reach/2,dx~=0 and reach or 2,dy~=0 and reach or 2,lead,white)
         local lance=shape(forge.."prong_glow0",x+dx*reach,y+dy*reach,26,6,lead,0.58,"trident",white,linear)
+        paint(lance,"prong")
         lance.p.sprite.rotation=math.deg(math.atan(-dy,-dx))
         lance.vx,lance.vy=-dx*reach/0.43,-dy*reach/0.43
         lance.p.SetVar("shieldSide",side)
@@ -179,7 +194,8 @@ local function temperedVolley(count)
         blades={}
         for lane=-4,4 do
             local o=shape(forge.."kiln_trident",lane*32,65,32,28,lead,1.05,"trident",
-                lane==soft and white or {190,83,60},linear)
+                lane==soft and {255,255,255} or {180,102,84},linear)
+            paint(o,"falling_blade")
             o.vx,o.vy=0,-143
             o.soft=lane==soft
             if o.soft then o.previewAlpha=0.96 end
@@ -201,7 +217,8 @@ local function hammerfall(count)
         local side=i%2==1 and -1 or 1
         local lead=windup(0.45,side)
         local x=Player.x
-        local bar=shape(forge.."firewall_lip",side*138,-61,18,14,lead,1.45,"fire",ember,linear)
+        local bar=shape(forge.."firewall_lip",side*138,-61,18,14,lead,1.45,"fire",white,linear)
+        paint(bar,"rail")
         bar.vx,bar.vy=-side*194,0
         guide(x,0,2,144,lead+0.88,steel)
         tell("vault",side)
@@ -211,6 +228,7 @@ local function hammerfall(count)
         tell("flash")
         Audio.PlaySound("eyeflash",0.42)
         local spear=shape(forge.."kiln_trident",x,65,25,42,0.20,0.39,"trident",colors.cyan,linear)
+        paint(spear,"falling_blade")
         spear.vx,spear.vy=0,-418
         spear.p.SetVar("parryable",true)
         guardShot=spear
@@ -241,7 +259,7 @@ local function recall()
         Player.SetControlOverride(false)
     end
 end
-local moves={place=place,wait=wait,recall=recall,breach=spell=="breach",
+local moves={place=place,paint=paint,wait=wait,recall=recall,breach=spell=="breach",
     hint=function(id) tell(id) end,
     cue=function(action,seconds) cast(action=="fist" and "windup" or "release",seconds) end}
 local choreography=coroutine.create(function()
@@ -259,7 +277,7 @@ local choreography=coroutine.create(function()
 end)
 
 local function fireShot()
-    local o=shape("px",Player.x,Player.y+6,3,9,0,0.65,nil,colors.yellow)
+    local o=place(art.."spark",Player.x,Player.y+6,0,0.65)
     o.motion=function(b,t)
         local y=b.y+300*t
         b.p.MoveTo(b.x,y)
@@ -281,7 +299,7 @@ local function updateControls(dt)
         for i,k in ipairs(keys) do if held(k) then facing=i;break end end
         local x,y=table.unpack(dirs[facing])
         guard.p.MoveTo(Player.x+x*15,Player.y+y*15)
-        guard.p.sprite.Scale(x==0 and 24 or 4,y==0 and 24 or 4)
+        guard.p.sprite.rotation=(facing-2)*90
     elseif mode=="purple" then
         if Input.Up==1 then rail=math.min(1,rail+1) end
         if Input.Down==1 then rail=math.max(-1,rail-1) end
@@ -334,6 +352,13 @@ function Update()
     for i=#objects,1,-1 do
         local o=objects[i]
         local t=time-o.start
+        if o.fireFrame and o.p.isactive then
+            local frame = 1+math.floor(time/0.08)%#firewalls
+            if frame~=o.fireFrame then
+                o.p.sprite.shader.SetTexture("attackInk",firewalls[frame])
+                o.fireFrame=frame
+            end
+        end
         if not o.p.isactive or t>=o.duration then
             if o.p.isactive then o.p.Remove() end
             table.remove(objects,i)

@@ -27,4 +27,8 @@ function HandleAttack()
     currentdialogue={}
 end
 
+function FinishLine()
+    Encounter.Call("FinishFloweyLine")
+end
+
 RefreshLanguage()

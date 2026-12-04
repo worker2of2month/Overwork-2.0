@@ -2,6 +2,8 @@
 -- frame-based score between practice and the Six Roots battle.
 local effects = require "TridentEffects"
 local blue = require "bluesoul"
+local flowerArt = "asgore_phase2/strikes/"
+local seedFrames = {flowerArt.."seed0", flowerArt.."seed1", flowerArt.."seed2"}
 require "GlobalAnimFunc"
 require "AdditionalMath"
 
@@ -38,6 +40,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local balls = {}
     local leftX, rightX = -Arena.width / 2 - 48, Arena.width / 2 + 16
     local high = Arena.height / 2 - 8
+    local lastBodyFrame, bud
 
     local silhouette
     if not phaseTwo then silhouette = CreateAsgoreSilhouette() end
@@ -56,6 +59,11 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             guard[i].color32={143,235,255}
             guard[i].Scale(2,12)
             guard[i].alpha=0
+        end
+        if not introductory then
+            bud = effects.create(flowerArt.."pod0", "Top")
+            bud.MoveToAbs(Player.absx-Player.x + Arena.width/2-3, Player.absy-Player.y + high)
+            bud.rotation = 90
         end
     else
         attack.whiteover = effects.create("bgwhite", "Top")
@@ -89,15 +97,33 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
 
     local function updateFire()
         nextPair = nextPair or tick + 16 * profile.spacing / profile.fire
+        if bud then
+            local left = nextPair - tick
+            local pose = flowerArt .. (left > 12 and "pod0" or left > 5 and "pod1" or "pod2")
+            if bud.spritename ~= pose then bud.Set(pose) end
+        end
         if tick >= nextPair then
             fireball(leftX, -high, 1)
-            fireball(rightX, high, -1)
+            if bud then
+                -- Read the opening bud, then duck under the seed or jump the lower fire.
+                local p = CreateProjectile(seedFrames[1], rightX, high, "ArenaClipped")
+                p.sprite.SetAnimation(seedFrames, 0.1)
+                p.ppcollision = true
+                p.SetVar("danger", "root")
+                balls[#balls+1] = {p=p, dir=-1, seed=true}
+            else
+                fireball(rightX, high, -1)
+            end
             nextPair = nil
         end
         for i = #balls, 1, -1 do
             local ball = balls[i]
             local p = ball.p
             p.x = p.x + profile.fire * ball.dir
+            if ball.seed then
+                local progress = (rightX-p.x)/Arena.width
+                p.y = high - 8*math.sin(math.pi*progress)^2
+            end
             if ball.dir * p.x >= (Arena.currentwidth + p.sprite.width) / 2 then
                 p.Remove()
                 table.remove(balls, i)
@@ -137,10 +163,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             local period = math.max(0.030, 0.15 - 0.04 * speed)
             if phaseTwo then
                 period = (introductory and 0.10 or 0.075) + extraWarning / 8
-                -- Asgore remains on his own stage. The flash tracks his airborne
-                -- weapon, while the actual king raises and strikes with his staff.
                 eye.MoveToAbs(spear.absx, spear.absy - 72)
-                Encounter.Call("PhaseTwoSpear", {"windup", 8 * period, "drive"})
             else
                 eye.MoveToAbs(silhouette.absx + 13, silhouette.absy + 40)
             end
@@ -150,7 +173,6 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             attack.eye.Remove()
             attack.eye = nil
             Audio.PlaySound("spearswing")
-            if phaseTwo then Encounter.Call("PhaseTwoSpear", {"release", 0, "drive"}) end
             Misc.ShakeScreen(40, 5, true)
             stage = "strike"
         elseif phaseTwo and not disarmed and not ready and attack.eye.currentframe >= 6 then
@@ -208,6 +230,32 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         return returnAt and tick >= returnAt
     end
 
+    -- Drive frames 0–16 raise the shaft, 17–52 drive the point down, and
+    -- 53–79 return it to the original grip. Follow the weapon and parry clock.
+    local function poseKing()
+        local frame
+        if stage == "pickup" then
+            frame = math.min(8, math.floor(tick/8))
+        elseif stage == "aim" then
+            frame = attack.eye and 8 + attack.eye.currentframe or 8
+        elseif stage == "strike" then
+            if recoverAt and tick >= recoverAt-20 then
+                frame = 53 + math.floor(26*(tick-recoverAt+20)/20)
+            else
+                local travel = (300-spear.y)/(300-(Arena.y+Arena.height+20))
+                frame = 16 + math.floor(36*math.max(0, math.min(1,travel)))
+            end
+        elseif stage == "rebound" then
+            frame = 53 + math.min(26, tick-reboundAt)
+        else
+            frame = 79
+        end
+        if frame ~= lastBodyFrame then
+            Encounter.Call("PhaseTwoCue", {"blueDrive", frame})
+            lastBodyFrame = frame
+        end
+    end
+
     function attack.update()
         tick = tick + 1
         if not introductory then updateFire() end
@@ -226,6 +274,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         else done = withdraw() end
         if gravityActive then blue.Update() end
         if phaseTwo then
+            poseKing()
             for i,edge in ipairs(guard) do
                 edge.MoveToAbs(Player.absx+(i==1 and -11 or 11), Player.absy)
                 edge.alpha=parried and 1 or 0
@@ -247,6 +296,16 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         end
     end
 
+    function attack.scorch(x, y, radius)
+        for i = #balls, 1, -1 do
+            local ball = balls[i]
+            if ball.seed and (ball.p.x-x)^2 + (ball.p.y-y)^2 <= radius^2 then
+                ball.p.Remove()
+                table.remove(balls, i)
+            end
+        end
+    end
+
     function attack.clear()
         if cleared then return end
         cleared = true
@@ -257,6 +316,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         Player.sprite.color, Player.sprite.rotation = previousColor, previousRotation
         Player.SetControlOverride(false)
         if phaseTwo then
+            Encounter.Call("PhaseTwoCue", {"blueDrive"})
             Misc.StopShake()
             -- On revival the engine has already requested the action-menu box.
             if Arena.width == 480 and Arena.height == 70 then

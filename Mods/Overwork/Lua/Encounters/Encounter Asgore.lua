@@ -254,8 +254,8 @@ function UseAsgoreMagic(id)
     local ok, reason = magic.cast(id, canTaunt(), isBurning(), phaseThreeBattle and "echo" or phaseTwoPattern)
     if not ok then return false, spellReason(words, reason), isCharaReason(reason) end
     if UI.hatebtn then UI.hatebtn.shader.Set("Asgore", "spent_hate") end
-    if id == "extinguish" or id == "heal" then extinguishPlayer() end
-    if id == "rime" then coldProtection = true end
+    if id == "extinguish" or id == "heal" or (magic.strongWards and id == "rime") then extinguishPlayer() end
+    if id == "rime" or (magic.strongWards and id == "extinguish") then coldProtection = true end
     spellMessage = true
     local line = phaseThreeBattle and words.barrier.cast[id] or phaseTwo and words.phaseTwoCast[id] or words.cast[id]
     if id == "armor" then line = line:format(magic.armorPhases) end
@@ -565,9 +565,28 @@ function BarrierTell(id, direction)
     phaseTwo.soul(id:match("^gate") or id, direction)
 end
 
+local soulControls = {
+    orange={"Стрелки + Z — рывок сквозь огонь", "Arrows + Z: dash through fire"},
+    cyan={"Встань в просвет. Замри, пока проходит луч.", "Find the gap. Hold still as the beam passes."},
+    purple={"Вверх / вниз — сменить нить", "Tap Up / Down to change thread"},
+    blue={"Вверх — прыжок   Z — отбить удар", "Up to jump   Z to parry"}
+}
+local soulControlHint
 function PhaseTwoSoulCue(id)
     phaseTwoActiveSoul = id ~= "clear" and id or nil
-    if phaseThreeBattle then phaseTwo.soul(id) end
+    if phaseThreeBattle then phaseTwo.soul(id); return end
+    if soulControlHint then
+        if soulControlHint.isactive then soulControlHint.Remove() end
+        soulControlHint=nil
+    end
+    local labels=soulControls[id]
+    if labels then
+        local label=labels[language()=="ru" and 1 or 2]
+        soulControlHint=CreateText("[font:uidialog][novoice][instant]"..label,{16,465},860,"Top")
+        soulControlHint.HideBubble()
+        soulControlHint.progressmode="none"
+        soulControlHint.Scale(0.65,0.65)
+    end
 end
 
 function PhaseTwoDodge(target)
@@ -920,6 +939,10 @@ function EncounterStarting()
     end
 end
 
+function FinishFloweyLine()
+    phaseTwo.finishLine()
+end
+
 function EnemyDialogueStarting()
     if phaseThreeBattle then
         enemies[1].currentdialogue = {}
@@ -940,7 +963,12 @@ function EnemyDialogueStarting()
             if exchange then speech, phaseTwoReply = exchange[1], exchange[2] end
         end
         enemies[1].currentdialogue, enemies[2].currentdialogue = {}, {}
-        if speech then enemies[speech.speaker].currentdialogue = {speech[language()] or speech.en} end
+        if speech then
+            local flowerTalks = speech.speaker == 2
+            phaseTwo.expression(speech.face, flowerTalks)
+            local line = speech[language()] or speech.en
+            enemies[speech.speaker].currentdialogue = {flowerTalks and line.."[func:FinishLine]" or line}
+        end
         return
     end
     revealBattlePose()
@@ -970,6 +998,7 @@ function EnemyDialogueEnding()
             State("ENEMYDIALOGUE")
             return
         end
+        if not phaseThreeBattle then phaseTwo.expression(nil) end
         phaseTwoInMenu=false
         if not phaseThreeBattle and phaseTwoHits>=hitGoal then
             phaseTwoFinalDefense, phaseTwoSoulsActive, phaseTwoRepeat = true, true, true

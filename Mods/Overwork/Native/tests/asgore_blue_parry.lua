@@ -4,6 +4,7 @@ Encounter={Call=function() end}
 local makeBullet, sound=CreateProjectileAbs, Audio.PlaySound
 local spear, attack, trial, frame, flashes, deflections, impacts, spearHits
 local litLastFrame, bounced, sparks, restoreAt, restoredX
+local bud, firstSeed, seedDipped
 local cases={"short","held","full","interrupt"}
 local tint
 
@@ -17,10 +18,17 @@ function Audio.PlaySound(name,...)
     if name=="hammerhit" then impacts=impacts+1 end
     return sound(name,...)
 end
+local makeRelative=CreateProjectile
+function CreateProjectile(name,...)
+    local p=makeRelative(name,...)
+    if name=="asgore_phase2/strikes/seed0" and not firstSeed then firstSeed=p end
+    return p
+end
 local makeSprite=CreateSprite
 function CreateSprite(name,layer,...)
     local s=makeSprite(name,layer,...)
     if name=="px" and layer=="Top" then sparks[#sparks+1]=s end
+    if name=="asgore_phase2/strikes/pod0" then bud=s end
     return s
 end
 function OnHit(p)
@@ -35,6 +43,7 @@ local function begin()
     trial=(trial or 0)+1
     frame,flashes,deflections,impacts,spearHits=0,0,0,0,0
     litLastFrame,bounced,sparks,restoreAt=false,false,{},nil
+    bud,firstSeed,seedDipped=nil,nil,false
     Player.MoveTo(0,0,true)
     tint=Player.sprite.color32
     attack=trident.startPhaseTwo(true,cases[trial]~="full")
@@ -72,6 +81,11 @@ function Update()
     litLastFrame=lit
     local y=spear.y
     local done=attack.update()
+    if firstSeed and firstSeed.isactive then
+        assert(firstSeed.GetVar("danger")=="root" and bud.isactive)
+        assert(math.abs(bud.absy-(Player.absy-Player.y+Arena.height/2-8))<0.01)
+        seedDipped=seedDipped or firstSeed.y<Arena.height/2-14
+    end
     if kind~="held" and lit and Input.Confirm==1 then
         assert(sparks[1].alpha>0 and sparks[2].alpha>0, "missing feedback after a parry")
     end
@@ -89,6 +103,11 @@ function Update()
     end
     attack.clear()
     attack.clear()
+    if kind=="full" then
+        assert(seedDipped and not bud.isactive and not firstSeed.isactive, "missing Flowey volley or cleanup")
+    else
+        assert(not bud and not firstSeed, "extra volley during introductory parry")
+    end
     local restored=Player.sprite.color32
     assert(not spear.isactive and Arena.width==276 and Arena.height==144)
     for i=1,3 do assert(restored[i]==tint[i]) end

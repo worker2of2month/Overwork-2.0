@@ -581,9 +581,20 @@ function opening.fuse(a, kingFirst, repeatTurn)
         a.wait(row == 1 and 1.44 or 0.94)
         king(a)
         ricochet(a, dir, dir)
-        a.wait(row == 1 and 1.62 or 1.22)
-        flower(a)
-        slowFan(a, -dir, -dir * 49, -0.15 * dir)
+        if row == 1 then
+            a.wait(1.62)
+            flower(a)
+            slowFan(a, -dir, -dir * 49, -0.15 * dir)
+        else
+            -- The ricochet lights a fuse. Follow the runner along the floor:
+            -- it stops under the player's old lane before the pod bursts there.
+            local lane = aimX(a)
+            a.cue("burrow", 0.35)
+            a.tunnel(-dir * 114, lane, 0.94)
+            a.wait(1.22)
+            a.surface(lane, 0.38)
+            a.footprint({x=lane, y=-60}, 0.94)
+        end
         a.wait(1.31)
         king(a)
         if row == 1 and repeatTurn then bell(a, -dir * 82, -dir * 44, dir > 0 and 0.26 or pi - 0.26)

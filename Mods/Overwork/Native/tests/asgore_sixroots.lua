@@ -109,7 +109,32 @@ local function makeDodgePlayer()
 
     function player.move()
         -- Read the visible attacks, then steer the SOUL with its current controls.
-        if activeSoul=="cyan" then return end
+        if activeSoul=="cyan" then
+            local beam, thorns=nil,{}
+            for _, item in ipairs(projectiles) do
+                local p=item.bullet
+                if p.isactive then
+                    if item.name=="px" and p.sprite.color32[1]==66 then beam=p end
+                    if item.name=="asgore_phase2/strikes/briar2" then thorns[#thorns+1]=p end
+                end
+            end
+            if beam then
+                local horizontal=beam.sprite.xscale>beam.sprite.yscale
+                local coords={}
+                for _,p in ipairs(thorns) do coords[#coords+1]=horizontal and p.x or p.y end
+                table.sort(coords)
+                for i=2,#coords do
+                    if coords[i]-coords[i-1]>16 then
+                        local delta=(coords[i]+coords[i-1])/2-(horizontal and Player.x or Player.y)
+                        if math.abs(delta)>3 then
+                            Input[horizontal and (delta>0 and "Right" or "Left") or (delta>0 and "Up" or "Down")]=2
+                        end
+                        break
+                    end
+                end
+            end
+            return
+        end
         if activeSoul=="blue" and trackingSpear and trackingSpear.isactive then
             local tint=trackingSpear.sprite.color32
             local lit=tint[3]>tint[1] and tint[1]<180 and trackingSpear.sprite.alpha>0
@@ -119,6 +144,15 @@ local function makeDodgePlayer()
         if activeSoul=="orange" then
             for _, item in ipairs(projectiles) do
                 local p=item.bullet
+                if item.name=="asgore_phase2/strikes/ember0" and p.isactive and p.sprite.rotation~=0
+                   and p.sprite.color32[1]==255 and p.sprite.color32[2]==157 then
+                    if p.sprite.alpha>0.95 and not item.dashed then
+                        Input[Player.x>0 and "Left" or "Right"]=2
+                        Input.Confirm=1
+                        item.dashed=true
+                    end
+                    return
+                end
                 if item.name=="px" and p.isactive and p.sprite.alpha>0.95 and not item.dashed then
                     local c=p.sprite.color32
                     if c[1]==255 and c[2]==157 and c[3]==55 then
@@ -131,19 +165,25 @@ local function makeDodgePlayer()
             return
         end
         if activeSoul=="purple" then
-            local nearest, blocked=math.huge,{}
+            local nearest, blocked, lanes=math.huge,{},{}
             for _, item in ipairs(projectiles) do
                 local p=item.bullet
-                if p.isactive and item.name=="asgore_phase2/strikes/briar2" then
+                if p.isactive and item.name=="px" and p.sprite.color32[1]==108 then
+                    lanes[#lanes+1]=p.y
+                elseif p.isactive and item.name=="asgore_phase2/strikes/briar2" then
+                    local ahead=(p.x-Player.x)*(item.x>0 and 1 or -1)
                     local distance=math.abs(p.x-Player.x)
-                    if distance<nearest-1 then nearest,blocked=distance,{} end
-                    if distance<=nearest+1 then blocked[math.floor(p.y/44+0.5)]=true end
+                    if ahead>=-15 then
+                        if distance<nearest-1 then nearest,blocked=distance,{} end
+                        if distance<=nearest+1 then blocked[#blocked+1]=p.y end
+                    end
                 end
             end
-            local lane=math.floor(Player.y/44+0.5)
-            if blocked[lane] and Time.frameCount%12==1 then
-                for safe=-1,1 do
-                    if not blocked[safe] then Input[safe>lane and "Up" or "Down"]=2; break end
+            if #blocked>0 and Time.frameCount%9==1 then
+                for _,y in ipairs(lanes) do
+                    local safe=true
+                    for _,b in ipairs(blocked) do if math.abs(y-b)<12 then safe=false; break end end
+                    if safe and math.abs(y-Player.y)>3 then Input[y>Player.y and "Up" or "Down"]=2; break end
                 end
             end
             return
@@ -232,6 +272,7 @@ local lore = require("Libraries/AsgoreStatusText").sixSouls
 local lastStatusRound, lastStatusLine
 local spear = PhaseTwoSpear
 local struck, stampPoses = {}, {}
+local blueLift, blueStrike, blueRecovery
 local startDialogue, makeText = EnemyDialogueStarting, CreateText
 local playSound=Audio.PlaySound
 function Audio.PlaySound(name,...)
@@ -299,6 +340,13 @@ function PhaseTwoSpear(action, seconds, style)
 end
 local function watchOffense()
     local name=body.spritename
+    local drive=tonumber(name:match("^asgore_phase2/attacks/drive(%d+)$"))
+    if drive and activeSoul=="blue" then
+        assert(body.absx==61 and body.absy==232, "blue drive shifted the king's feet")
+        if drive>=8 and drive<=16 then blueLift=true end
+        if drive>=24 and drive<=52 then blueStrike=true end
+        if drive>=57 and drive<=78 then blueRecovery=true end
+    end
     local series, frame=name:match("^asgore_phase2/groundstrike/(%a+)(%d+)$")
     if not series then return end
     frame=tonumber(frame)
@@ -312,6 +360,10 @@ end
 local function kingIdle(name)
     return name == "asgore_phase2/poses/013" or name:match("^asgore_phase2/idle/king")
 end
+local faceLayer, seenExpressions = nil, {}
+local faceOffsets = {flower={0,0},flowerRight={4,2},flowerBlink={4,2},flowerTip={6,0},
+                     flowerLeft={-4,0},flowerDip={-2,-2},flowerWaryRest={2,-2},flowerWaryLean={6,-4},
+                     flowerWaryLow={8,-6},flowerWaryBlink={8,-6}}
 local function flowerIdle(name)
     return name == "asgore_phase2/flower" or name == "asgore_phase2/flower_blink"
            or name:match("^asgore_phase2/idle/flower")
@@ -319,6 +371,7 @@ end
 
 function CreateSprite(name, ...)
     local sprite = createSprite(name, ...)
+    if name=="asgore_phase2/faces/watch_rest" then faceLayer=sprite end
     if name=="asgore_phase2/collapse/00" then
         assert(monologue==4 and not phaseTwoRuinsReady)
         collapse=sprite
@@ -797,6 +850,15 @@ end)
 function Update()
     for _, key in ipairs({"Confirm","Cancel","Menu","Left","Right","Up","Down"}) do rawset(Input,key,0) end
     local state = GetCurrentState()
+    if faceLayer and faceLayer.isactive and faceLayer.alpha>0 and state=="ENEMYDIALOGUE" then
+        local offset=faceOffsets[bloom.spritename:match("([^/]+)$")]
+        assert(offset and bloom.alpha==1,"expression visible on a hidden or wounded flower")
+        assert(faceLayer.absx==bloom.absx+offset[1] and faceLayer.absy==bloom.absy+offset[2],
+               "expression slipped off Flowey's face")
+        local mood, frame=faceLayer.spritename:match("/faces/(%a+)_(%a+)$")
+        seenExpressions[mood]=true
+        seenExpressions[frame]=true
+    end
     if state=="ASGORESOULS" and collapse then
         local frame=tonumber(collapse.spritename:match("/(%d+)$"))
         assert(frame==lastCollapseFrame or frame==lastCollapseFrame+1,"skipped collapse frame")
@@ -900,10 +962,14 @@ function EnteringState(next, old)
     end
     assert(stampPoses.raised and stampPoses.braced and stampPoses.settled and stampPoses.second,
            "expected a full floor strike and a shorter repeated tap")
+    assert(blueLift and blueStrike and blueRecovery, "missing tracked-trident pose during the blue SOUL")
     assert(intercepted and sawTilt and heardDad and spokeBeforeDust and dustSounds==1)
     assert(enemies[1].hp == initialHP[1] and body.isactive, "Asgore was lost during the ending")
     assert(enemies[2].hp == 0 and not bloom.isactive, "Flowey did not turn to dust")
     for i=1,winningHits-1 do assert(heardTurns[i],"missing dialogue before defense "..i) end
+    for _,expression in ipairs({"smirk","watch","glare","grin","afraid","rest","accent"}) do
+        assert(seenExpressions[expression], "missing visible Flowey expression: "..expression)
+    end
     assert(not heardTurns[winningHits] and monologue==4 and lastRiseCel==12 and lastCollapseFrame==95)
     assert(titleSoundEndsAt and Time.time-titleSoundEndsAt>=0.6, "garden opened before the title sound died away")
     assert(whiteout and whiteout.alpha==1 and phaseTwoRuinsReady,"ruins must be requested under a white frame")

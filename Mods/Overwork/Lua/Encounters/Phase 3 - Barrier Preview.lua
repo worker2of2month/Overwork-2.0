@@ -21,9 +21,7 @@ function Update()
         if finished then
             sequence.remove()
             sequence, finished = nil, false
-            for i, glass in ipairs(stage.capsules) do
-                glass.Set(("asgore_phase2/capsules/%03d"):format(i - 1))
-            end
+            stage.refill()
         else
             sequence = stage.absorb()
         end

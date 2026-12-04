@@ -7,7 +7,7 @@ return function(baseline, kingScale)
     local castLight = CreateSprite("asgore_phase1/attack/forge/starburst_flash0","BelowArena")
     castLight.alpha = 0
     local casting
-    local hint = CreateText("", {10, 471}, 615, "Top")
+    local hint = CreateText("", {10, 451}, 615, "Top")
     hint.HideBubble()
     hint.progressmode = "NONE"
     hint.Scale(0.65, 0.65)

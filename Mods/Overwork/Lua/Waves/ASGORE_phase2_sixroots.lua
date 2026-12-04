@@ -3,7 +3,9 @@ local path = "asgore_phase2/"
 local pattern = Encounter.phaseTwoFinalDefense and "finale" or Encounter.phaseTwoPattern or "roots"
 local repeatedDuet = Encounter.phaseTwoRepeat and pattern
 local spell = Encounter.phaseTwoSpell
-local breach, anchor, chain = spell == "breach", spell == "anchor", spell == "chain"
+local breach, anchor = spell == "breach", spell == "anchor"
+local chainCharges = spell == "chain" and 3 or 0
+local shieldUntil = -1
 local scorch = spell == "scorch"
 local rootsClearedUntil = -1
 local taunted, stagger = Encounter.asgoreTauntedWave, Encounter.phaseTwoStagger
@@ -167,7 +169,7 @@ local function orbitPiece(image, cx, cy, r, angle, spin, dr, delay, duration)
 end
 
 local function halo(x, y, radius, opening, spin, speed, duration, travel)
-    local halfGap = (breach and 75 or 45) - 3 * (tier - 1)
+    local halfGap = (breach and 90 or 45) - 3 * (tier - 1)
     local arc = 360 - 2 * halfGap
     local steps = math.ceil(arc / 15)
     for i = 0, steps do
@@ -307,7 +309,7 @@ end
 local function recall()
     clear(false)
     if anchor then
-        anchor = false
+        shieldUntil = clock + 2
         hint("anchored")
         Audio.PlaySound("dang", 0.42)
         return
@@ -637,12 +639,12 @@ local blueAttack
 
 function moves.soul(id, introductory)
     clear(true)
-    souls.play(id, kingFirst, secondLap, introductory)
+    souls.play(id, kingFirst, secondLap, introductory, pattern)
 end
 
 function moves.blueTrident(introductory)
     clear(false)
-    cue("king", 1.0)
+    cue(introductory and "king" or "duet", 1.0)
     Encounter.Call("PhaseTwoSoulCue", "blue")
     blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory, extraSpearWarning)
     while not blueAttack.update() do wait(0) end
@@ -729,20 +731,21 @@ function Update()
 end
 
 function OnHit(projectile)
-    if recallCover then return end
+    if recallCover or clock < shieldUntil then return end
     local danger = projectile.GetVar("danger")
     if not danger or Player.isHurting or Player.debugInvincible then return end
     local stroke = projectile.GetVar("barrierStroke")
     if (stroke == "still" and not Player.isMoving) or (stroke == "move" and Player.isMoving) then return end
     if souls and souls.protects(projectile) then return end
+    if danger == "fire" and spell == "rime" then return end
     if danger == "root" and clock < rootsClearedUntil then return end
     if danger == "root" and scorch then
-        scorch=false
-        rootsClearedUntil=clock+0.20
+        rootsClearedUntil=clock+0.45
+        if blueAttack then blueAttack.scorch(Player.x,Player.y,64) end
         for i=#objects,1,-1 do
             local o=objects[i]
             if o.danger=="root" and (o.p==projectile or
-                (o.p.x-Player.x)^2+(o.p.y-Player.y)^2<=38^2) then
+                (o.p.x-Player.x)^2+(o.p.y-Player.y)^2<=64^2) then
                 o.p.Remove()
                 table.remove(objects,i)
             end
@@ -755,8 +758,9 @@ function OnHit(projectile)
         Audio.PlaySound("blink",0.42)
         return
     end
-    if chain then
-        chain = false
+    if chainCharges > 0 then
+        chainCharges = chainCharges - 1
+        shieldUntil = clock + 0.75
         clear(true)
         if blueAttack then blueAttack.disperse() end
         hint("chain")
@@ -766,6 +770,7 @@ function OnHit(projectile)
     local spearHit = danger == "trident"
     local fireHit = danger == "fire"
     local base = damage[danger] or damage.root
+    if breach and danger == "root" then base = math.ceil(base / 2) end
     local recovery = damage.recovery
     local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
     local before = Player.hp

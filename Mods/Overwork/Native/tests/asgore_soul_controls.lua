@@ -2,14 +2,15 @@
 -- the only HP changes in this replay come from the rules under test.
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, signal, sound = Update, PhaseTwoSoulCue, Audio.PlaySound
-local patterns = {"roots", "ring", "hedge", "volley", "bloom", "echo", "echo", "ring"}
+local patterns = {"roots", "ring", "hedge", "volley", "bloom", "echo", "echo", "ring", "weave", "iris"}
 local colors = {{"cyan"}, {"orange"}, {"purple"}, {"green"}, {"yellow"},
-                {"cyan","orange"}, {"orange","cyan"}, {"orange"}}
+                {"cyan","orange"}, {"orange","cyan"}, {"orange"}, {"purple"}, {"cyan"}}
 local round, wave, active, entered, released, originalTint = 0
 local colorStep, walls, bursts, lastDash, testedRecharge, outsideHit, realHit
 local passed, hurt, steps = {}, {}, {}
 local blocks, misses, pods, shotFirst, fans = 0, 0, {}, false, 0
 local hearts, cyanBars, purpleBars, greenBars = {}, {}, 0, 0
+local rings, flames, thorns, caughtThorn, diagonal = {}, {}, {}, false, false
 local keys = {"Up", "Down", "Left", "Right", "Confirm"}
 
 function PhaseTwoSoulCue(id)
@@ -21,7 +22,8 @@ function PhaseTwoSoulCue(id)
         assert(tint[1]~=originalTint[1] or tint[2]~=originalTint[2] or tint[3]~=originalTint[3],
                "active SOUL kept its ordinary colour")
         active, entered = id, Time.time
-        if id=="orange" then walls, bursts, lastDash = {}, 0, nil end
+        if id=="orange" then walls, rings, flames, bursts, lastDash = {}, {}, {}, 0, nil end
+        if id=="cyan" then thorns={} end
     elseif active then
         local tint = Player.sprite.color32
         for i=1,3 do assert(tint[i]==originalTint[i], "SOUL tint survived cleanup") end
@@ -30,9 +32,9 @@ function PhaseTwoSoulCue(id)
                 if walls[i].p.GetVar("soulRule")~="orange" then table.remove(walls,i) end
             end
             if round==2 then
-                assert(#walls==4 and bursts==3 and testedRecharge, "held or cooling-down Confirm fired again")
-                assert(walls[1].safe and walls[2].safe and walls[3].hurt and walls[4].hurt,
-                       "orange must require a timed dash for each wall")
+                assert(#rings==3 and bursts==2 and testedRecharge, "held or cooling-down Confirm fired again")
+                assert(rings[1].safe and rings[1].escaped and rings[2].hurt and rings[3].hurt,
+                       "escape the first closing circle, take damage walking or dashing too early")
             elseif round==6 or round==7 then
                 assert(#walls==2 and walls[1].safe and walls[2].safe, "relay dash did not cross both walls")
             end
@@ -60,18 +62,26 @@ local function watch(nextWave)
         local hp = Player.hp
         hit(p)
         if active=="cyan" then
-            assert(p.GetVar("soulRule")==active)
-            local safe = not Player.isMoving
-            assert((Player.hp==hp)==safe, "wrong beam collision while " .. active)
-            if safe then passed[active]=true else hurt[active]=true end
+            if p.GetVar("soulRule")=="cyan" then
+                assert((Player.hp==hp)==not Player.isMoving, "wrong cyan beam collision")
+                if Player.hp==hp then passed.cyan=true else hurt.cyan=true end
+            else
+                assert(Player.hp<hp,"the roots must still hit a stationary heart")
+                assert(round~=1,("safe lane at x%.1f y%.1f clipped thorn %.1f,%.1f on sweep %d"):format(Player.x,Player.y,p.x,p.y,#cyanBars))
+                if round==10 and not Player.isMoving then caughtThorn=true end
+            end
         elseif active=="orange" then
             assert(p.GetVar("soulRule")=="orange" and p.GetVar("danger")=="fire")
+            local ring=flames[p]
+            if ring then
+                if Player.hp==hp then ring.safe,passed.orange=true,true
+                else ring.hurt,hurt.orange=true,true end
+            end
             for i,wall in ipairs(walls) do
                 if wall.p==p then
                     if Player.hp==hp then wall.safe,passed.orange=true,true
                     else
                         wall.hurt,hurt.orange=true,true
-                        if round==2 and i==3 then assert(Player.isMoving,"the walking control was stationary") end
                     end
                 end
             end
@@ -93,6 +103,16 @@ local function watch(nextWave)
             if active=="green" then greenBars=greenBars+1 end
         end
         if active=="orange" and name=="px" then walls[#walls+1]={p=p, x=p.x, y=p.y} end
+        if active=="orange" and name:match("/ember0$") and (round==2 or round==8) then
+            local ring=rings[#rings]
+            if not ring or ring.born~=Time.time then
+                ring={born=Time.time}
+                rings[#rings+1]=ring
+            end
+            ring[#ring+1]=p
+            flames[p]=ring
+        end
+        if active=="cyan" and name:match("/briar2$") then thorns[#thorns+1]=p end
         if active=="yellow" then
             if name:match("/pod0$") then pods[#pods+1]=p end
             if name:match("/seed0$") then fans=fans+1 end
@@ -120,33 +140,42 @@ local function driveOrange()
         testedRecharge=true
         return
     end
-    for i, wall in ipairs(walls) do
+    if round==2 or round==8 then
+        local ring=rings[#rings]
+        if not ring then return end
+        local left,right=ring[#ring/2],ring[#ring]
+        if not left.isactive or not right.GetVar("danger") then return end
+        local radius=(right.x-left.x)/2
+        if #rings==1 then
+            if not ring.pressed and radius<34 then
+                Input.Right,Input.Up,Input.Confirm=2,2,1
+                ring.pressed,lastDash,ring.fromX,ring.fromY=true,Time.time,Player.x,Player.y
+            elseif ring.pressed and Time.time-lastDash>0.22 then
+                diagonal=Player.x-ring.fromX>31 and Player.y-ring.fromY>31
+                local dx=Player.x-(right.x+left.x)/2
+                ring.escaped=dx*dx+(Player.y-right.y)^2>(radius+5)^2
+            end
+        elseif #rings==2 then
+            Input.Left=2
+        elseif not ring.pressed then
+            -- Waste the dash toward the nearest edge; keeping Confirm down
+            -- cannot launch another dash when the circle closes.
+            Input.Left=2
+            Input.Confirm=1
+            ring.pressed=true
+        else
+            Input.Confirm=2
+        end
+        return
+    end
+    for _, wall in ipairs(walls) do
         local p=wall.p
         if p.isactive and p.GetVar("soulRule")=="orange" then
             local vertical=wall.y~=0
             local delta=vertical and p.y-Player.y or p.x-Player.x
-            if round==2 and i==3 then
-                -- Normal motion parallel to the advancing wall provides no protection.
-                if p.GetVar("danger") and not wall.hurt then
-                    local positive=Time.frameCount%16<8
-                    Input[vertical and (positive and "Right" or "Left") or (positive and "Up" or "Down")]=2
-                end
-            elseif round==2 and i==4 and walls[3].hurt then
-                -- Start a dash too early and keep holding the key as the wall arrives.
-                Input.Confirm=wall.pressed and 2 or 1
-                wall.pressed=true
-            elseif not wall.pressed and p.GetVar("danger") and math.abs(delta)<30 then
-                if round==2 and i==2 then
-                    Input[vertical and (delta>0 and "Up" or "Down") or (delta>0 and "Right" or "Left")]=2
-                    Input[vertical and "Right" or "Up"]=2
-                    wall.sideStart=vertical and Player.x or Player.y
-                end
+            if not wall.pressed and p.GetVar("danger") and math.abs(delta)<30 then
                 wall.pressed,lastDash=true,Time.time
                 Input.Confirm=1
-            elseif wall.sideStart and Time.time-lastDash>0.18 then
-                local side=vertical and Player.x or Player.y
-                assert(side-wall.sideStart>28,"the arrow input did not steer the diagonal dash")
-                wall.sideStart=nil
             end
         end
     end
@@ -155,16 +184,36 @@ end
 local function drive()
     local age = Time.time-entered
     if active=="cyan" then
-        if round==1 and age>=2.38 then
-            Input[Time.frameCount%16<8 and "Left" or "Right"]=2
+        if round==1 then
+            local beam=cyanBars[#cyanBars]
+            if beam and beam.isactive then
+                local vertical=beam.sprite.xscale>beam.sprite.yscale
+                local coordinates={}
+                for _,p in ipairs(thorns) do
+                    if p.isactive then coordinates[#coordinates+1]=vertical and p.x or p.y end
+                end
+                table.sort(coordinates)
+                local gap
+                for i=2,#coordinates do
+                    if coordinates[i]-coordinates[i-1]>16 then gap=(coordinates[i]+coordinates[i-1])/2 end
+                end
+                if gap then
+                    local delta=gap-(vertical and Player.x or Player.y)
+                    if math.abs(delta)>3 then
+                        Input[vertical and (delta>0 and "Right" or "Left") or (delta>0 and "Up" or "Down")]=2
+                    elseif #cyanBars==2 and beam.GetVar("danger") then
+                        Input[Time.frameCount%12<6 and "Right" or "Left"]=2
+                    end
+                end
+            end
         end
     elseif active=="orange" then
         driveOrange()
     elseif active=="purple" then
         if age<0.7 then Input.Up=2; Input.Right=2
         elseif age>0.85 and age<1.6 then Input.Down=2 end
-        if age>0.45 and age<0.65 and Player.y==44 and Player.x>15 then steps.up=true end
-        if age>1.3 and age<1.55 and Player.y==0 then steps.down=true end
+        if age>0.45 and age<0.65 and Player.y==(round==3 and 54 or 27) and Player.x>15 then steps[round]=1 end
+        if age>1.3 and age<1.55 and steps[round]==1 and Player.y==(round==3 and 18 or 0) then steps[round]=2 end
     elseif active=="green" then
         -- The late duet strikes up, left, down, right. Expose the lower side.
         Input[age<1.5 and "Up" or age<2.9 and "Left" or age<4.2 and "Up" or "Right"]=2
@@ -186,16 +235,16 @@ function Update()
     if GetCurrentState()=="ACTIONSELECT" then
         round=round+1
         if not patterns[round] then
-            assert(passed.cyan and hurt.cyan and passed.orange and hurt.orange and outsideHit)
+            assert(passed.cyan and hurt.cyan and caughtThorn and passed.orange and hurt.orange and outsideHit and diagonal)
             assert(not active and released, "ending an active dash did not release its controls")
-            assert(steps.up and steps.down, "purple failed to switch threads")
+            assert(steps[3]==2 and steps[9]==2, "purple failed to switch threads in both layouts")
             assert(blocks==3 and misses==1, "green shield must block three sides and miss one")
             assert(#pods==3 and shotFirst and fans==10, "shoot one pod and let the others fire")
             assert(hearts[5]==1 and hearts[6]==2 and hearts[7]==2,
                    "only the earned shield and the two handoff hearts should appear")
             assert(#cyanBars==2 and cyanBars[1].GetVar("soulRule")=="cyan"
                    and cyanBars[2].GetVar("soulRule")=="cyan","cyan drew more than its two beams")
-            assert(purpleBars==3 and greenBars==1,"only the three threads and the actual shield should appear")
+            assert(purpleBars==9 and greenBars==1,"expected four and five threads across the two purple layouts")
             print("verified five SOUL controls and restored movement")
             State("DONE")
             return

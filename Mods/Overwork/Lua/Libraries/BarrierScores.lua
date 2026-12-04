@@ -17,7 +17,7 @@ local scores = {
 }
 
 local M = {scores = scores}
-local amber, teal, flame, steel = {255,161,53}, {79,225,249}, {255,106,65}, {195,217,248}
+local amber, teal = {255,161,53}, {79,225,249}
 local function comb(a, horizontal, gap, halfWidth, lead, kind, worldX)
     local limit = horizontal and 72 or 138
     local halfSpan = horizontal and 138 or 72
@@ -32,7 +32,7 @@ local function comb(a, horizontal, gap, halfWidth, lead, kind, worldX)
             local o = a.place("px", x, y, lead, 0.21, worldX and fixToFloor or nil, kind)
             if worldX then o.previewMotion = fixToFloor end
             o.p.sprite.Scale(horizontal and 2 * halfSpan or 4, horizontal and 4 or 2 * halfSpan)
-            o.p.sprite.color32 = horizontal and flame or steel
+            a.paint(o, horizontal and "forge_strip" or "steel_strip", (2*halfSpan)/32, 1, not horizontal)
         end
     end
 end

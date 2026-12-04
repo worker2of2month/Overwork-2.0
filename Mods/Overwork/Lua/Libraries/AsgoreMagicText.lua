@@ -21,7 +21,10 @@ local ru = {
         scorch = "Пускай только протянет ко мне корни.",
         sap = "Я чувствую тёплую каплю на ладони."
     },
-    phaseTwoCast = {counter = "Если увернусь от всех атак, ударю в ответ и получу ещё 45 HATE."},
+    phaseTwoCast = {
+        counter = "Если увернусь от всех атак, ударю в ответ и получу ещё 45 HATE.",
+        anchor = "Пусть тянут. Я останусь здесь."
+    },
     barrier = {
         title = "Магия барьера",
         names = {scorch = "Отвод жара", sap = "Второе дыхание"},
@@ -39,6 +42,12 @@ local ru = {
         }
     },
     wardDescriptions = {
+        breach = "Раздвину корни и расширю проход в кольцах.\nВсю волну корни наносят вдвое меньше урона.",
+        anchor = "Каждый раз, когда меня потянут к центру,\nя останусь на месте и на 2 секунды получу щит.",
+        chain = "Трижды за волну щит погасит снаряды на арене.\nПосле каждого разрыва он держится ещё 0,75 с.",
+        extinguish = "Погашу ожог. До конца следующей волны огонь\nне подожжёт меня и не отнимет максимум ОЗ.",
+        rime = "Иней погасит ожог. Всю следующую волну\nогонь пройдёт сквозь меня без вреда.",
+        scorch = "Всю волну корни сгорают при касании ко мне.\nОгонь захватит и корни рядом.",
         armor = "Шесть ходов я получаю лишь треть урона\nот попаданий и ожогов.",
         endure = "Как только трезубец попадёт, этот и все его удары\nдо конца волны нанесут не больше 2 урона.",
         taunt = "Каждый замах трезубца длится на 0,4 сек. дольше.\nВсю волну я получаю лишь треть урона от него."
@@ -89,7 +98,10 @@ local en = {
         scorch = "Let him reach for me.",
         sap = "I feel a warm drop in my palm."
     },
-    phaseTwoCast = {counter = "If I dodge every hit, I'll strike back and earn an extra 45 HATE."},
+    phaseTwoCast = {
+        counter = "If I dodge every hit, I'll strike back and earn an extra 45 HATE.",
+        anchor = "Let them pull. I'm staying here."
+    },
     barrier = {
         title = "Barrier magic",
         names = {scorch = "Quench", sap = "Second Wind"},
@@ -107,6 +119,12 @@ local en = {
         }
     },
     wardDescriptions = {
+        breach = "I'll part the roots and widen the gaps in rings.\nRoots deal half damage for the whole wave.",
+        anchor = "Whenever they pull me to the centre, I'll stay\nin place and block all hits for 2 seconds.",
+        chain = "My shield clears the arena up to three times.\nEach break blocks hits for another 0.75 seconds.",
+        extinguish = "I'll put out the burn. Until the next wave ends,\nfire can't ignite me or lower my max HP.",
+        rime = "Frost will put out the burn. Fire will pass\nharmlessly through me for the next wave.",
+        scorch = "Roots burn away whenever they touch me this wave.\nNearby roots catch fire too.",
         armor = "For six enemy turns I'll take only a third\nof the damage from hits and burns.",
         endure = "Once the trident hits me, that hit and every other\ntrident hit this wave deal at most 2 damage.",
         taunt = "Each trident windup takes 0.4 seconds longer.\nI'll take a third of its damage for the whole wave."

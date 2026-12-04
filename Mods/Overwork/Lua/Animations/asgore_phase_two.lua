@@ -15,17 +15,24 @@ local stemFrames = {"flower","idle/flowerRight","idle/flowerTip","idle/flowerRig
                     "flower","idle/flowerLeft","idle/flowerDip","idle/flowerLeft"}
 local waryStemFrames = {"idle/flowerWaryRest","idle/flowerWaryLean","idle/flowerWaryLow","idle/flowerWaryLow",
                         "idle/flowerWaryLean","idle/flowerWaryRest","idle/flowerWaryRest","idle/flowerWaryLean"}
+-- Offset of the face on each swaying stem, in source pixels relative to flower.png.
+local faceOffsets = {
+    ["idle/flowerRight"]={2,1}, ["idle/flowerBlink"]={2,1}, ["idle/flowerTip"]={3,0},
+    ["idle/flowerLeft"]={-2,0}, ["idle/flowerDip"]={-1,-1},
+    ["idle/flowerWaryRest"]={1,-1}, ["idle/flowerWaryLean"]={3,-2},
+    ["idle/flowerWaryLow"]={4,-3}, ["idle/flowerWaryBlink"]={4,-3}
+}
 local words = {
     ru = {
-        "Прах оседает.[w:8] Даже здесь, на рукояти.",
-        "Стряхнёшь потом, король. Он снова поднял нож.",
-        "Тогда держись поближе.[w:8] Встретим его вместе.",
+        "Человек.[w:8] Довольно. Ты ведь видишь, что ещё один удар сделает со мной.",
+        "Видит, король. Он на это и рассчитывает.",
+        "Я знаю.[w:8] Но мне нужно было спросить.",
         saved="СОХРАНЕНО", ready="ВТОРАЯ ФАЗА"
     },
     en = {
-        "The dust is settling.[w:8] Even here, on the haft.",
-        "Brush it off later, King. He's raised his knife again.",
-        "Stay close, then.[w:8] We'll face him together.",
+        "Human.[w:8] Enough. You can see what one more blow would do to me.",
+        "He can see it, King. He's counting on it.",
+        "I know.[w:8] I still had to ask.",
         saved="FILE SAVED", ready="PHASE TWO"
     }
 }
@@ -33,7 +40,7 @@ local words = {
 local ending = {
     {ru="Ты снова заносишь оружие. Флауи замечает замах.", en="You raise your weapon again. Flowey sees it coming."},
     {action="shield"},
-    {speaker="flower", ru="Король, пригнись!", en="King, duck!"},
+    {speaker="flower", face="afraid", ru="Король, пригнись!", en="King, duck!"},
     -- A long pause after the first cut lets the player see him hold his ground.
     -- Each entry aims at the previous pose, then leaves a lower silhouette.
     {action="slash", wound="startled",   x=0,   height=50, cel=0.10,  rest=0.70, shock=true},
@@ -48,12 +55,12 @@ local ending = {
     {action="slash", wound="struckLow",  x=-15, height=22, cel=0.065, rest=0.82, final=true},
     {action="reach"},
     {speaker="flower", voice="v_asriel_memory", pose="recognize", bloom="lastLook", ru="Папа.", en="Dad."},
-    {action="dust", ru="Азриэль.[w:12] Сынок, я здесь.", en="Asriel.[w:12] I'm here, son."},
-    {speaker="king", ru="Один лепесток... Боюсь разжать ладонь.", en="One petal left... I hardly dare open my hand."},
-    {speaker="king", ru="Только что ты держал мой трезубец.", en="A moment ago you were holding my trident."},
+    {action="dust", ru="Азриэль?[w:12] Я здесь. Я держу тебя.", en="Asriel?[w:12] I'm here. I've got you."},
+    {speaker="king", ru="Сынок?..", en="Son?.."},
+    {speaker="king", ru="Ты ведь всё это время стоял рядом.", en="You were right beside me all this time."},
     {action="rise"},
-    {speaker="king", ru="Я столько лет хотел услышать этот голос.", en="All these years I longed to hear that voice."},
-    {speaker="king", ru="Помедли, человек.[w:12] Прощай, сынок.", en="Give me a moment, human.[w:12] Goodbye, son."},
+    {speaker="king", ru="А я всё звал тебя цветком.", en="And I kept calling you flower."},
+    {speaker="king", ru="Человек, опусти нож.[w:12] Хотя бы на минуту.", en="Human, put the knife down.[w:12] Just for a minute."},
     {action="collapse"},
     {action="warMemory"},
     {action="afterDust"}
@@ -86,9 +93,11 @@ return function(saveCheckpoint)
     local dirt, glint = {}, {}
     local exposure = 0
     local preparations, swing, flowerAt = {}
+    local bluePose
     local dodgeAt, dodgeTarget, impactAt
     local cast, castAt, castDuration
     local idleStarted
+    local faceLayer, expression, expressionAt, speaking
     local soilAt, soilFrom, soilTo, soilDuration = nil, 0, 0, 0
     local dirtAt
     local saved = false
@@ -139,9 +148,48 @@ return function(saveCheckpoint)
             flower=sprite(root.."flower")
             flower.SetParent(soilMask)
             flower.SetPivot(0.5,0)
+            faceLayer=sprite(root.."faces/watch_rest")
+            faceLayer.SetParent(soilMask)
+            faceLayer.SetPivot(0.5,0)
+            faceLayer.Scale(2,2)
+            faceLayer.alpha=0
         end
         flower.Scale(scale,scale)
         flower.MoveToAbs(x,y)
+    end
+    local function tint(active)
+        local light,shadow={255,255,255},{146,130,158}
+        body.color32=active=="flower" and shadow or light
+        flower.color32=active=="king" and shadow or light
+        faceLayer.color32=flower.color32
+    end
+    function scene.expression(mood, talks)
+        local wasActive=expression~=nil
+        expression, expressionAt, speaking = mood, Time.time, talks
+        if not faceLayer then return end
+        if mood then
+            tint(talks and "flower" or "king")
+        else
+            faceLayer.alpha=0
+            if wasActive and flower.isactive then tint(nil) end
+        end
+    end
+    function scene.finishLine()
+        speaking=false
+    end
+    local function drawExpression(mood, age, talks, offset, blink)
+        -- Two syllables and a pause keep the lips from flapping on a fixed beat.
+        local beat=age%0.69
+        local frame="rest"
+        if blink or (blink==nil and age%2.85>2.72) then
+            frame="blink"
+        elseif talks and (beat<0.12 or (beat>=0.25 and beat<0.42)) then
+            frame="accent"
+        end
+        local name=root.."faces/"..mood.."_"..frame
+        if faceLayer.spritename~=name then faceLayer.Set(name) end
+        faceLayer.MoveToAbs(flower.absx+(offset and offset[1]*2 or 0),flower.absy+(offset and offset[2]*2 or 0))
+        faceLayer.alpha=flower.alpha
     end
     local function endCaption()
         if caption and caption.isactive then caption.Remove() end
@@ -274,15 +322,14 @@ return function(saveCheckpoint)
         if t>=1 then soilAt=nil; return soilTo end
         return soilFrom+(soilTo-soilFrom)*ease(t)
     end
-    local function tint(active)
-        local light,shadow={255,255,255},{146,130,158}
-        body.color32=active=="flower" and shadow or light
-        flower.color32=active=="king" and shadow or light
-    end
     function scene.cue(action,seconds)
         if stage~="battle" then return end
         local now=Time.time
-        if action=="king" or action=="flower" then
+        if action=="blueDrive" then
+            bluePose=seconds and root.."attacks/drive"..seconds
+        elseif action=="duet" then
+            tint(nil)
+        elseif action=="king" or action=="flower" then
             tint(action)
         elseif action=="fist" then
             tint("king")
@@ -302,6 +349,8 @@ return function(saveCheckpoint)
             soilTo=action=="burrow" and 1 or 0
             soilAt,soilDuration,dirtAt=now,math.max(0.12,math.min(0.65,seconds or 0.32)),now
         elseif action=="reset" then
+            bluePose=nil
+            scene.expression(nil)
             clearDefense()
             cast,preparations,swing,dirtAt,soilAt=nil,{},nil,nil,nil
             soilFrom,soilTo=0,0
@@ -375,6 +424,14 @@ return function(saveCheckpoint)
         if flower.spritename~=name then flower.Set(name) end
         flower.MoveToAbs(170,228-pixel(96*depth))
         flower.alpha=depth>=0.99 and 0 or 1
+        local mood=expression or (soulsJoinedAt and "grin")
+        if mood and depth==0 then
+            local age=now-(expression and expressionAt or soulsJoinedAt)
+            local blink=face=="idle/flowerWaryBlink" or face=="idle/flowerBlink"
+            drawExpression(mood,age,speaking,faceOffsets[face],blink)
+        else
+            faceLayer.alpha=0
+        end
         soil.alpha=depth>0.08 and 1 or 0
         for i,mote in ipairs(dirt) do
             local age=burst-(i%3)*0.024
@@ -497,12 +554,17 @@ return function(saveCheckpoint)
         State("ASGORESOULS")
     end
     local function nextEndingBeat()
+        scene.expression(nil)
         endCaption()
         page, elapsed = page+1, 0
     end
     local function updateEnding(lang)
         local beat = ending[page]
         if not beat then State("DONE"); return end
+        if beat.face then
+            if expression~=beat.face then scene.expression(beat.face,true) end
+            drawExpression(expression,elapsed,not caption or not caption.lineComplete)
+        end
         if idleStarted then
             local name=idleCel(Time.time)
             if body.spritename~=name then body.Set(name) end
@@ -699,6 +761,9 @@ return function(saveCheckpoint)
                 if not flowerAt then flowerAt=elapsed; Audio.PlaySound("spawn",0.40) end
                 local entrance=ease((elapsed-flowerAt)/0.45)
                 showFlower(170,228-pixel(82*(1-entrance)),2)
+                local mood=page==2 and "glare" or "watch"
+                if expression~=mood then scene.expression(mood,page==2) end
+                drawExpression(mood,Time.time-expressionAt,page==2 and caption and not caption.lineComplete)
             end
             if t<1 then return end
             if caption and not caption.isactive then page=page+1; caption=nil end
@@ -733,7 +798,7 @@ return function(saveCheckpoint)
             local guard=guardCel(now)
             local gesture=not guard and castCel(now)
             local strike=not guard and not gesture and strikeCel(now)
-            local celName = guard and root.."guard/"..guard or gesture and root.."casting/"..gesture
+            local celName = bluePose or guard and root.."guard/"..guard or gesture and root.."casting/"..gesture
                             or strike
             if celName then
                 idleStarted=nil
@@ -741,7 +806,8 @@ return function(saveCheckpoint)
                 celName=idleCel(now)
             end
             if body.spritename~=celName then body.Set(celName) end
-            body.MoveTo(173,232)
+            -- The wide drive cels pad the standing character by 56 source pixels on the left.
+            body.MoveTo(bluePose and 61 or 173,232)
             updateFlower(now)
         end
     end
