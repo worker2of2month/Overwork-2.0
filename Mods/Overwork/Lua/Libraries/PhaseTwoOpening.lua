@@ -32,24 +32,33 @@ local function curtain(a, gap, vertical, dir)
     local span, edge = vertical and 138 or 72, vertical and 75 or 141
     local cross, along = Player.y, Player.x
     if not vertical then cross, along = Player.x, Player.y end
-    local speed, halfGap = 131, a.breach and 39 or 26
+    local speed, halfGap = 140, a.breach and 39 or 24
     local lead = math.max(0.82, (math.abs(along - gap) - halfGap + 12) / Player.speed
                                   - (edge + dir * cross) / speed + 0.36)
-    for sign = -1, 1, 2 do
-        local edgeLane = gap + sign * halfGap
+    local function bank(sign, openingAt, delay)
+        local edgeLane = openingAt + sign * halfGap
         local at = -dir * (edge - 10)
-        marker(a, vertical and edgeLane or at, vertical and at or edgeLane,
-               vertical and 3 or 11, vertical and 11 or 3, gold, lead)
+        local tooth = marker(a, vertical and edgeLane or at, vertical and at or edgeLane,
+                             vertical and 3 or 11, vertical and 11 or 3, gold, delay)
+        tooth.start = tooth.start + delay - lead
+        tooth.duration = lead
+        tooth.previewAt = tooth.start
         for offset = halfGap, 2 * span, 11 do
-            local lane = gap + sign * offset
+            local lane = openingAt + sign * offset
             if math.abs(lane) > span + 5 then break end
             local o = projectile(a, embers, vertical and lane or -dir * edge,
-                                 vertical and -dir * edge or lane, lead, 2 * edge / speed + 0.10, linear, "fire")
+                                 vertical and -dir * edge or lane, delay, 2 * edge / speed + 0.10, linear, "fire")
+            o.previewAt = o.start - lead
             o.vx, o.vy = vertical and 0 or dir * speed, vertical and dir * speed or 0
             o.p.sprite.Scale(0.85, 0.85)
             if offset == halfGap then o.p.sprite.color32 = gold end
         end
     end
+    -- The trailing bank closes the inside edge of the first gate. Its teeth
+    -- appear one beat later, while the leading wall is already travelling.
+    for sign = -1, 1, 2 do bank(sign, gap, lead) end
+    local trailingGap = gap > 0 and gap - 28 or gap + 28
+    bank(gap > 0 and 1 or -1, trailingGap, lead + 0.66)
     Audio.PlaySound("bwoar", 0.28)
     return lead
 end
@@ -96,13 +105,18 @@ local function ricochet(a, dir, rise)
 end
 
 local function bell(a, x, y, exitAngle)
-    local gap = a.breach and 0.99 or 0.68
+    local gap = a.breach and 0.99 or 0.62
     local segments = a.breach and 28 or 35
     for i = 0, segments do
         local angle = exitAngle + gap + i * (2 * pi - 2 * gap) / segments
         local dx, dy = math.cos(angle), math.sin(angle)
         local o = projectile(a, embers, x + 18 * dx, y + 18 * dy, 0.90, 2.35, linear, "fire")
         o.vx, o.vy = dx * 73, dy * 73
+        if i%2 == 0 then
+            local echo = projectile(a, embers, x + 18 * dx, y + 18 * dy, 1.53, 2.35, linear, "fire")
+            echo.vx, echo.vy = dx * 73, dy * 73
+            echo.previewAt = echo.start - 0.70
+        end
         if i == 0 or i == segments then
             o.p.sprite.color32 = gold
             local tip = marker(a, x + 38 * dx, y + 38 * dy, 30, 2, gold, 0.90, math.deg(angle))
@@ -401,17 +415,18 @@ function opening.scythes(a, kingFirst, repeatTurn)
     king(a)
     bell(a, dir * 85, 0, dir > 0 and pi or 0)
     a.wait(2.38)
-    -- The last blade winds onto the planted hub, while the staff takes the
-    -- player's escape row. The open half of the arena switches sides.
-    flower(a)
-    a.scythe(0, -dir * 0.48, dir)
-    a.wait(1.16)
-    king(a)
-    local y = aimY(a)
-    local lanes = {y}
-    if repeatTurn and not a.breach then lanes[2] = y + (y > 0 and -44 or 44) end
-    a.spears(lanes, true, dir, 0.92)
-    a.wait(2.78)
+    -- The king sends fire across the whole floor. Its gold-tipped opening
+    -- swaps banks as the flower swings a hooked blade through the old exit.
+    local bank = repeatTurn and -dir or dir
+    for pass = 1, 3 do
+        flower(a)
+        a.scythe(-bank * 121, bank * 0.40, bank)
+        a.wait(0.35)
+        king(a)
+        local lead = curtain(a, bank * 56, true, pass == 2 and -dir or dir)
+        a.wait(lead + (pass == 3 and 1.48 or 1.20))
+        bank = -bank
+    end
 end
 
 function opening.weave(a, kingFirst, repeatTurn)
