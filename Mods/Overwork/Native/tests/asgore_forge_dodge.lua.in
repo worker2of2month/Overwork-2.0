@@ -1,0 +1,89 @@
+local pattern = "@pattern@"
+Encounter = {attackTier = 5, Call = function() end}
+local art = "asgore_phase1/attack/forge/"
+local create = CreateProjectile
+local frame, warnedAt, rounds = 0, -1, 0
+local cold, guides, coals = {}, {}, {}
+local target, spearGuide, spear
+local launches, thrusts, overlap = 0, 0, false
+
+function CreateProjectile(image, ...)
+    local p = create(image, ...)
+    if image == art .. "kiln_grate_cold" or image == art .. "kiln_grate_warning" or image == art .. "vise_stop_guide" then
+        if warnedAt ~= frame then
+            warnedAt, rounds = frame, rounds + 1
+            cold, guides, target = {}, {}, nil
+        end
+        if image == art .. "kiln_grate_cold" then cold[#cold + 1] = p end
+        if image == art .. "vise_stop_guide" then guides[#guides + 1] = p end
+    elseif image == art .. "volley_cinder0" then
+        coals[#coals + 1] = p
+        launches = launches + 1
+    elseif image == art .. "lane_arrow0" then
+        spearGuide = p
+    elseif image == "asgore_phase1/attack/trident_attack" then
+        spear, thrusts = p, thrusts + 1
+    end
+    return p
+end
+
+-- Pick a visible cold plate. In a marked fireball column there is room
+-- to stand 14 pixels off centre, on the side clear of the spear guide.
+local function kilnTarget()
+    local best, distance = nil, math.huge
+    local vertical = math.abs(math.sin(math.rad(spearGuide.sprite.rotation))) > 0.5
+    for _, plate in ipairs(cold) do
+        for _, offset in ipairs({0, -14, 14}) do
+            local x, y = plate.x + offset, plate.y
+            local clear = not vertical or math.abs(spearGuide.x - x) >= 20
+            for _, coal in ipairs(coals) do
+                if coal.isactive and math.abs(coal.x - x) < 12 then clear = false end
+            end
+            local travel = math.max(math.abs(x - Player.x), math.abs(y - Player.y)) + 0.12 * math.abs(offset)
+            if clear and travel < distance then best, distance = {x=x, y=y}, travel end
+        end
+    end
+    return assert(best, "no reachable cold plate clear of the warned lanes")
+end
+
+dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase1_" .. pattern .. ".lua")
+-- Place the heart once before the first warning. All subsequent motion uses input.
+Player.MoveTo(@entry@ * (Arena.width / 2 - 8), @entry@ * (Arena.height / 2 - 8))
+local hp = Player.hp
+local advance, finish = Update, EndWave
+
+function Update()
+    frame = frame + 1
+    advance()
+    assert(Player.hp == hp and not Player.isHurting and not Player.debugInvincible,
+           ("took damage in %s, round %d, frame %d"):format(pattern, rounds, frame))
+    local x, y = Player.x, Player.y
+    if frame - warnedAt >= 15 then
+        if pattern == "vise" then
+            if guides[1].isactive then
+                x = (guides[1].x + guides[2].x) / 2
+                y = (guides[1].y + guides[2].y) / 2
+            end
+        else
+            target = target or kilnTarget()
+            x, y = target.x, target.y
+        end
+    end
+    rawset(Input, "Left",  Player.x > x + 1.5 and 2 or 0)
+    rawset(Input, "Right", Player.x < x - 1.5 and 2 or 0)
+    rawset(Input, "Down",  Player.y > y + 1.5 and 2 or 0)
+    rawset(Input, "Up",    Player.y < y - 1.5 and 2 or 0)
+    if spear and spear.isactive then
+        for _, coal in ipairs(coals) do
+            if coal.isactive and coal.GetVar("type") == "cinder" then overlap = true end
+        end
+    end
+end
+
+function EndWave()
+    assert(Player.hp == hp and launches > 0)
+    if pattern == "vise" then assert(rounds == 9)
+    else assert(rounds == 11 and thrusts == 11 and overlap) end
+    print("master forge cleared without damage", pattern)
+    finish()
+end
