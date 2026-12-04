@@ -3,6 +3,8 @@ function EventPage0()
     Player.SetLevel(20)
     Player.SetHP(Player.GetMaxHP())
     if Event.GetPage("Entrance") == 1 then
+        -- Keep the previous fight available to Continue until this run reaches Asgore.
+        SetRealGlobal("Overwork.Castle.Run", (GetAlMightyGlobal("Overwork.Asgore.Run") or 0) + 1)
         if Inventory.GetItemCount() == 0 then
             for _, item in ipairs(require "Libraries/AsgoreStartingItems") do
                 Inventory.AddItem(item)

@@ -27,6 +27,16 @@ foreach(language 0 1)
     file(MAKE_DIRECTORY "${profile}")
     file(WRITE "${profile}/settings.ini"
         "UTPRmaster settings 1\nvolume=100\nfullscreen=0\nwasd=1\nscale=1\nsafeMode=0\nlanguage=${language}\n")
+    file(WRITE "${profile}/prior-fight.lua" [=[
+dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+function Update()
+    Player.Hurt(9999)
+    assert(GetAlMightyGlobal("Overwork.Asgore.Deaths") == 1)
+    print("first defeat recorded")
+end
+]=])
+    check_scene("first defeat recorded" encounter "${profile}/prior-fight.lua"
+        --mod "${CMAKE_CURRENT_LIST_DIR}/../.." --frames 1)
     check_scene("saved chest contents, prepared bag and equipment"
         overworld last_corridor --frames 6000)
     check_scene("verified castle audience and battle.*Encounter Asgore.lua"

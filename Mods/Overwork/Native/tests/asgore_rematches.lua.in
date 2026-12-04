@@ -54,7 +54,10 @@ function Update()
         elseif count > 0 then
             assert(encountertext:find(count .. (ru and " раз." or " times."), 1, true), encountertext)
         else
-            assert(not encountertext:find("\n", 1, true), encountertext)
+            local opening = require("Libraries/AsgoreStatusText").openings[stage][lang]
+            assert(encountertext == "[font:uidialog]" .. opening, encountertext)
+            assert(GetAlMightyGlobal("Overwork.Asgore.Attempts") == previous + 1)
+            assert(GetAlMightyGlobal("Overwork.Asgore.LastDefeat") == nil)
         end
         acted = true
         enemy.Call("HandleAttack", 1)

@@ -4,6 +4,10 @@ local update = Update
 function Update()
     update()
     assert(GetCurrentState() == "ACTIONSELECT", "continue replayed the intro or skipped the first phase")
+    if GetAlMightyGlobal("Overwork.Asgore.Deaths") == 0 then
+        local opening = require("Libraries/AsgoreStatusText").openings[1]
+        assert(encountertext == "[font:uidialog]" .. opening[GetLanguage() == "ru" and 1 or 2], encountertext)
+    end
     assert(Player.hp == 99 and UI.hatebtn and not enemies[1].exhausted)
     assert(Player.weapon == "Burnt Pan" and Player.weaponatk == 10)
     assert(Player.armor == "Cloudy Glasses" and Player.armordef == 6)

@@ -714,7 +714,13 @@ function EncounterStarting()
         return
     end
     local retryOpening, counterTurn, resumePhaseTwo = false, false, false
-    if not practicePhase and (resumeAsgoreCheckpoint or #possible_attacks ~= 1) then
+    local castleRun = fromCastleAudience and not resumeAsgoreCheckpoint and not debugBattle and GetRealGlobal("Overwork.Castle.Run")
+    if castleRun and castleRun ~= GetAlMightyGlobal("Overwork.Asgore.Run") then
+        SetAlMightyGlobal(attemptKey, nil)
+        SetAlMightyGlobal(deathsKey, 0)
+        SetAlMightyGlobal(defeatKey, nil)
+        SetAlMightyGlobal("Overwork.Asgore.Run", castleRun)
+    elseif not practicePhase and (resumeAsgoreCheckpoint or #possible_attacks ~= 1) then
         -- Older saves record only the most recent defeat.
         deaths = previewDeaths or GetAlMightyGlobal(deathsKey) or (GetAlMightyGlobal(defeatKey) and 1 or 0)
     end
