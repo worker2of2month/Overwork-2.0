@@ -770,7 +770,7 @@ function EncounterStarting()
         enemies[1].Call("MoveTo", {320, 320})
         enemies[1].Call("SetDamageUIOffset", {-90, 12})
         setBattleButtons()
-        NewAudio.PlayMusic("src","ASGORE_phase1_final",true,NewAudio.GetVolume("src"))
+        NewAudio.PlayMusic("src","ASGORE_phase3",true,NewAudio.GetVolume("src"))
         prepareSecondTurn()
         return
     end
