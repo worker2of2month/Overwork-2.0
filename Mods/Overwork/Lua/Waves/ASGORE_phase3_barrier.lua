@@ -16,6 +16,14 @@ local mode, guard, rail, facing, jumpSpeed, parryUntil, parryReady, guardShot
 local volley, beforeVolley
 local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
 local oldColor = Player.sprite.color
+-- Seconds a still orange heart may rest before it scorches, and the brands
+-- the king lays under the heart while each incandescent front crosses.
+local heatLimit = ({0.85, 0.62, 0.46})[difficulty]
+local brandRules = ({{count=2, lead=0.66, gap=0.48}, {count=2, lead=0.58, gap=0.42}, {count=3, lead=0.50, gap=0.36}})[difficulty]
+local heat
+local emberArt = {"asgore_phase2/strikes/ember0","asgore_phase2/strikes/ember1","asgore_phase2/strikes/ember2"}
+local lessons = require("SoulLessons")
+local lesson
 local ward, quenchedUntil = spell, -1
 local bait = Encounter.asgoreTauntedWave
 local wait = coroutine.yield
@@ -66,9 +74,12 @@ local function clearVolleys()
     end
 end
 local function setMode(id)
-    if mode=="orange" then
+    if mode=="cyan" then
         dashFx.clear()
         dashEnd=0
+    elseif mode=="orange" then
+        for _,ember in ipairs(heat.embers) do ember.Remove() end
+        heat=nil
     elseif mode=="green" then
         guard.remove()
         volley.remove()
@@ -95,11 +106,28 @@ local function setMode(id)
         rail=clamp(math.floor(Player.y/42+0.5),-1,1)
     elseif id=="blue" then
         jumpSpeed,parryUntil,parryReady,guardShot=0,-1,0,nil
+    elseif id=="orange" then
+        heat={value=-0.30,x=Player.x,y=Player.y,moving=false,embers={}}
+        for i=1,6 do
+            local ember=CreateSprite(emberArt[1],"ArenaClipped")
+            ember.SetAnimation(emberArt,0.10)
+            ember.Scale(0.55,0.55)
+            ember.alpha=0
+            heat.embers[i]=ember
+        end
+    end
+    -- Chara stops the fight the first time this SOUL appears.
+    local lessonId=id=="yellow" and "yellow_barrier" or id
+    if id and lessons.pending(lessonId) then
+        lesson=lessons.show(lessonId,id=="purple" or id=="green" or id=="blue")
+        Encounter.phaseTwoLesson=true
+        wait(0)
+        if heat then heat.value,heat.x,heat.y=-0.30,Player.x,Player.y end
     end
 end
 
 -- Three teeth are driven through the floor around the last marked position.
--- The cyan crosscut catches a player who keeps running after clearing the teeth.
+-- Step off them; the cold front that follows spans the box, so dash through it.
 local function coldSteel(count)
     setMode("cyan")
     for i=1,count do
@@ -114,24 +142,44 @@ local function coldSteel(count)
             paint(p,"prong",148/32,1,false,true)
             p.p.sprite.rotation=90
         end
+        -- The front enters on the side away from the teeth and runs toward them.
+        local dir=x>0 and 1 or -1
+        dashDefault=-dir
+        local front=shape("px",-dir*136,0,6,144,lead+0.12,0.96,"trident",colors.cyan,linear)
+        front.vx,front.vy=dir*284,0
+        front.liveAlpha=0.92
+        front.p.SetVar("dashFront",true)
         wait(lead)
         cast("release",0,side)
         Audio.PlaySound("hammerhit",0.35)
-        wait(0.26)
-        local sweep=shape("px",0,0,276,144,0.36,0.12,"trident",colors.cyan)
-        sweep.previewAlpha,sweep.liveAlpha=0.12,0.42
-        sweep.p.SetVar("barrierStroke","still")
         tell("halt")
-        wait(0.55)
+        wait(1.20)
     end
 end
 
--- A complete incandescent front travels across the box. Only the dash crosses it.
+-- The king brands the floor under the heart. Ordinary fire: leave the mark.
+local function brand(lead)
+    local x,y=clamp(Player.x,-124,124),clamp(Player.y,-59,59)
+    local core=place(emberArt[1],x,y,lead,0.26,nil,"fire")
+    core.p.sprite.SetAnimation(emberArt,0.08)
+    core.p.sprite.Scale(1.45,1.45)
+    core.p.ppcollision=true
+    for i=0,3 do
+        local angle=i*math.pi/2+math.pi/4
+        local spark=place(emberArt[2],x,y,lead,0.24,linear,"fire")
+        spark.vx,spark.vy=105*math.cos(angle),105*math.sin(angle)
+        spark.p.sprite.Scale(0.7,0.7)
+        spark.p.ppcollision=true
+    end
+    Audio.PlaySound("Warning",0.22)
+end
+
+-- A complete incandescent front travels across the box. It spares a heart
+-- that keeps moving, and the orange SOUL burns one that stops anyway.
 local function bellows(count)
     setMode("orange")
     for i=1,count do
         local dir=i%2==1 and 1 or -1
-        dashDefault=-dir
         local lead=windup(0.55,dir)
         local x=-dir*137
         local wall=shape(forge.."firewall_strip0",x,0,9,144,lead,1.52,"fire",white,linear)
@@ -139,11 +187,17 @@ local function bellows(count)
         paint(wall,"firewall_0",1,3)
         wall.fireFrame = 1
         wall.vx,wall.vy=dir*188,0
-        wall.p.SetVar("dashFront",true)
+        wall.p.SetVar("orangeFront",true)
         tell("sweep",dir)
         wait(lead)
         cast("release",0,dir)
-        wait(1.55)
+        local spent=0
+        for b=1,brandRules.count do
+            wait(brandRules.gap)
+            brand(brandRules.lead)
+            spent=spent+brandRules.gap
+        end
+        wait(math.max(0.20,1.55-spent))
     end
 end
 
@@ -159,7 +213,7 @@ local function tracks(count)
         for lane=-1,1 do
             if lane~=safe then
                 local y=lane*42
-                if difficulty < 4 then guide(0,y,276,2,lead,colors.purple) end
+                if difficulty < 3 then guide(0,y,276,2,lead,colors.purple) end
                 for side=-1,1,2 do
                     local tooth=shape(forge.."prong_glow0",side*144,y,145,12,lead,0.63,"trident",steel,
                         function(o,t) o.p.MoveTo(side*(143-142*math.min(t/0.32,1)),o.y) end)
@@ -306,6 +360,35 @@ local function fireShot()
     end
     Audio.PlaySound("toss",0.14)
 end
+local strike
+local function updateHeat(dt)
+    local moved=math.abs(Player.x-heat.x)>0.01 or math.abs(Player.y-heat.y)>0.01
+    heat.x,heat.y,heat.moving=Player.x,Player.y,moved
+    if moved then
+        if heat.value>0 then heat.value=math.max(0,heat.value-2*dt) end
+    else
+        heat.value=heat.value+dt
+    end
+    local f=clamp(heat.value/heatLimit,0,1)
+    if f>=0.5 and not heat.warned then
+        heat.warned=true
+        Audio.PlaySound("Warning",0.20)
+    elseif f<0.25 then
+        heat.warned=false
+    end
+    local o,w=colors.orange,{255,244,214}
+    Player.sprite.color32={o[1]+(w[1]-o[1])*f,o[2]+(w[2]-o[2])*f,o[3]+(w[3]-o[3])*f}
+    local radius=19-11*f
+    for i,ember in ipairs(heat.embers) do
+        local angle=i*math.pi/3+time*2.4
+        ember.MoveToAbs(Player.absx+radius*math.cos(angle),Player.absy+radius*math.sin(angle))
+        ember.alpha=0.9*f
+    end
+    if heat.value>=heatLimit then
+        heat.value=0
+        if not Player.isHurting and not Player.debugInvincible and time>=quenchedUntil then strike(false) end
+    end
+end
 local function updateControls(dt)
     local dx=(held("Right") and 1 or 0)-(held("Left") and 1 or 0)
     if mode=="green" then
@@ -321,7 +404,7 @@ local function updateControls(dt)
         if Input.Down==1 then rail=math.max(-1,rail-1) end
         Player.MoveTo(clamp(Player.x+dx*Player.speed*dt,-129,129),
             Player.y+clamp(rail*42-Player.y,-270*dt,270*dt),true)
-    elseif mode=="orange" then
+    elseif mode=="cyan" then
         dashFx.update(dt)
         if Input.Confirm==1 and time>=dashReady then
             local dy=(held("Up") and 1 or 0)-(held("Down") and 1 or 0)
@@ -337,6 +420,8 @@ local function updateControls(dt)
             Player.MoveTo(clamp(Player.x+dashX*290*dt,-129,129),clamp(Player.y+dashY*290*dt,-63,63),true)
             dashFx.trace(fromX,fromY)
         end
+    elseif mode=="orange" then
+        updateHeat(dt)
     elseif mode=="yellow" then
         if held("Confirm") and time>=fireReady then fireShot();fireReady=time+0.17 end
     elseif mode=="blue" then
@@ -360,6 +445,13 @@ Player.sprite.alpha=1
 Encounter.wavetimer=math.huge
 
 function Update()
+    if lesson then
+        if lesson.update() then
+            lesson=nil
+            Encounter.phaseTwoLesson=false
+        end
+        return
+    end
     time=time+Time.dt
     if time>=nextBeat then
         local ok,delay=coroutine.resume(choreography)
@@ -404,6 +496,7 @@ function OnHit(p)
         dashFx.passFire()
         return
     end
+    if p.GetVar("orangeFront") and heat and heat.moving then return end
     if p.GetVar("parryable") and time<parryUntil then p.Remove(); return end
     local coolX=p.GetVar("coolX")
     if coolX then
@@ -429,7 +522,9 @@ function OnHit(p)
         Audio.PlaySound("dang",0.48)
         return
     end
-    local spear=danger=="trident"
+    strike(danger=="trident")
+end
+strike=function(spear)
     local base=spear and 18 or 13
     local recovery=0.62
     local amount=Encounter.Call("ResolveAsgoreMagicHit",{spear and "red" or "fire",base,spear})
@@ -442,6 +537,11 @@ function OnHit(p)
 end
 function EndingWave()
     Encounter.phaseTwoClearSoulWave=nil
+    if lesson then
+        lesson.remove()
+        lesson=nil
+        Encounter.phaseTwoLesson=false
+    end
     setMode(nil)
     for _,o in ipairs(objects) do if o.p.isactive then o.p.Remove() end end
     objects={}

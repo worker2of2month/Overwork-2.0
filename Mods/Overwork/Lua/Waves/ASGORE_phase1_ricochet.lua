@@ -44,7 +44,7 @@ local function begin(round)
         if quiet then
             notches[i] = P.piece("warning/warning_exclamation", x, y - sign * 4)
             warningSign(notches[i].sprite, 0.26)
-            notches[i].sprite.alpha = i == 1 and 1 or 0
+            notches[i].sprite.alpha = i == 1 and 1 or 0.3 -- later bounces show faintly
         else
             notches[i] = P.piece(P.art .. "strike_mark", x, y)
             notches[i].sprite.rotation = sign > 0 and 0 or 180

@@ -33,7 +33,7 @@ return function(a, kingFirst)
     a.cue("king", 2.3)
     local lanes = {row}
     if a.difficulty >= 2 then lanes[#lanes + 1] = row - 40 * side end
-    if a.difficulty == 4 then lanes[#lanes + 1] = row + 40 * side end
+    if a.difficulty == 3 then lanes[#lanes + 1] = row + 40 * side end
     a.spears(lanes, true, side, 0.92)
     a.wait(0.48)
     a.cue("flower", 2.6)
@@ -67,7 +67,7 @@ return function(a, kingFirst)
         a.wait(0.28)
         a.cue("king", 2.0)
         local lane = across and a.clamp(mark.y, -58, 58) or a.clamp(mark.x, -122, 122)
-        local doubleStrike = a.difficulty == 4 or (a.difficulty == 3 and pass > 1)
+        local doubleStrike = a.difficulty == 3
         a.spears(doubleStrike and {lane, lane + side * 40} or {lane}, across, side, 0.85)
         a.wait(1.50 - pass * 0.10)
         side = -side

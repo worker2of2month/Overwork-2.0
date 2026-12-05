@@ -1,6 +1,8 @@
 -- A single uninterrupted fight, using the normal targeting menu, strike meter
 -- and movement controls. A recording starts when its defense becomes active.
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+-- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
+require("Libraries/SoulLessons").skipAll()
 @ASGORE_NOHIT_INPUT@
 local opening = (function()
 @ASGORE_OPENING_ROUTES@

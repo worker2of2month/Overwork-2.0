@@ -1,6 +1,8 @@
 -- Play each natural opening and rematch with both attack targets. This fixture
 -- selects the wave as the encounter does. The replay then drives only the keys.
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+-- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
+require("Libraries/SoulLessons").skipAll()
 @ASGORE_NOHIT_INPUT@
 local routes = (function()
 @ASGORE_OPENING_ROUTES@

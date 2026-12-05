@@ -31,7 +31,7 @@ local words = {
     },
     en = {
         "Human.[w:8] Enough. You can see what one more blow would do to me.",
-        "He can see it, King. He's counting on it.",
+        "They can see it, King. They're counting on it.",
         "I know.[w:8] I still had to ask.",
         saved="FILE SAVED", ready="PHASE TWO"
     }

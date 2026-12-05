@@ -12,15 +12,27 @@ local function held(key) return (Input[key] or 0) > 0 end
 local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
 
+-- Seconds that a still orange SOUL may rest before it scorches, and the
+-- pace of the king's brands that land wherever the heart is standing.
+local orangeProfile = {
+    {heat = 0.85, brands = 4, brandLead = 0.74, brandGap = 0.48},
+    {heat = 0.62, brands = 5, brandLead = 0.62, brandGap = 0.41},
+    {heat = 0.46, brands = 6, brandLead = 0.52, brandGap = 0.35}
+}
+-- Warning before a cyan front starts to travel. Only a dash crosses it.
+local cyanLead = {1.08, 0.96, 0.84}
+local fireArt = {art .. "ember0", art .. "ember1", art .. "ember2"}
+local seedArt = {art .. "seed0", art .. "seed1", art .. "seed2"}
+
 function M.new(a)
     local self = {}
     local difficulty = a.difficulty
-    local cyanOpening = ({39, 32, 27, 23})[difficulty]
-    local guardCount = ({4, 5, 7, 7})[difficulty]
-    local budFuse = ({1.62, 1.38, 1.12, 1.12})[difficulty]
+    local guardCount = ({4, 5, 7})[difficulty]
+    local budFuse = ({1.62, 1.38, 1.12})[difficulty]
+    local orangeRules = orangeProfile[difficulty]
     local pieces, pods = {}, {}
     local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer, blessing
-    local dash
+    local dash, heat
     local oldField, melee
     local dashFx=require("SoulDashFeedback")()
 
@@ -42,11 +54,17 @@ function M.new(a)
         o.p.sprite.color32 = colors[id]
         return o
     end
+    local function clearHeat()
+        if not heat then return end
+        for _, ember in ipairs(heat.embers) do ember.Remove() end
+        heat = nil
+    end
     local function clear()
         if not color then return end
         if color == "green" or color == "purple" or dash then Player.SetControlOverride(false) end
         dash = nil
         dashFx.clear()
+        clearHeat()
         for _, o in ipairs(pieces) do
             if o.p.isactive then o.p.Remove() end
         end
@@ -65,51 +83,68 @@ function M.new(a)
     end
     self.cleanup = clear
 
-    local function begin(id)
+    local function startHeat(introductory)
+        -- Embers gather around a heart that stops; they burn it when they meet.
+        heat = {value = -0.30, x = Player.x, y = Player.y, moving = false, embers = {},
+                limit = orangeRules.heat + (introductory and 0.30 or 0), warned = false}
+        for i = 1, 6 do
+            local ember = CreateSprite(fireArt[1], "ArenaClipped")
+            ember.SetAnimation(fireArt, 0.10)
+            ember.Scale(0.55, 0.55)
+            ember.alpha = 0
+            heat.embers[i] = ember
+        end
+    end
+
+    local function begin(id, introductory)
         clear()
         oldTint, color = Player.sprite.color, id
         Player.sprite.color32 = colors[id]
-        if id=="orange" then
-            dash = {left=0, cooldown=0, held=held("Confirm"), active=false}
+        if id=="cyan" then
+            dash = {left=0, cooldown=0, held=held("Confirm"), active=false, defaultX=Player.x>0 and -1 or 1, defaultY=0}
+        elseif id=="orange" then
+            startHeat(introductory)
         end
         Encounter.Call("PhaseTwoSoulCue", id)
         Audio.PlaySound("blink", 0.35)
+        -- On the first meeting Chara stops the fight here and explains the SOUL.
+        if a.explain then a.explain(id) end
+        if dash then dash.held = held("Confirm") end
+        if heat then heat.value, heat.x, heat.y = -0.30, Player.x, Player.y end
     end
 
-    local function orangeWalls(direction, vertical)
-        -- With no arrow held, the dash goes into the advancing wall.
+    -- Cyan fronts span the whole box. Wait for the front and dash through it;
+    -- with no arrow held, the dash goes into the advancing wall.
+    local function cyanFronts(direction, vertical, count, lead)
         dash.defaultX, dash.defaultY = vertical and 0 or -direction, vertical and -direction or 0
         local half, span = vertical and 72 or 138, vertical and 138 or 72
         local start = -direction * (half - 3)
         local flight = vertical and 0.90 or 1.08
-        local lead = 0.94
         local velocity = direction * (2 * half + 13) / flight
-        local count = 2
         for i = 1, count do
             local x, y = vertical and 0 or start, vertical and start or 0
-            local wall = piece("px", x, y, lead, flight, linear, "fire")
+            local wall = piece("px", x, y, lead, flight, linear, "root")
             wall.p.sprite.Scale(vertical and 276 or 4, vertical and 4 or 144)
-            wall.p.sprite.color32 = colors.orange
-            wall.p.SetVar("soulRule", "orange")
+            wall.p.sprite.color32 = colors.cyan
+            wall.p.SetVar("soulRule", "cyan")
             wall.vx, wall.vy = vertical and 0 or velocity, vertical and velocity or 0
-            for at = -span + 4, span, 12 do
-                local ember = piece(art .. "ember0", vertical and at or x, vertical and y or at, lead, flight, linear)
-                ember.p.sprite.SetAnimation({art .. "ember0", art .. "ember1", art .. "ember2"}, 0.11)
-                ember.p.sprite.Scale(0.78, 0.78)
-                ember.p.sprite.color32 = colors.orange
-                ember.vx, ember.vy = wall.vx, wall.vy
+            for at = -span + 4, span, 10 do
+                local thorn = piece(art .. "briar2", vertical and at or x, vertical and y or at, lead, flight, linear)
+                thorn.p.sprite.rotation = vertical and (direction > 0 and 0 or 180) or (direction > 0 and 270 or 90)
+                thorn.p.sprite.color32 = colors.cyan
+                thorn.vx, thorn.vy = wall.vx, wall.vy
             end
-            Audio.PlaySound("Warning_2", 0.28)
+            Audio.PlaySound("Warning", 0.28)
             a.wait(i == count and lead + flight + 0.14 or 1.18)
         end
     end
 
-    local function fireCircle(introductory)
+    local function thornCircle(introductory)
         local lead = introductory and 1.25 or 0.90
         local flight, radius, count = introductory and 0.85 or 0.68, 46, 28
         local cx, cy = Player.x, Player.y
-        -- Follow the heart during the warning. When the flames ignite the
-        -- centre locks in place; a full dash can cross even the initial rim.
+        -- Follow the heart during the warning. When the ring locks, its
+        -- centre stays in place; a full dash crosses even the initial rim.
         local function track(o)
             cx, cy = Player.x, Player.y
             o.p.MoveTo(cx + radius * o.dx, cy + radius * o.dy)
@@ -121,45 +156,80 @@ function M.new(a)
         for i=1,count do
             local angle = 2 * math.pi * i / count
             local dx, dy = math.cos(angle), math.sin(angle)
-            local flame = piece(art.."ember0", cx+radius*dx, cy+radius*dy, lead, flight, contract, "fire")
-            flame.dx, flame.dy, flame.previewMotion = dx, dy, track
-            flame.p.sprite.SetAnimation({art.."ember0",art.."ember1",art.."ember2"},0.13)
-            flame.p.sprite.rotation = math.deg(angle)-90
-            flame.p.sprite.color32 = colors.orange
-            flame.p.SetVar("soulRule","orange")
+            local seed = piece(seedArt[1], cx+radius*dx, cy+radius*dy, lead, flight, contract, "root")
+            seed.dx, seed.dy, seed.previewMotion = dx, dy, track
+            seed.p.sprite.SetAnimation(seedArt, 0.13)
+            seed.p.sprite.color32 = colors.cyan
+            seed.p.SetVar("soulRule","cyan")
         end
-        Audio.PlaySound("Warning_2",0.30)
+        Audio.PlaySound("Warning",0.30)
         a.wait(lead)
         dash.defaultX, dash.defaultY = Player.x>0 and -1 or 1, 0
         Audio.PlaySound("blink",0.30)
         a.wait(flight+0.22)
     end
 
-    local function sweep(id, direction, vertical)
-        if id == "orange" then orangeWalls(direction, vertical); return end
-        local half = vertical and 72 or 138
-        local start = -direction * (half - 4)
+    -- An orange front of fire. It only burns a heart that has stopped.
+    local function orangeFront(direction, vertical, lead)
+        local half, span = vertical and 72 or 138, vertical and 138 or 72
+        local start = -direction * (half - 3)
+        local flight = vertical and 1.10 or 1.45
+        local velocity = direction * (2 * half + 13) / flight
         local x, y = vertical and 0 or start, vertical and start or 0
-        local lead, flight = 0.80, 0.96
-        local beam = piece("px", x, y, lead, flight, linear, "root")
-        beam.p.sprite.Scale(vertical and 276 or 6, vertical and 6 or 144)
-        beam.p.sprite.color32 = colors[id]
-        beam.p.SetVar("soulRule", id)
-        local speed = -2 * start / flight
-        beam.vx, beam.vy = vertical and 0 or speed, vertical and speed or 0
-        -- The thorns travel with the cyan beam. Find the opening first, then
-        -- hold still while the strip of light passes through it.
-        local span = vertical and 138 or 72
-        local side = vertical and Player.x or Player.y
-        local gap = clamp(side + (side>0 and -1 or 1)*46, -span+36, span-36)
-        for at=-span+3,span,8 do
-            if math.abs(at-gap)>cyanOpening then
-                local thorn=piece(art.."briar2",vertical and at or x,vertical and y or at,lead,flight,linear,"root")
-                thorn.p.sprite.rotation=vertical and (direction>0 and 0 or 180) or (direction>0 and 270 or 90)
-                thorn.vx,thorn.vy=beam.vx,beam.vy
-            end
+        local wall = piece("px", x, y, lead, flight, linear, "fire")
+        wall.p.sprite.Scale(vertical and 276 or 4, vertical and 4 or 144)
+        wall.p.sprite.color32 = colors.orange
+        wall.p.SetVar("soulRule", "orange")
+        wall.vx, wall.vy = vertical and 0 or velocity, vertical and velocity or 0
+        for at = -span + 4, span, 12 do
+            local ember = piece(fireArt[1], vertical and at or x, vertical and y or at, lead, flight, linear)
+            ember.p.sprite.SetAnimation(fireArt, 0.11)
+            ember.p.sprite.Scale(0.78, 0.78)
+            ember.p.sprite.color32 = colors.orange
+            ember.vx, ember.vy = wall.vx, wall.vy
         end
-        a.wait(lead + flight + 0.10)
+        Audio.PlaySound("Warning_2", 0.28)
+        return lead + flight
+    end
+
+    -- The king's brand locks onto the heart's spot and bursts there. Ordinary
+    -- fire: it hurts whether the heart moves or not, so leave the mark.
+    local function brand(lead)
+        local x, y = clamp(Player.x, -124, 124), clamp(Player.y, -59, 59)
+        local core = piece(fireArt[1], x, y, lead, 0.26, nil, "fire")
+        core.p.sprite.SetAnimation(fireArt, 0.08)
+        core.p.sprite.Scale(1.45, 1.45)
+        core.p.ppcollision = true
+        for i = 0, 3 do
+            local angle = i * math.pi / 2 + math.pi / 4
+            local spark = piece(fireArt[2], x, y, lead, 0.24, linear, "fire")
+            spark.vx, spark.vy = 105 * math.cos(angle), 105 * math.sin(angle)
+            spark.p.sprite.Scale(0.70, 0.70)
+            spark.p.ppcollision = true
+        end
+        Audio.PlaySound("Warning", 0.22)
+    end
+    local function emberChase(count, gap, lead)
+        a.cue("king", count * gap + lead)
+        for i = 1, count do
+            brand(lead)
+            a.wait(i == count and lead + 0.30 or gap)
+        end
+    end
+
+    local function bravery(direction, vertical, secondLap, introductory)
+        local brands = orangeRules.brands + (secondLap and 1 or 0)
+        local gap, lead = orangeRules.brandGap, orangeRules.brandLead
+        if introductory then brands, gap, lead = 3, 0.58, 0.82 end
+        local frontEnds = orangeFront(direction, vertical, 0.94)
+        if difficulty == 3 and not introductory then
+            -- Hard crosses the first front with a second one at right angles.
+            a.wait(0.60)
+            frontEnds = math.max(frontEnds - 0.60, orangeFront(-direction, not vertical, 0.94))
+        end
+        local chase = brands * gap + lead
+        emberChase(brands, gap, lead)
+        if frontEnds > chase then a.wait(frontEnds - chase + 0.14) end
     end
 
     local function threadGate(dir, safe, lead)
@@ -204,7 +274,8 @@ function M.new(a)
     local function guardStrike(side,beat)
         local dx, dy = axis[side][1], axis[side][2]
         if melee then melee.remove() end
-        local lead,travel,recovery=beat[1]/60,beat[2]/60,beat[3]/60
+        -- At least a quarter second to read the side from the growing vine.
+        local lead,travel,recovery=math.max(beat[1],15)/60,beat[2]/60,beat[3]/60
         a.cue("shieldFlower",side)
         melee=require("PhaseTwoGuardStrike")(side,lead,travel,recovery)
         local strike=melee
@@ -263,7 +334,8 @@ function M.new(a)
         local pairs = difficulty <= 2 and 1 or 2
         for i = -pairs, pairs do
             local angle = heading + i * 0.32
-            local s = piece(art .. "seed0", x, y, 0, 1.28, linear, "root")
+            -- The fan flashes translucently at the pod first, showing its rays.
+            local s = piece(art .. "seed0", x + 14 * math.cos(angle), y + 14 * math.sin(angle), 0.15, 1.28, linear, "root")
             s.vx, s.vy = 223 * math.cos(angle), 223 * math.sin(angle)
             s.p.ppcollision = true
         end
@@ -321,45 +393,89 @@ function M.new(a)
         end
     end
 
+    -- One orange front; the brands keep the heart running while it crosses.
+    local function orangeRelay(direction, vertical)
+        local frontEnds = orangeFront(direction, vertical, 0.94)
+        local brands = difficulty == 3 and 3 or 2
+        local chase = brands * orangeRules.brandGap + orangeRules.brandLead
+        emberChase(brands, orangeRules.brandGap, orangeRules.brandLead)
+        if frontEnds > chase then a.wait(frontEnds - chase + 0.14) end
+    end
+
     function self.play(soul, kingFirst, secondLap, introductory, pattern)
         local dir = kingFirst and 1 or -1
         if secondLap then dir = -dir end
         if soul == "bravery" then
-            begin("orange")
-            dash.defaultX, dash.defaultY = Player.x>0 and -1 or 1, 0
-            local circles = introductory and 1 or math.min(difficulty, secondLap and 3 or 2)
-            for i=1,circles do fireCircle(introductory) end
-        elseif soul == "patience" or soul == "relay" then
-            local id = "cyan"
-            if soul == "relay" and secondLap then id = "orange" end
-            begin(id)
-            sweep(id, dir, secondLap)
-            if soul == "relay" then
-                id = id == "cyan" and "orange" or "cyan"
-                -- Both hearts stay visible while the old beam crosses to its new owner.
-                local x, y = -dir * 40, 42
-                local tx, ty = dir * 40, 42
-                heart(color, x, y, 0.54)
-                heart(id, tx, ty, 0.54)
-                local from, to = colors[color], colors[id]
-                local spark = piece("px", x, y, 0, 0.54, function(o, t)
-                    local u = math.min(1, t / 0.50)
-                    o.p.MoveTo(x + (tx - x) * u, y + (ty - y) * u)
-                    o.p.sprite.color32 = {from[1] + (to[1] - from[1]) * u,
-                                          from[2] + (to[2] - from[2]) * u,
-                                          from[3] + (to[3] - from[3]) * u}
-                end)
-                spark.p.sprite.Scale(5, 5)
-                spark.p.sprite.rotation = 45
-                a.wait(0.54)
-                begin(id)
+            begin("orange", introductory)
+            bravery(dir, secondLap, secondLap, introductory)
+        elseif soul == "patience" then
+            begin("cyan", introductory)
+            thornCircle(introductory)
+            if not introductory then
+                cyanFronts(dir, secondLap, ({1, 2, 2})[difficulty], cyanLead[difficulty])
             end
-            sweep(id, -dir, not secondLap)
+        elseif soul == "relay" then
+            local id = secondLap and "orange" or "cyan"
+            local function run(direction, vertical)
+                if id == "cyan" then cyanFronts(direction, vertical, 1, cyanLead[difficulty])
+                else orangeRelay(direction, vertical) end
+            end
+            begin(id)
+            run(dir, secondLap)
+            id = id == "cyan" and "orange" or "cyan"
+            -- Both hearts stay visible while the old colour crosses to its new owner.
+            local x, y = -dir * 40, 42
+            local tx, ty = dir * 40, 42
+            heart(color, x, y, 0.54)
+            heart(id, tx, ty, 0.54)
+            local from, to = colors[color], colors[id]
+            local spark = piece("px", x, y, 0, 0.54, function(o, t)
+                local u = math.min(1, t / 0.50)
+                o.p.MoveTo(x + (tx - x) * u, y + (ty - y) * u)
+                o.p.sprite.color32 = {from[1] + (to[1] - from[1]) * u,
+                                      from[2] + (to[2] - from[2]) * u,
+                                      from[3] + (to[3] - from[3]) * u}
+            end)
+            spark.p.sprite.Scale(5, 5)
+            spark.p.sprite.rotation = 45
+            a.wait(0.54)
+            begin(id)
+            run(-dir, not secondLap)
         elseif soul == "perseverance" then threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4)
         elseif soul == "kindness" then shield(kingFirst, secondLap)
         elseif soul == "justice" then shooting(dir, secondLap)
         else error("unknown phase two SOUL: " .. tostring(soul)) end
         clear()
+    end
+
+    local function updateHeat(dt)
+        local moved = math.abs(Player.x - heat.x) > 0.01 or math.abs(Player.y - heat.y) > 0.01
+        heat.x, heat.y, heat.moving = Player.x, Player.y, moved
+        if moved then
+            if heat.value > 0 then heat.value = math.max(0, heat.value - 2 * dt) end
+        else
+            heat.value = heat.value + dt
+        end
+        local f = clamp(heat.value / heat.limit, 0, 1)
+        if f >= 0.5 and not heat.warned then
+            heat.warned = true
+            Audio.PlaySound("Warning", 0.20)
+        elseif f < 0.25 then
+            heat.warned = false
+        end
+        -- The heart glows white and the embers close in as it overheats.
+        local o, w = colors.orange, {255, 244, 214}
+        Player.sprite.color32 = {o[1] + (w[1] - o[1]) * f, o[2] + (w[2] - o[2]) * f, o[3] + (w[3] - o[3]) * f}
+        local radius = 19 - 11 * f
+        for i, ember in ipairs(heat.embers) do
+            local angle = i * math.pi / 3 + Time.time * 2.4
+            ember.MoveToAbs(Player.absx + radius * math.cos(angle), Player.absy + radius * math.sin(angle))
+            ember.alpha = 0.9 * f
+        end
+        if heat.value >= heat.limit then
+            heat.value = 0
+            if a.overheat then a.overheat() end
+        end
     end
 
     local function updateDash(dt)
@@ -394,6 +510,8 @@ function M.new(a)
         if dash then
             dashFx.update(dt)
             updateDash(dt)
+        elseif heat then
+            updateHeat(dt)
         elseif color == "green" then
             facing=guard.direction(facing)
             guard.update(dt,facing)
@@ -412,11 +530,12 @@ function M.new(a)
     end
     function self.protects(p)
         local rule = p.GetVar("soulRule")
-        if rule == "cyan" then return not Player.isMoving end
-        if rule == "orange" and dash and dash.active then
+        if rule == "cyan" and dash and dash.active then
             dashFx.passFire()
             return true
         end
+        -- Orange fire cannot catch a heart that keeps moving.
+        if rule == "orange" then return heat ~= nil and heat.moving end
         if color == "yellow" and blessing and blessing.p.isactive then
             blessing.p.Remove()
             blessing = nil

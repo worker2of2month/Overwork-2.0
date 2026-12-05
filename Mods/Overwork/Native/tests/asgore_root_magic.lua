@@ -102,6 +102,8 @@ local function largestAngularGap(seeds)
     return gap
 end
 
+-- Hard scales every phase-two hit by 1.15 before magic reduces it.
+local function hard(base) return math.floor(base * 1.15 + 0.5) end
 local function defend(spell, testHit, expectCounter, protectedDamage)
     local startHits = phaseTwoHits
     local round = phaseTwoRound
@@ -170,7 +172,7 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
             for tick=1,65 do frame() end
         end
         actualHit(probe)
-        local expectedDamage = {fire=13, root=16, trident=18}
+        local expectedDamage = {fire=hard(13), root=hard(16), trident=hard(18)}
         local expected = protectedDamage or expectedDamage[testHit]
         assert(Player.hp == startHP-expected and Player.isHurting == (expected > 0), "wrong damage for " .. testHit)
         probe.Remove()
@@ -224,7 +226,7 @@ local replay = coroutine.create(function()
     assert(AsgoreMagicCharge()==145, "phase two checkpoint truncated at 100")
     checkMeter(145)
     assert(not AsgoreMagicOptions(2)[2].available)
-    cast(1); defend("breach","root",false,8)
+    cast(1); defend("breach","root",false,math.ceil(hard(16)/2))
     cast(1); defend("breach")
     cast(2); defend("anchor")
     assert(anchored==1 and pulls==0)
@@ -244,7 +246,7 @@ local replay = coroutine.create(function()
     for i=1,140 do frame() end
     assert(Player.hp==hp,"phase two burn expired while choosing a spell")
     cast(4); defend(nil,"fire")
-    assert(Player.hp==hp-13 and Player.maxhp==cap-1 and not AsgoreMagicOptions(2)[4].available)
+    assert(Player.hp==hp-hard(13) and Player.maxhp==cap-1 and not AsgoreMagicOptions(2)[4].available)
     cap=Player.maxhp
     IgnitePlayer()
     hp=Player.hp
@@ -261,18 +263,18 @@ local replay = coroutine.create(function()
     assert(Player.hp==math.min(Player.maxhp,hp+12),"sap did not heal after the defense")
 
     Player.hp = Player.maxhp
-    cast(3,1); defend(nil,"fire",false,5)
+    cast(3,1); defend(nil,"fire",false,math.ceil(hard(13)/3))
     hp = Player.hp
     defend(nil)
     assert(Player.hp == hp-1, "Armor did not reduce the pending burn")
-    cast(4,1); defend(nil,"root",false,6)
+    cast(4,1); defend(nil,"root",false,math.ceil(hard(16)/3))
     defend(nil,"trident",false,1) -- Endure waited for the spear and stacked with Armor.
-    defend(nil,"trident",false,6)
+    defend(nil,"trident",false,math.ceil(hard(18)/3))
     assert(not AsgoreMagicOptions(1)[3].available)
-    defend(nil,"root",false,6)
+    defend(nil,"root",false,math.ceil(hard(16)/3))
     assert(AsgoreMagicOptions(1)[3].available, "Armor should expire after six defenses")
     cast(4,1); defend(nil,"trident",false,2)
-    cast(5,1); defend(nil,"trident",false,6)
+    cast(5,1); defend(nil,"trident",false,math.ceil(hard(18)/3))
 
     local function mend() return AsgoreMagicOptions(2)[8] end
     local maxHP = Player.maxhp

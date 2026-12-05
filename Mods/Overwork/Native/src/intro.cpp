@@ -21,6 +21,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -68,7 +69,7 @@ struct Media {
             music=LoadMusicStream(file.u8string().c_str());
             if(IsMusicValid(music)) {
                 music.looping=true;
-                SetMusicVolume(music,.75f);
+                SetMusicVolume(music,.75f*categoryVolume(AudioCategory::music));
                 PlayMusicStream(music);
             }
         }
@@ -86,7 +87,7 @@ struct Media {
         if(added && fs::is_regular_file(file)) it->second=loadSpriteTexture(file);
         return it->second;
     }
-    Sound play(const std::string& name,float volume=1) {
+    Sound play(const std::string& name,float volume=1,AudioCategory category=AudioCategory::sound) {
         if(!IsAudioDeviceReady()) return {};
         auto [it,added]=sounds.try_emplace(name);
         if(added) {
@@ -99,7 +100,7 @@ struct Media {
             }
         }
         if(IsSoundValid(it->second)) {
-            SetSoundVolume(it->second,volume);
+            SetSoundVolume(it->second,volume*categoryVolume(category));
             PlaySound(it->second);
         }
         return it->second;
@@ -108,7 +109,8 @@ struct Media {
 int playTextSound(lua_State* L) {
     auto* media=static_cast<Media*>(lua_touserdata(L,lua_upvalueindex(1)));
     const char* name=luaL_checkstring(L,1);
-    try {media->play(name);return 0;}
+    const bool voice=std::string_view(name).substr(0,7)=="Voices/";
+    try {media->play(name,1,voice?AudioCategory::voice:AudioCategory::sound);return 0;}
     catch(const std::exception& error) {lua_pushstring(L,error.what());}
     return lua_error(L);
 }
@@ -207,7 +209,7 @@ LaunchChoice savedGameMenu(lua_State* L,Media& media,Music music,bool alternate)
     input.sample(utpr::input::pollButtons(true),true);
     while(!WindowShouldClose()) {
         const auto& prefs=activeSettings();
-        tickDiscord(prefs.discordVisibility);
+        tickDiscord(); updateMasterVolume();
         if(IsMusicValid(music)) UpdateMusicStream(music);
         beginFrame();
         if(screen==Screen::slot) {
@@ -289,7 +291,7 @@ void playIntro(lua_State* L,Media& media) {
     double elapsed=pages.front().direct=="Y"?.5:0;
     bool sameImage=false;
     while(!WindowShouldClose()) {
-        tickDiscord(activeSettings().discordVisibility);
+        tickDiscord(); updateMasterVolume();
         const double dt=GetFrameTime();
         if(IsMusicValid(media.music)) UpdateMusicStream(media.music);
         elapsed+=dt;
@@ -319,7 +321,7 @@ void playIntro(lua_State* L,Media& media) {
             }
         } else {
             if(elapsed>=1) break;
-            if(IsMusicValid(media.music)) SetMusicVolume(media.music,float(1-elapsed));
+            if(IsMusicValid(media.music)) SetMusicVolume(media.music,float(1-elapsed)*categoryVolume(AudioCategory::music));
         }
         beginFrame();
         if(phase!=Phase::fadeMusic) {
@@ -351,7 +353,7 @@ LaunchChoice showNewGame(const fs::path& titleMod,const fs::path& defaults,Music
         Sound noise=openSlot?Sound{}:media.play("intro_noise",.75f);
         double blink=0;
         while(!openSlot && !WindowShouldClose()) {
-            tickDiscord(activeSettings().discordVisibility);
+            tickDiscord(); updateMasterVolume();
             bool waiting=IsSoundValid(noise) && IsSoundPlaying(noise);
             if(!waiting) blink+=GetFrameTime();
             beginFrame();

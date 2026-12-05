@@ -74,7 +74,8 @@ return function(initialMaxHP)
         enduredHit = false
         tauntedWave = magic.tauntPending and
             (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet" or
-             name == "ASGORE_phase2_sixroots" or name == "ASGORE_phase3_barrier")
+             name == "ASGORE_phase2_sixroots" or name == "ASGORE_phase3_barrier" or
+             name == "ASGORE_phase3_ascended")
         if tauntedWave then magic.tauntPending = false end
         return tauntedWave
     end

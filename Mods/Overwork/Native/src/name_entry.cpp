@@ -85,7 +85,11 @@ struct Assets {
         for(auto sound:{move,select,finish}) if(IsSoundValid(sound)) UnloadSound(sound);
     }
 };
-void play(Sound sound) {if(IsSoundValid(sound)) PlaySound(sound);}
+void play(Sound sound) {
+    if(!IsSoundValid(sound)) return;
+    SetSoundVolume(sound,categoryVolume(AudioCategory::sound));
+    PlaySound(sound);
+}
 struct Cursor {
     int row=0,col=0;
     void horizontal(int delta) {
@@ -188,7 +192,7 @@ LaunchChoice enterPlayerName(lua_State* L,Music menuMusic,const std::filesystem:
     input.sample(utpr::input::pollButtons(true),true);
     auto pressed=[&](const char* action){return input.action(action,prefs.wasd)==1;};
     while(!WindowShouldClose()) {
-        tickDiscord(prefs.discordVisibility);
+        tickDiscord(); updateMasterVolume();
         if(IsMusicValid(menuMusic)) UpdateMusicStream(menuMusic);
         entry.draw(L,assets);
         input.sample(utpr::input::pollButtons(true));

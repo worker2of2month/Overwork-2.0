@@ -42,15 +42,14 @@ function Update()
             assert(sample.shot.x == 30 and sample.shot.y == 20)
             sample.dx = sample.tip.absx - sample.visual.absx
             sample.dy = sample.tip.absy - sample.visual.absy
-            if sample.quiet then
-                assert(sample.visual.spritename == "warning/warning_exclamation" and sample.visual.rotation == 0 and sample.visual.alpha == 1)
-                sample.dx, sample.dy = math.cos(math.rad(sample.angle)), math.sin(math.rad(sample.angle))
-            elseif sample.burner then
+            if sample.burner then
                 local x = sample.visual.absx - sample.shot.absx
                 local y = sample.visual.absy - sample.shot.absy
                 assert(x * sample.dx + y * sample.dy > 0 and math.abs(x * sample.dy - y * sample.dx) < 0.0001)
             else
-                assert(sample.visual.spritename:match("/volley_cinder[01]$") and sample.visual.alpha >= 0.6)
+                -- Hard shows the same oriented cinder, only dimmer.
+                assert(sample.visual.spritename:match("/volley_cinder[01]$") and
+                       sample.visual.alpha >= (sample.quiet and 0.3 or 0.6))
             end
         end
     end

@@ -35,7 +35,8 @@ local function orbitAngle(elapsed)
 end
 
 -- The completed sequence holds on white until the encounter releases it.
-return function(king, capsules, positions, hearts)
+-- positions: bottom centre of each capsule. Each heart starts where it is drawn.
+return function(king, capsules, positions, hearts, chestX, chestY)
     local spirits = {}
     for i, pos in ipairs(positions) do
         local lid = CreateSprite(root .. "lid", "BelowArena")
@@ -44,7 +45,7 @@ return function(king, capsules, positions, hearts)
         lid.MoveTo(pos[1], pos[2])
         lid.alpha = 0
         -- The lit pixel cluster behind the glass is the same sprite that takes flight.
-        spirits[i] = {heart = hearts[i], lid = lid, x = pos[1], y = pos[2]}
+        spirits[i] = {heart = hearts[i], lid = lid, x = hearts[i].absx, y = hearts[i].absy}
     end
     local glint = CreateSprite("asgore_phase2/spark", "BelowArena")
     glint.alpha = 0
@@ -52,7 +53,7 @@ return function(king, capsules, positions, hearts)
     white.Scale(640 / white.width, 480 / white.height)
     white.MoveTo(320, 240)
     white.alpha = 0
-    local chestX, chestY = king.absx, king.absy + 66 * king.yscale
+    chestX, chestY = chestX or king.absx, chestY or king.absy + 66 * king.yscale
     local started = Time.time
 
     local function update()
@@ -75,8 +76,8 @@ return function(king, capsules, positions, hearts)
                 -- First clear the mouth of the capsule, then bank into the orbit.
                 local lift = ease(age / 2.0)
                 local bank = ease((age - 1.55) / 1.70)
-                local x = mix(spirit.x - 1, orbitX, bank)
-                local y = mix(spirit.y + 36 + lift * 84, orbitY, bank)
+                local x = mix(spirit.x, orbitX, bank)
+                local y = mix(spirit.y + lift * 84, orbitY, bank)
                 spirit.heart.MoveTo(pixel(x), pixel(y))
                 local scale = 2 * (1 - 0.70 * pull)
                 spirit.heart.Scale(scale, scale)

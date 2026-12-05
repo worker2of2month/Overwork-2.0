@@ -56,6 +56,9 @@ local phaseTwoCounter = false
 local soulThreshold = 15
 local phaseTwoSoulStartRound
 local hitGoal = 25
+-- The barrier fight: seven defenses before the absorption, then five in phase 3.5.
+local barrierHitGoal, ascendedHitGoal = 7, 5
+local barrierAscendedKey = "Overwork.Barrier.Ascended"
 local introHint, introHintUntil
 local function introHintText(lang)
     return "[font:uidialog][novoice][instant]" .. (lang == "ru" and "Нажми C для пропуска" or "Press C to skip intro")
@@ -179,7 +182,8 @@ local function prepareWave(name, tier)
     nextwaves = {name}
     local practice = #possible_attacks == 1 and practiceTier
     attackTier = math.min(tier or practice or phases.maxTier, phases.maxTier)
-    if practice then campaignDifficulty = ({1, 1, 2, 2, 3})[attackTier] end
+    -- Without a difficulty from the debug menu (--attack-tier), the tier implies one.
+    if practice and not debugDifficulty then campaignDifficulty = ({1, 1, 2, 2, 3})[attackTier] end
     fireballsDifficulty = ({"easy", "normal", "hard", "expert", "master"})[attackTier]
     if name == "ASGORE_phase1_tridentswing" or name == "ASGORE_phase1_tridentswing_2" then
         HideAsgore()
@@ -301,7 +305,7 @@ local function updateBurn()
     end
     if not nextBurnTick then return end
     local state = GetCurrentState()
-    if state == "ASGORESPELL" or (phaseTwo and (state == "ENEMYDIALOGUE" or phaseTwoTeleporting)) then
+    if state == "ASGORESPELL" or (phaseTwo and (state == "ENEMYDIALOGUE" or phaseTwoTeleporting or phaseTwoLesson)) then
         nextBurnTick = nextBurnTick + Time.dt
         return
     end
@@ -563,7 +567,30 @@ function PhaseTwoSignal(hint)
 end
 
 -- Replays use this cue to identify each attack in the barrier fight.
+-- The scene answers SOUL colours by sending that SOUL to the heart.
 function BarrierTell(id, direction)
+    if phaseThreeBattle and phaseTwo then phaseTwo.tell(id, direction) end
+end
+
+-- After the absorption the white clears on the burning king: phase 3.5 begins.
+function BeginAscendedPhase()
+    phaseThreeAscended, hitGoal = true, ascendedHitGoal
+    phaseTwoHits, phaseTwoRound = 0, 1
+    if practicePhase ~= "3.5" then SetRealGlobal(barrierAscendedKey, true) end
+    UI.Hide(false)
+    Arena.Show()
+    Player.sprite.alpha = 1
+    NewAudio.PlayMusic("src", "ASGORE_phase3", true, NewAudio.GetVolume("src"))
+    prepareSecondTurn()
+    State("ACTIONSELECT")
+end
+
+function FinishBarrierBattle()
+    if practicePhase ~= "3.5" then
+        SetRealGlobal(barrierAscendedKey, false)
+        SetRealGlobal("ow_phase_three_complete", true)
+    end
+    State("DONE")
 end
 
 function PhaseTwoSoulCue(id)
@@ -721,11 +748,16 @@ function SaveAsgorePhaseCheckpoint(counterTurn)
                          magic.armorPhases, magic.counter, magic.endure, magic.tauntPending, counterTurn, false, magic.healCooldown)
 end
 
+-- Attacks know three levels. TRUE GENOCIDE (4) fights exactly like Hard and
+-- differs only in having no autosaves, which the save code checks directly.
 local function applyCampaignDifficulty()
     local difficulty = 3
-    if not debugBattle and not practicePhase and #possible_attacks > 1 then
+    if debugBattle and debugDifficulty then
+        -- Picked in the launcher's debug menu.
+        if debugDifficulty == 1 or debugDifficulty == 2 then difficulty = debugDifficulty end
+    elseif not debugBattle and not practicePhase and #possible_attacks > 1 then
         local saved = GetRealGlobal("Overwork.Asgore.Difficulty")
-        if saved == 1 or saved == 2 or saved == 4 then difficulty = saved end
+        if saved == 1 or saved == 2 then difficulty = saved end
     end
     campaignDifficulty = difficulty
     phases = phasePlan(difficulty)
@@ -789,18 +821,22 @@ function EncounterStarting()
     updateChargeBar = require("Libraries/AsgoreChargeBar")(magic)
     updateChargeBar(magic.charge)
     if phaseThreeBattle then
-        hitGoal = 7
         magic.enterPhaseTwo(phaseThreeBattle)
         magic.charge = 45
         phaseTwoSoulsActive, phaseTwoHits, phaseTwoRound = true, 0, 1
-        local kingBaseline, kingScale = 238, 1.4
-        phaseTwo = require("Animations/asgore_barrier_battle")(kingBaseline, kingScale)
+        -- The rehearsal entry starts in phase 3.5, and so does a retry after dying there.
+        phaseThreeAscended = practicePhase == "3.5" or GetRealGlobal(barrierAscendedKey) == true
+        hitGoal = phaseThreeAscended and ascendedHitGoal or barrierHitGoal
+        phaseTwo = require("Animations/asgore_barrier_battle")({
+            ascended = phaseThreeAscended, onAscend = BeginAscendedPhase, onFinish = FinishBarrierBattle
+        })
+        barrierScene = phaseTwo -- Replays inspect the king and the SOULs through this.
         enemies[1].phaseTwoActive = true
         enemies[1].Call("RefreshLanguage")
         enemies[1].Call("BindToArena", {false, false})
-        enemies[1].monstersprite.Scale(kingScale / 2, kingScale / 2)
-        enemies[1].Call("MoveTo", {320, kingBaseline})
-        enemies[1].Call("SetDamageUIOffset", {-90, 12})
+        -- The king is drawn at 2x, 29 px right of his phase-two place; the target follows.
+        enemies[1].Call("MoveTo", {322, 328})
+        enemies[1].Call("SetDamageUIOffset", {-123, 40})
         setBattleButtons()
         NewAudio.PlayMusic("src","ASGORE_phase3",true,NewAudio.GetVolume("src"))
         prepareSecondTurn()
@@ -953,13 +989,14 @@ function EnemyDialogueStarting()
                 quietTurns = quietTurns + 1
                 exchange = phaseTwoDialogue.quiet[quietTurns]
             end
+            exchange = phaseTwoDialogue.pick(exchange, deaths)
             if exchange then speech, phaseTwoReply = exchange[1], exchange[2] end
         end
         enemies[1].currentdialogue, enemies[2].currentdialogue = {}, {}
         if speech then
             local flowerTalks = speech.speaker == 2
             phaseTwo.expression(speech.face, flowerTalks)
-            local line = speech[language()] or speech.en
+            local line = phaseTwoDialogue.text(speech, language(), deaths)
             enemies[speech.speaker].currentdialogue = {flowerTalks and line.."[func:FinishLine]" or line}
         end
         return
@@ -980,7 +1017,8 @@ local function startSecondDefense()
         nextBurnTick = Time.time + 1
     end
     phaseTwoSpell=magic.rootSpell
-    nextwaves={phaseThreeBattle and "ASGORE_phase3_barrier" or "ASGORE_phase2_sixroots"}
+    nextwaves={phaseThreeBattle and (phaseThreeAscended and "ASGORE_phase3_ascended" or "ASGORE_phase3_barrier")
+               or "ASGORE_phase2_sixroots"}
     wavetimer=math.huge
     asgoreTauntedWave=magic.startPhase(nextwaves[1])
 end

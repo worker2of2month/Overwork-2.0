@@ -24,18 +24,18 @@ local function launchBurst(x, y, axis, launchX, lead)
     burst.shell = P.piece(shellFrames[1], launchX, 76)
     burst.shell.sprite.SetAnimation(shellFrames, 0.075)
     burst.flash = P.piece(flashFrames[1], x, y)
-    burst.flash.sprite.alpha = difficulty == 4 and 0.65 or 0
-    if difficulty == 4 then burst.flash.sprite.Scale(0.55, 0.55) end
+    burst.flash.sprite.alpha = difficulty == 3 and 0.65 or 0
+    if difficulty == 3 then burst.flash.sprite.Scale(0.55, 0.55) end
     for i = 1, rays do
         local angle = axis + (i - 1) * 2 * math.pi / rays
         local dx, dy = math.cos(angle), math.sin(angle)
         local spark = {dx = dx, dy = dy}
+        -- Hard keeps short, faint ray stubs so the gaps can still be read.
+        local reach = difficulty <= 2 and 34 or 18
+        spark.guide = P.bar(x + (reach / 2 + 7) * dx, y + (reach / 2 + 7) * dy, reach, 1, P.gold)
+        spark.guide.sprite.rotation = math.deg(angle)
+        spark.guide.sprite.alpha = difficulty <= 2 and 0.65 or 0.3
         if difficulty <= 2 then
-            spark.guide = P.bar(x + 24 * dx, y + 24 * dy, 34, 1, P.gold)
-            spark.guide.sprite.rotation = math.deg(angle)
-            spark.guide.sprite.alpha = 0.65
-        end
-        if difficulty <= 3 then
             spark.tip = P.piece(shardFrames[2], x + 42 * dx, y + 42 * dy)
             spark.tip.sprite.Scale(0.55, 0.55)
         end

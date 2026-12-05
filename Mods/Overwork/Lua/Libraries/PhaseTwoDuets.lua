@@ -4,11 +4,11 @@ local duets = {}
 local pi = math.pi
 local function aimX(a) return a.clamp(Player.x, -122, 122) end
 local function aimY(a) return a.clamp(Player.y, -59, 59) end
--- On the return lap Hard doubles the last gate. TRUE GENOCIDE doubles the last two.
+-- On the return lap Hard doubles the last two gates.
 local function doubleGate(difficulty, beat)
-    return (difficulty == 3 and beat == 3) or (difficulty == 4 and beat >= 2)
+    return difficulty == 3 and beat >= 2
 end
-local irisTravel = {0, 25, 52, 52}
+local irisTravel = {0, 25, 52}
 
 function duets.roots(a, kingFirst, reprise)
     local side = kingFirst and 1 or -1
@@ -34,7 +34,7 @@ function duets.roots(a, kingFirst, reprise)
     a.root(false,-bed)
     a.wait(2.07)
     a.soul("patience")
-    -- After standing still, the player has to leave the row they held.
+    -- The root follows the row where the dash landed.
     local row=aimY(a)
     a.cue("flower",2)
     a.root(true,row)
@@ -114,8 +114,8 @@ function duets.echo(a, kingFirst, reprise)
     a.crossfire()
     a.wait(2.46)
     a.recall()
-    a.footprint(mark,1.10)
-    a.wait(1.88)
+    a.footprint(mark,0.72,true)
+    a.wait(1.95)
     a.soul("relay")
     -- The king repeats the marked line after the colour handoff; the new
     -- root grows at right angles to the way the player sidesteps it.
@@ -235,8 +235,8 @@ function duets.afterimage(a, kingFirst, reprise)
     if reprise then a.retrace(trail) end
     -- One trail runs back, from the last footprint to the first. The hit
     -- against the first footprint points out where the next replay ends.
-    for i=count,1,-1 do a.footprint(trail[i],1.08+(count-i)*0.46) end
-    a.wait(2.60)
+    for i=count,1,-1 do a.footprint(trail[i],0.72+(count-i)*0.32,true) end
+    a.wait(2.75)
     a.soul("relay")
     a.cue("king",2.3)
     a.spears({trail[1].x},false,1,1.02)
@@ -478,7 +478,7 @@ function duets.fuse(a, kingFirst, reprise)
         local y=(pass==1 and -54 or 54)*side
         a.cue("flower",3)
         a.bloom(-96,y,0.15*side)
-        if reprise and (a.difficulty == 4 or (a.difficulty == 3 and pass == 2)) then
+        if reprise and a.difficulty == 3 then
             a.bloom(96,-y,-0.15*side)
         end
         a.wait(0.80)

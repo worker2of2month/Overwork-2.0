@@ -1,6 +1,8 @@
 -- One uninterrupted solo battle, including every SOUL, seven codas and the white ending.
 -- The driver only presses gameplay keys. The native engine moves and collides the real heart.
 dofile(UTPRModRoot .. "/Lua/Encounters/Phase 3 - Barrier.lua")
+-- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
+require("Libraries/SoulLessons").skipAll()
 @ASGORE_NOHIT_INPUT@
 -- Fixed native input captured at 60 FPS. The replay has no access to the safe route.
 local recorded = {

@@ -20,7 +20,6 @@ local difficulty = Encounter.campaignDifficulty or 3
 local balance = ({
     {hedgeSpeed = 0.80, extraGap = 27, damageScale = 0.60},
     {hedgeSpeed = 0.90, extraGap = 18, damageScale = 0.80},
-    {hedgeSpeed = 1.00, extraGap = 9,  damageScale = 1.00},
     {hedgeSpeed = 1.00, extraGap = 0,  damageScale = 1.15}
 })[difficulty]
 local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and math.ceil(round / 4) or Encounter.attackTier or 1)
@@ -306,6 +305,8 @@ local function saveMark(life)
 end
 
 local recallCover, recallElapsed
+-- The arena stays dark for a third of a second while the heart is pulled back.
+local recallDarkness = 1/3
 
 local function finishRecall()
     if not recallCover then return end
@@ -330,6 +331,7 @@ local function recall()
     recallCover.Scale(math.ceil(Misc.WindowWidth / scale), math.ceil(Misc.WindowHeight / scale))
     recallCover.MoveTo(320 + Misc.cameraX, 240 + Misc.cameraY)
     recallCover.color32 = {0, 0, 0}
+    recallCover.alpha = 0.85
     recallElapsed = 0
     Encounter.phaseTwoTeleporting = true
     Player.SetControlOverride(true)
@@ -340,13 +342,17 @@ local function recall()
     coroutine.yield(0)
 end
 
-local function footprint(mark, delay)
-    local radius, n = breach and 22 or 33, breach and 6 or 8
+-- The bud on an old mark bursts into a ring of seeds. After a teleport the
+-- seeds cross most of the box; elsewhere they only cover the footprint.
+local function footprint(mark, delay, afterTeleport)
+    local reach, n = breach and 22 or 33, breach and 6 or 8
+    local speed = 55
+    if afterTeleport then reach, speed = breach and 64 or ({80, 100, 120})[difficulty], 80 end
     bud(mark.x, mark.y, delay)
     for i = 1, n do
         local a = 2 * pi * i / n
         local dx, dy = math.cos(a), math.sin(a)
-        seed(mark.x + 7 * dx, mark.y + 7 * dy, 55 * dx, 55 * dy, delay, radius / 55)
+        seed(mark.x + 7 * dx, mark.y + 7 * dy, speed * dx, speed * dy, delay, reach / speed)
     end
 end
 
@@ -565,6 +571,12 @@ local function emberFan(side)
     cue("fist",0.75)
     if difficulty >= 3 then
         fireEntry(x, y, 0.75)
+        -- Faint embers on the outer and centre rays show the spread without the full fan.
+        for i=-2,2,2 do
+            local angle=aim+i*0.25
+            local mark=place(fireFrames[1],x+math.cos(angle)*25,y+math.sin(angle)*25,0,0.75)
+            mark.liveAlpha=0.35
+        end
     else
         for i=-2,2 do
             local angle=aim+i*0.25
@@ -589,7 +601,8 @@ end
 
 local function scatterFire(o)
     for dir = -1, 1, 2 do
-        local ember = shot("strikes/ember0", o.x, -65, dir*125, 31, 0, 1.42, "fire")
+        -- A short translucent flash at the landing point before the sparks fly.
+        local ember = shot("strikes/ember0", o.x + dir*10, -65, dir*125, 31, 0.12, 1.42, "fire")
         ember.p.sprite.SetAnimation(fireFrames, 0.12)
     end
     Audio.PlaySound("blink", 0.23)
@@ -657,10 +670,28 @@ local moves = {
 }
 local kingFirst = Encounter.phaseTwoTarget == "flower"
 local secondLap = Encounter.phaseTwoRepeat
-local orangeLesson = not withSouls and round == 5 and pattern == "switchback"
+local cyanLesson = not withSouls and round == 5 and pattern == "switchback"
 local blueLesson = not withSouls and round == 8 and pattern == "iris"
-local souls = (withSouls or orangeLesson) and require("PhaseTwoSoulBeats").new(moves)
+local souls = (withSouls or cyanLesson) and require("PhaseTwoSoulBeats").new(moves)
 local blueAttack
+local lessons = require("SoulLessons")
+local lesson
+
+-- Chara explains each SOUL the first time it appears. The whole attack,
+-- its clock and the heart wait until the player has read the line.
+function moves.explain(id)
+    if not lessons.pending(id) then return end
+    lesson = lessons.show(id, false)
+    Encounter.phaseTwoLesson = true
+    wait(0)
+end
+
+local function finishLesson()
+    if not lesson then return end
+    lesson.remove()
+    lesson = nil
+    Encounter.phaseTwoLesson = false
+end
 
 function moves.soul(id, introductory)
     clear(true)
@@ -671,6 +702,12 @@ function moves.blueTrident(introductory)
     clear(false)
     cue(introductory and "king" or "duet", 1.0)
     Encounter.Call("PhaseTwoSoulCue", "blue")
+    if lessons.pending("blue") then
+        local tint = Player.sprite.color
+        Player.sprite.color = {0, 0, 1}
+        moves.explain("blue")
+        Player.sprite.color = tint
+    end
     blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory, extraSpearWarning)
     while not blueAttack.update() do wait(0) end
     blueAttack.clear()
@@ -678,8 +715,8 @@ function moves.blueTrident(introductory)
     Encounter.Call("PhaseTwoSoulCue", "clear")
 end
 
-if orangeLesson then
-    moves.soulLesson = function() moves.soul("bravery", true) end
+if cyanLesson then
+    moves.soulLesson = function() moves.soul("patience", true) end
 elseif blueLesson then
     moves.soulLesson = function() moves.blueTrident(true) end
 end
@@ -704,8 +741,16 @@ Encounter.wavetimer = math.huge
 function Update()
     if recallCover then
         recallElapsed = recallElapsed + Time.dt
-        if recallElapsed + 1e-9 < 1 then return end
+        if recallElapsed + 1e-9 < recallDarkness then return end
         finishRecall()
+    end
+    if lesson then
+        -- Resume on the next frame, so the Z that closed the line does nothing else.
+        if lesson.update() then
+            lesson = nil
+            Encounter.phaseTwoLesson = false
+        end
+        return
     end
     clock = clock + Time.dt
     if surfaceAt and clock >= surfaceAt then
@@ -755,6 +800,30 @@ function Update()
     end
 end
 
+local function strike(danger)
+    local spearHit = danger == "trident"
+    local fireHit = danger == "fire"
+    local base = math.floor((damage[danger] or damage.root) * balance.damageScale + 0.5)
+    if breach and danger == "root" then base = math.ceil(base / 2) end
+    local recovery = damage.recovery
+    local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
+    local before = Player.hp
+    Player.Hurt(amount, recovery, false, true)
+    if spearHit and Player.isHurting then
+        Encounter.Call("AddAsgoreHate", {recovery, "trident", amount / base})
+    elseif fireHit and Player.isHurting and Player.hp < before then
+        Encounter.Call("IgnitePlayer")
+        Encounter.Call("AddAsgoreHate", {recovery, "fire", amount / base})
+    end
+end
+
+-- An orange heart that stops too long scorches itself, like a fire hit.
+function moves.overheat()
+    if recallCover or clock < shieldUntil or Player.isHurting or Player.debugInvincible then return end
+    if spell == "rime" then return end
+    strike("fire")
+end
+
 function OnHit(projectile)
     if recallCover or clock < shieldUntil then return end
     local danger = projectile.GetVar("danger")
@@ -792,24 +861,12 @@ function OnHit(projectile)
         Audio.PlaySound("dang", 0.55)
         return
     end
-    local spearHit = danger == "trident"
-    local fireHit = danger == "fire"
-    local base = math.floor((damage[danger] or damage.root) * balance.damageScale + 0.5)
-    if breach and danger == "root" then base = math.ceil(base / 2) end
-    local recovery = damage.recovery
-    local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
-    local before = Player.hp
-    Player.Hurt(amount, recovery, false, true)
-    if spearHit and Player.isHurting then
-        Encounter.Call("AddAsgoreHate", {recovery, "trident", amount / base})
-    elseif fireHit and Player.isHurting and Player.hp < before then
-        Encounter.Call("IgnitePlayer")
-        Encounter.Call("AddAsgoreHate", {recovery, "fire", amount / base})
-    end
+    strike(danger)
 end
 
 function EndingWave()
     Encounter.phaseTwoClearSoulWave = nil
+    finishLesson()
     if souls then souls.cleanup() end
     if blueAttack then
         blueAttack.clear()

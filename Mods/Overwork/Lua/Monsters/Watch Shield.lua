@@ -11,8 +11,8 @@ randomdialogue = {ru and "Стой!" or "Halt!"}
 
 function HandleCustomCommand(action)
     if action == "CHECK" or action == "ОСМОТРЕТЬ" then
-        BattleDialog({ru and "Щитоносец — АТК 4 ЗЩТ 2.\nПод кромкой щита видны дрожащие колени."
-                         or "Shieldkeeper — ATK 4 DEF 2.\nHis knees shake below the rim of his shield."})
+        BattleDialog({ru and "Щитоносец - АТК 4 ЗЩТ 2.\nПод кромкой щита видны дрожащие колени."
+                         or "Shieldkeeper - ATK 4 DEF 2.\nHis knees shake below the rim of his shield."})
     else
         currentdialogue = {ru and "Там ещё дети.\nЯ не отступлю." or "There are kids\nback there.\nI'm staying."}
         BattleDialog({ru and "[color:ff0000]Я прошу его отойти. Он крепче берётся за щит."

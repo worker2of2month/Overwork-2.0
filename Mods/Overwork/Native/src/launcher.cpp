@@ -20,20 +20,31 @@
 
 namespace fs=std::filesystem;
 namespace {
-enum class Screen { home, difficulty, debug, mods, encounters, attacks, phases, settings, pause, error };
+enum class Screen { home, difficulty, debug, mods, encounters, attacks, attackGroup, phases, settings, pause, error };
 enum class Action { direct, startCampaign, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
-                    language, volume, fullscreen, scale, wasd, safeMode, discord, spelling, resumeGame, title, attacks, selectAttack,
-                    phases, selectPhase, audience, afterBattle, resumeAfterBattle, invincibility, resetReal, resetAlMighty, eraseSave };
+                    language, volume, musicVolume, soundVolume, voiceVolume, fullscreen, scale, wasd, screenShake, showFps, muteUnfocused, spelling, resumeGame, title, attacks, selectAttack,
+                    phases, selectPhase, audience, afterBattle, resumeAfterBattle, invincibility, resetReal, resetAlMighty, eraseSave,
+                    attackGroup, debugDifficulty };
 bool sessionInvincibility=false;
 int audienceDeaths=0;
+// Applies to every launch from the debug menu; the campaign keeps its own choice.
+CampaignDifficulty debugDifficulty=CampaignDifficulty::hard;
+// Highest attack tier a difficulty reaches in the real fight (see Libraries/AsgorePhases.lua).
+int maxAttackTier(CampaignDifficulty difficulty) {
+    return difficulty==CampaignDifficulty::easy?2:difficulty==CampaignDifficulty::normal?4:5;
+}
 bool resetsData(Action action) {
     return action==Action::resetReal || action==Action::resetAlMighty || action==Action::eraseSave;
+}
+bool volumeSetting(Action action) {
+    return action==Action::volume || action==Action::musicVolume || action==Action::soundVolume || action==Action::voiceVolume;
 }
 struct Row {
     Action action;
     std::string name,value;
     bool enabled=true;
     fs::path path{};
+    std::string wave{};
 };
 constexpr struct {
     CampaignDifficulty difficulty;
@@ -46,10 +57,32 @@ constexpr struct {
     {CampaignDifficulty::normal, "Standard",
      "Closer volleys and narrower openings.", "Залпы плотнее, проходы уже."},
     {CampaignDifficulty::hard, "Hard",
-     "Heavy fire. Few hints. Autosaves on.", "Плотный огонь. Мало подсказок. Есть автосохранения."},
+     "Every attack pattern at max. Autosaves on.", "Все паттерны атак на максимуме. Есть автосохранения."},
     {CampaignDifficulty::nightmare, "TRUE GENOCIDE",
-     "Overlapping attacks. Minimal hints. No autosaves.", "Атаки идут внахлёст. Минимум подсказок. Без автосохранений."}
+     "Hard, but without autosaves. Save manually.", "Как Hard, но без автосохранений. Сохраняйтесь вручную."}
 };
+const char* levelName(CampaignDifficulty difficulty) {
+    return campaignLevels[static_cast<int>(difficulty)-1].name;
+}
+
+// Waves are listed without the "ASGORE_phase1_" prefix, in the order the fight uses them.
+constexpr const char* wavePrefix="ASGORE_phase1_";
+constexpr const char* finaleWave="ASGORE_phase1_final";
+constexpr const char* openingWaves[]={"tridentswing","furrows","crown","trident","fireballs","embertrail",
+                                      "tridentshadow","firewheel","starburst","tridentswing_2"};
+constexpr const char* tiredWaves[]={"drag","ricochet","bellows","brand","toll","cavein","kiln","vise","firepress"};
+constexpr const char* finaleWaves[]={"final"};
+constexpr struct AttackGroup {
+    const char* english;
+    const char* russian;
+    const char* const* waves;
+    int count;
+} attackGroups[]={
+    {"Phase 1","Фаза 1",openingWaves,int(std::size(openingWaves))},
+    {"Exhausted Asgore","Уставший Азгор",tiredWaves,int(std::size(tiredWaves))},
+    {"Phase 1 finale","Финал первой фазы",finaleWaves,int(std::size(finaleWaves))},
+};
+constexpr int allAttacks=int(std::size(attackGroups));
 
 constexpr Color ink{248,246,235,255}, gold{255,209,57,255}, dim{156,151,148,255};
 bool confirm() { return IsKeyPressed(KEY_ENTER)||IsKeyPressed(KEY_Z)||IsKeyPressed(KEY_KP_ENTER); }
@@ -135,9 +168,20 @@ class Menu {
     LaunchChoice pendingCampaign;
     int campaignReturnRow=0;
     int practiceTier=5;
+    int openGroup=0;
     double lastDeathDigit=-2.;
     bool adjustableAttack(const Row& row) const {
-        return row.enabled && row.action==Action::selectAttack && row.name!="ASGORE_phase1_final";
+        return row.enabled && row.action==Action::selectAttack && row.wave!=finaleWave;
+    }
+    Row attackRow(const char* shortName) const {
+        const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
+        const std::string wave=std::string(wavePrefix)+shortName;
+        return {Action::selectAttack,shortName,"",
+                fs::is_regular_file(encounter) && fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter,wave};
+    }
+    Row encounterRow(const char* english,const char* russian,const char* phase,const char* file) const {
+        const auto encounter=mod/"Lua/Encounters"/file;
+        return {Action::selectBattle,uiText(english,russian),phase,fs::is_regular_file(encounter),encounter};
     }
     std::string error;
     Settings prefs;
@@ -150,11 +194,6 @@ class Menu {
 
     void label(const std::string& s,int x,int y,int size,Color c=ink) const {
         drawCaptionFont(state.get(),s.c_str(),x,y,size,"uidialog",c);
-    }
-    Row barrierBattle() const {
-        const auto encounter=mod/"Lua/Encounters/Phase 3 - Barrier.lua";
-        return {Action::selectBattle,uiText("Asgore at the barrier","Азгор у барьера"),
-                uiText("Phase 3.0","Фаза 3.0"),fs::is_regular_file(encounter),encounter};
     }
     void fill() {
         rows.clear(); first=selected=0;
@@ -184,11 +223,11 @@ class Menu {
             break;
         case Screen::debug: {
             const bool saved=hasOverworldSave();
-            rows={{Action::audience,uiText("Meet Asgore","Встреча с Азгором"),"",mod.filename()=="Overwork"},
-                  {Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_trident.lua")},
-                  {Action::phases,uiText("ASGORE phases","Фазы Азгора"),"",fs::is_regular_file(mod/"Lua/Encounters/Encounter Asgore.lua")},
-                  {Action::selectBattle,uiText("Phase 2 ending","Концовка второй фазы"),"",
-                   fs::is_regular_file(mod/"Lua/Encounters/Phase 2 - Ending.lua"),mod/"Lua/Encounters/Phase 2 - Ending.lua"},
+            const bool asgore=fs::is_regular_file(mod/"Lua/Encounters/Encounter Asgore.lua");
+            rows={{Action::debugDifficulty,uiText("Difficulty","Сложность"),levelName(debugDifficulty),asgore},
+                  {Action::audience,uiText("Meet Asgore","Встреча с Азгором"),"",mod.filename()=="Overwork"},
+                  {Action::attacks,uiText("ASGORE attacks","Атаки ASGORE"),"",asgore},
+                  {Action::phases,uiText("ASGORE phases","Фазы Азгора"),"",asgore},
                   {Action::afterBattle,uiText("After the battle","После боя"),"",mod.filename()=="Overwork"},
                   {Action::invincibility,uiText("Invincibility","Неуязвимость"),sessionInvincibility?uiText("On","Вкл"):uiText("Off","Выкл")},
                   {Action::resumeSave,uiText("Continue","Продолжить"),"Overworld",saved},
@@ -197,7 +236,6 @@ class Menu {
                   {Action::back,uiText("Back","Назад"),""}};
             if(mod.filename()=="Overwork" && savedWorldTime(practiceEpilogueSaveKey))
                 rows.insert(rows.begin()+5,{Action::resumeAfterBattle,uiText("Load after battle","Загрузить после боя"),""});
-            if(auto barrier=barrierBattle(); barrier.enabled) rows.insert(rows.begin()+4,barrier);
             break;
         }
         case Screen::mods:
@@ -207,27 +245,43 @@ class Menu {
             }
             rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
         case Screen::attacks: {
-            const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
-            for(const std::string wave:{"ASGORE_phase1_tridentswing","ASGORE_phase1_furrows","ASGORE_phase1_crown","ASGORE_phase1_trident","ASGORE_phase1_fireballs","ASGORE_phase1_embertrail","ASGORE_phase1_tridentshadow","ASGORE_phase1_firewheel","ASGORE_phase1_starburst"}) {
-                auto path=mod/"Lua/Waves"/(wave+".lua");
-                const bool available=fs::is_regular_file(path);
-                rows.push_back({Action::selectAttack,wave,"",available,encounter});
+            int total=0;
+            for(int i=0;i<allAttacks;++i) {
+                const auto& group=attackGroups[i];
+                total+=group.count;
+                if(group.count==1) {
+                    // A single wave needs no submenu.
+                    auto row=attackRow(group.waves[0]);
+                    row.name=uiText(group.english,group.russian);
+                    rows.push_back(row);
+                    continue;
+                }
+                bool any=false;
+                for(int w=0;w<group.count;++w) any=any || attackRow(group.waves[w]).enabled;
+                rows.push_back({Action::attackGroup,uiText(group.english,group.russian),std::to_string(group.count),any,{},std::to_string(i)});
             }
-            rows.push_back({Action::selectAttack,"ASGORE_phase1_final","",
-                            fs::is_regular_file(encounter) && fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_final.lua"),encounter});
-            for(const std::string pattern:{"drag","ricochet","bellows","brand","toll","cavein","kiln","vise","firepress","tridentswing_2"}) {
-                const auto wave="ASGORE_phase1_"+pattern;
-                rows.push_back({Action::selectAttack,wave,"",fs::is_regular_file(mod/"Lua/Waves"/(wave+".lua")),encounter});
+            rows.push_back({Action::attackGroup,uiText("All attacks","Все атаки"),std::to_string(total),true,{},std::to_string(allAttacks)});
+            rows.push_back({Action::back,uiText("Back","Назад"),""});break;
+        }
+        case Screen::attackGroup: {
+            for(int i=0;i<allAttacks;++i) {
+                if(openGroup!=allAttacks && openGroup!=i) continue;
+                for(int w=0;w<attackGroups[i].count;++w) rows.push_back(attackRow(attackGroups[i].waves[w]));
             }
             rows.push_back({Action::back,uiText("Back","Назад"),""});break;
         }
         case Screen::phases: {
             const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
+            const bool tired=fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_drag.lua");
+            const bool roots=fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua");
             rows={{Action::selectPhase,uiText("Opening","Начало боя"),"1",true,encounter},
-                  {Action::selectPhase,uiText("Exhausted Asgore","Уставший Азгор"),"1.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_drag.lua"),encounter},
-                  {Action::selectPhase,uiText("Asgore and Flowey","Азгор и Флауи"),"2",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
-                  {Action::selectPhase,uiText("Six SOULs after 15 hits","Шесть душ после 15 попаданий"),"2.5",fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua"),encounter},
-                  barrierBattle(),
+                  {Action::selectPhase,uiText("Exhausted Asgore","Уставший Азгор"),"1.5",tired,encounter},
+                  {Action::selectPhase,uiText("Asgore and Flowey","Азгор и Флауи"),"2",roots,encounter},
+                  encounterRow("Six Roots rehearsal","Репетиция шести корней","2","Phase 2 - Six Roots.lua"),
+                  {Action::selectPhase,uiText("Six SOULs after 15 hits","Шесть душ после 15 попаданий"),"2.5",roots,encounter},
+                  encounterRow("Phase 2 ending","Концовка второй фазы",uiText("2 end","2 финал"),"Phase 2 - Ending.lua"),
+                  encounterRow("Asgore at the barrier","Азгор у барьера","3","Phase 3 - Barrier.lua"),
+                  encounterRow("Barrier cutscene","Сцена у барьера","3","Phase 3 - Barrier Preview.lua"),
                   {Action::back,uiText("Back","Назад"),""}};
             break;
         }
@@ -238,10 +292,17 @@ class Menu {
             }
             rows.push_back({Action::back,alternateLabels?"BCAK":uiText("Back","Назад"),""});break;
         case Screen::settings:
-            rows={{Action::language,uiText("Language","Язык"),""},{Action::volume,uiText("Volume","Громкость"),""},{Action::fullscreen,uiText("Fullscreen","Полный экран"),""},
-                  {Action::scale,alternateLabels?"WEENDO STRECH":uiText("Window scale","Масштаб окна"),""},{Action::wasd,uiText("WASD movement","Движение WASD"),""},
-                  {Action::safeMode,alternateLabels?"SFAE MDOE":uiText("Content filter","Фильтр контента"),""},
-                  {Action::discord,alternateLabels?"DEESCORD DESPLAY":uiText("Discord status","Статус Discord"),""}};
+            rows={{Action::language,uiText("Language","Язык"),""},
+                  {Action::volume,uiText("Master volume","Общая громкость"),""},
+                  {Action::musicVolume,alternateLabels?"MOOSIC":uiText("Music volume","Громкость музыки"),""},
+                  {Action::soundVolume,uiText("Sound effects","Громкость эффектов"),""},
+                  {Action::voiceVolume,uiText("Text voices","Голоса в диалогах"),""},
+                  {Action::muteUnfocused,uiText("Mute in background","Тишина в фоне"),""},
+                  {Action::fullscreen,uiText("Fullscreen","Полный экран"),""},
+                  {Action::scale,alternateLabels?"WEENDO STRECH":uiText("Window scale","Масштаб окна"),""},
+                  {Action::screenShake,uiText("Screen shake","Тряска экрана"),""},
+                  {Action::showFps,uiText("Show FPS","Показывать FPS"),""},
+                  {Action::wasd,uiText("WASD movement","Движение WASD"),""}};
             if(spelling.has_value()) rows.push_back({Action::spelling,"BAD SPELING",*spelling?uiText("On","Вкл"):uiText("Off","Выкл")});
             rows.push_back({Action::resetReal,uiText("Clear Real Globals","Очистить Real Globals"),""});
             rows.push_back({Action::resetAlMighty,uiText("Clear AlMighty Globals","Очистить AlMighty Globals"),""});
@@ -255,6 +316,12 @@ class Menu {
         }
         auto enabled=std::find_if(rows.begin(),rows.end(),[](const Row& r){return r.enabled;});
         if(enabled!=rows.end()) selected=int(enabled-rows.begin());
+    }
+    template<class Match> void selectRow(Match match) {
+        auto it=std::find_if(rows.begin(),rows.end(),[&](const Row& r){return r.enabled && match(r);});
+        if(it==rows.end()) return;
+        selected=int(it-rows.begin());
+        first=std::clamp(first,selected-visible+1,selected);
     }
     void switchTo(Screen screen) {
         page=screen;fill();
@@ -280,12 +347,16 @@ class Menu {
         auto updated=prefs;
         switch(a) {
         case Action::language: updated.language=prefs.language==Language::English?Language::Russian:Language::English;break;
-        case Action::volume: updated.volume=std::clamp(prefs.volume+delta*10,0,100);break;
+        case Action::volume: updated.volume=std::clamp(prefs.volume+delta,0,100);break;
+        case Action::musicVolume: updated.musicVolume=std::clamp(prefs.musicVolume+delta,0,100);break;
+        case Action::soundVolume: updated.soundVolume=std::clamp(prefs.soundVolume+delta,0,100);break;
+        case Action::voiceVolume: updated.voiceVolume=std::clamp(prefs.voiceVolume+delta,0,100);break;
+        case Action::screenShake: updated.screenShake=!prefs.screenShake;break;
+        case Action::showFps: updated.showFps=!prefs.showFps;break;
+        case Action::muteUnfocused: updated.muteUnfocused=!prefs.muteUnfocused;break;
         case Action::scale: updated.scale=(prefs.scale-1+3+delta)%3+1;break;
         case Action::fullscreen: updated.fullscreen=!prefs.fullscreen;break;
         case Action::wasd: updated.wasd=!prefs.wasd;break;
-        case Action::safeMode: updated.safeMode=!prefs.safeMode;break;
-        case Action::discord: updated.discordVisibility=(prefs.discordVisibility+delta+3)%3;break;
         case Action::spelling:
             if(spelling) {
                 writeSpellingOption(!*spelling);
@@ -296,7 +367,12 @@ class Menu {
         default:return;
         }
         saveSettings(updated); applySettings(updated); prefs=updated;
-        if(a==Action::language) fill();
+        if(IsMusicValid(music)) SetMusicVolume(music,categoryVolume(AudioCategory::music));
+        if(a==Action::language) {
+            const int row=selected;
+            fill();
+            selected=row;first=std::clamp(first,selected-visible+1,selected);
+        }
     }
     void requestReset(Action action) {
         if(resetNotice==action && !resetDone && GetTime()<noticeUntil) {
@@ -311,16 +387,19 @@ class Menu {
     void refresh() {
         if(page!=Screen::settings)return;
         const char* on=uiText("On","Вкл"), *off=uiText("Off","Выкл");
-        const char* modes[]={uiText("Detailed","Подробно"),uiText("Game only","Только игра"),uiText("Hidden","Скрыт")};
         for(auto& row:rows) {
             switch(row.action) {
             case Action::language: row.value=uiText("English","Русский");break;
             case Action::volume: row.value=std::to_string(prefs.volume)+"%";break;
+            case Action::musicVolume: row.value=std::to_string(prefs.musicVolume)+"%";break;
+            case Action::soundVolume: row.value=std::to_string(prefs.soundVolume)+"%";break;
+            case Action::voiceVolume: row.value=std::to_string(prefs.voiceVolume)+"%";break;
+            case Action::screenShake: row.value=prefs.screenShake?on:off;break;
+            case Action::showFps: row.value=prefs.showFps?on:off;break;
+            case Action::muteUnfocused: row.value=prefs.muteUnfocused?on:off;break;
             case Action::fullscreen: row.value=prefs.fullscreen?on:off;break;
             case Action::scale: row.value=std::to_string(prefs.scale)+"x";row.enabled=!prefs.fullscreen;break;
             case Action::wasd: row.value=prefs.wasd?on:off;break;
-            case Action::safeMode: row.value=prefs.safeMode?on:off;break;
-            case Action::discord: row.value=modes[prefs.discordVisibility];break;
             default: break;
             }
         }
@@ -332,6 +411,9 @@ class Menu {
         case Screen::debug:return uiText("Debug","Отладка");
         case Screen::mods:return alternateLabels?"MDO LITS":uiText("Select mod","Выбор мода");
         case Screen::attacks:return uiText("ASGORE attacks","Атаки ASGORE");
+        case Screen::attackGroup:
+            if(openGroup==allAttacks) return uiText("All attacks","Все атаки");
+            return uiText(attackGroups[openGroup].english,attackGroups[openGroup].russian);
         case Screen::phases:return uiText("ASGORE phases","Фазы Азгора");
         case Screen::encounters:return uiText("Select encounter","Выбор боя");
         case Screen::settings:return alternateLabels?"OPSHUNS":uiText("Settings","Настройки");
@@ -398,12 +480,18 @@ class Menu {
             hint=std::string(uiText("0-9 / < >  Deaths     Enter  ", "0-9 / < >  Смерти     Enter  "))+
                  (audienceDeaths<directBattleAfterDeaths?uiText("Throne room","В тронный зал"):uiText("Start battle","Сразу в бой"));
         else if(adjustableAttack(rows[selected]))
-            hint=std::string(uiText("< >  Level ", "< >  Уровень "))+std::to_string(practiceTier)+
-                 uiText("/5     Z  Select     X  Back", "/5     Z  Выбрать     X  Назад");
+            hint=std::string(uiText("< >  Level ", "< >  Уровень "))+std::to_string(practiceTier)+"/"+
+                 std::to_string(maxAttackTier(debugDifficulty))+uiText("     Z  Select     X  Back", "     Z  Выбрать     X  Назад");
+        else if(rows[selected].action==Action::debugDifficulty)
+            hint=uiText("< >  Change     X  Back","< >  Изменить     X  Назад");
+        else if(page==Screen::settings && volumeSetting(rows[selected].action))
+            hint=uiText("< >  Change (hold)     X  Back","< >  Изменить (удерживайте)     X  Назад");
         else if(page==Screen::settings && !resetsData(rows[selected].action)) hint=uiText("< >  Change     X  Back","< >  Изменить     X  Назад");
         else if(resetNotice && !resetDone) hint=uiText("Z / Enter  Confirm     X  Back","Z / Enter  Подтвердить     X  Назад");
         label(hint,43,441,16,dim);
-        EndMode2D();EndDrawing();
+        EndMode2D();
+        drawSettingsOverlay();
+        EndDrawing();
     }
 public:
     Menu(fs::path m,fs::path d,bool pause,const std::string& message,bool openDebug=false)
@@ -425,10 +513,13 @@ public:
         if(!paused) {
             ownDevice=!IsAudioDeviceReady(); if(ownDevice)InitAudioDevice();
             if(IsAudioDeviceReady()) {
-                SetMasterVolume(prefs.volume/100.f);
+                updateMasterVolume();
                 if(fs::is_regular_file(theme)) {
                     music=LoadMusicStream(theme.u8string().c_str());
-                    if(IsMusicValid(music))PlayMusicStream(music);
+                    if(IsMusicValid(music)) {
+                        SetMusicVolume(music,categoryVolume(AudioCategory::music));
+                        PlayMusicStream(music);
+                    }
                 }
             }
         }
@@ -443,7 +534,7 @@ public:
         bool ignoreBack=paused;
         if(!paused) setPresenceScene("Title Screen","",false);
         while(!WindowShouldClose()) {
-            tickDiscord(prefs.discordVisibility);
+            tickDiscord(); updateMasterVolume();
             if(IsMusicValid(music)) UpdateMusicStream(music);
             refresh();
             float zoom=std::min(GetScreenWidth()/640.f,GetScreenHeight()/480.f);
@@ -462,6 +553,12 @@ public:
             auto selectedRow=rows[selected];
             if(resetNotice!=selectedRow.action || GetTime()>=noticeUntil) resetNotice.reset();
             int delta=key(KEY_LEFT,KEY_A)?-1:key(KEY_RIGHT,KEY_D)?1:0;
+            // Volume moves by 1; holding the key keeps changing it.
+            if(!delta && page==Screen::settings && volumeSetting(selectedRow.action)) {
+                auto held=[](int k){return IsKeyPressedRepeat(k);};
+                delta=(held(KEY_LEFT)||(activeSettings().wasd && held(KEY_A)))?-1:
+                      (held(KEY_RIGHT)||(activeSettings().wasd && held(KEY_D)))?1:0;
+            }
             draw(zoom,offset);
             if(cancel) {
                 if(page==Screen::home) return {};
@@ -500,7 +597,15 @@ public:
                     continue;
                 }
                 if(delta && adjustableAttack(selectedRow))
-                    practiceTier=std::clamp(practiceTier+delta,1,5);
+                    practiceTier=std::clamp(practiceTier+delta,1,maxAttackTier(debugDifficulty));
+                if(selectedRow.action==Action::debugDifficulty && selectedRow.enabled && (delta || activate)) {
+                    const int count=int(std::size(campaignLevels));
+                    const int level=(static_cast<int>(debugDifficulty)-1+(delta?delta:1)+count)%count;
+                    debugDifficulty=campaignLevels[level].difficulty;
+                    practiceTier=std::min(practiceTier,maxAttackTier(debugDifficulty));
+                    rows[selected].value=levelName(debugDifficulty);
+                    continue;
+                }
                 if(selectedRow.action==Action::invincibility && (delta || activate)) {
                     sessionInvincibility=!sessionInvincibility;
                     rows[selected].value=sessionInvincibility?uiText("On","Вкл"):uiText("Off","Выкл");
@@ -521,8 +626,10 @@ public:
                     return {LaunchAction::continueAsgore,selectedRow.path};
                 case Action::debug:switchTo(Screen::debug);break;
                 case Action::selectBattle:return {LaunchAction::debugBattle,selectedRow.path};
-                case Action::selectAttack:return {LaunchAction::debugBattle,selectedRow.path,selectedRow.name,{},practiceTier};
+                case Action::selectAttack:return {LaunchAction::debugBattle,selectedRow.path,selectedRow.wave,{},
+                                                  std::min(practiceTier,maxAttackTier(debugDifficulty))};
                 case Action::attacks:switchTo(Screen::attacks);break;
+                case Action::attackGroup:openGroup=std::stoi(selectedRow.wave);switchTo(Screen::attackGroup);break;
                 case Action::phases:switchTo(Screen::phases);break;
                 case Action::afterBattle:return {LaunchAction::debugEpilogue,{}};
                 case Action::resumeAfterBattle:return {LaunchAction::resumeDebugEpilogue,{}};
@@ -563,7 +670,16 @@ public:
                         selected=campaignReturnRow;
                         first=std::max(0,selected-visible+1);
                     } else if(page==Screen::encounters)switchTo(Screen::mods);
-                    else if(page==Screen::mods || page==Screen::attacks || page==Screen::phases)switchTo(Screen::debug);
+                    else if(page==Screen::attackGroup) {
+                        const auto group=std::to_string(openGroup);
+                        switchTo(Screen::attacks);
+                        selectRow([&](const Row& r){return r.action==Action::attackGroup && r.wave==group;});
+                    } else if(page==Screen::attacks || page==Screen::phases) {
+                        const auto from=page==Screen::attacks?Action::attacks:Action::phases;
+                        switchTo(Screen::debug);
+                        selectRow([&](const Row& r){return r.action==from;});
+                    }
+                    else if(page==Screen::mods)switchTo(Screen::debug);
                     else if(page==Screen::settings || page==Screen::error)switchTo(returnPage);
                     else switchTo(Screen::home);
                     break;
@@ -581,6 +697,8 @@ LaunchChoice showLauncher(const fs::path& mod,const fs::path& defaults,const std
     bool unused=false;
     auto choice=Menu(mod,defaults,false,error,openDebug).choose(unused);
     choice.invincible=sessionInvincibility;
+    if(choice.action==LaunchAction::debugBattle || choice.action==LaunchAction::debugAudience)
+        choice.difficulty=debugDifficulty;
     return choice;
 }
 PauseChoice showPause(const fs::path& mod,const fs::path& defaults) {

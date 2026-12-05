@@ -63,6 +63,7 @@ struct Options {
     bool previewingAudience() const { return debugBattle && audienceDeaths.has_value(); }
     bool enterEpilogue=false, resumeEpilogue=false, saveEpilogue=false;
     std::optional<int> practiceTier;
+    std::optional<int> debugDifficulty; // 1-4, chosen in the debug menu
     std::optional<std::string> playerName;
 };
 
@@ -335,6 +336,9 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
         lua_pushinteger(L,*opt.audienceDeaths); lua_setglobal(L,"audienceDeaths");
     }
     lua_pushboolean(L,opt.debugBattle); lua_setglobal(L,"debugBattle");
+    if(opt.debugBattle && opt.debugDifficulty) {
+        lua_pushinteger(L,*opt.debugDifficulty); lua_setglobal(L,"debugDifficulty");
+    }
     if(!opt.practicePhase.empty()) setString(L,"practicePhase",opt.practicePhase);
     setString(L,"UTPRDefaultRoot", opt.defaults.u8string());
     setString(L,"UTPREncounterName",opt.script.stem().u8string());
@@ -411,7 +415,7 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
     auto& frames=result.frames;
     double battleSeconds=0;
     while ((opt.frames < 0 || frames < opt.frames) && nav==Navigation::playing && !displayClosed()) {
-        tickDiscord(activeSettings().discordVisibility);
+        tickDiscord(); updateMasterVolume();
         if(opt.window && WindowShouldClose()) { nav=Navigation::quit;break; }
         if(opt.window && IsKeyPressed(KEY_ESCAPE)) {
             auto restore=suspendAudio();
@@ -419,7 +423,7 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
             auto choice=showPause(opt.mod,opt.defaults);
             restore(); resumeClock();
             if(refreshSpellingMode(L) && opt.battle) updateBattleSpelling(L);
-            lua_pushboolean(L,activeSettings().safeMode);lua_setglobal(L,"safe");
+            lua_pushboolean(L,0);lua_setglobal(L,"safe");
             if(choice!=PauseChoice::resume) nav=choice==PauseChoice::title?Navigation::title:Navigation::quit;
             continue;
         }
@@ -607,13 +611,16 @@ int application(int argc, char** argv) {
                     setCampaignDifficulty(choice.difficulty);
                 if(scene.battle)scene.mod=scene.script.parent_path().parent_path().parent_path();
                 if(openDebug) previewAudience(scene,choice.deaths);
+                if(scene.debugBattle) scene.debugDifficulty=static_cast<int>(choice.difficulty);
                 error.clear();
             }
             nav=Navigation::playing;
             const bool practiceEpilogue=(scene.enterEpilogue || scene.resumeEpilogue) && !scene.saveEpilogue;
             const bool practiceAtBarrier=scene.debugBattle && scene.script.filename()=="Phase 3 - Barrier.lua";
-            const bool previewEnding=scene.debugBattle && scene.script.filename()=="Phase 2 - Ending.lua";
-            auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || previewEnding || practiceAtBarrier)?suspendRealGlobals():std::function<void()>{};
+            const auto scriptName=scene.script.filename();
+            const bool isolatedPreview=scene.debugBattle && (scriptName=="Phase 2 - Ending.lua" || scriptName=="Phase 2 - Six Roots.lua" ||
+                                                           scriptName=="Phase 3 - Barrier Preview.lua");
+            auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || isolatedPreview || practiceAtBarrier)?suspendRealGlobals():std::function<void()>{};
             try {
                 auto audiencePlayer=scene.continueAsgore?continueAsgore(scene):std::nullopt;
                 if(menu && scene.map && !scene.resume && !scene.resumeEpilogue)

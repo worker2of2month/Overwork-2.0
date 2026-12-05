@@ -33,7 +33,7 @@ local function begin(round)
     -- On harder settings the closed jaws travel together, carrying the safe slot across.
     shift = P.tier >= 3 and -sign * (16 + 6 * (P.tier - 3)) or 0
     jaws = {}
-    local guideSpan = difficulty == 4 and 36 or span
+    local guideSpan = difficulty == 3 and 36 or span
     for _, side in ipairs({-1, 1}) do
         local edge = center + side * halfGap
         -- Both jaw textures fill the original 216 x 152 rectangular hitbox.
@@ -48,7 +48,8 @@ local function begin(round)
         jaws[#jaws + 1] = {slab = slab, fire = fire, guide = guide, side = side, edge = edge}
     end
     shiftArrows = {}
-    if shift ~= 0 and difficulty <= 2 then
+    -- Every difficulty shows where the closed slot will slide; hard draws the arrows fainter.
+    if shift ~= 0 then
         for i = 1, 2 do
             local arrow = P.piece(P.art .. "vise_shift_arrow", 0, 0)
             arrow.sprite.rotation = (vertical and 90 or 0) + (shift < 0 and 180 or 0)
@@ -96,7 +97,8 @@ local function tick(round, t, previous)
         -- Follow the gap with a pair of arrows at the rim, clear of the soul.
         local rim = (i == 1 and -1 or 1) * (span / 2 - 9)
         arrow.MoveTo(vertical and rim or center + travel, vertical and center + travel or rim)
-        arrow.sprite.alpha = P.ease((t - windup) / close) * (1 - P.ease((t - windup - close - hold) / 0.12))
+        arrow.sprite.alpha = (difficulty >= 3 and 0.45 or 1) *
+            P.ease((t - windup) / close) * (1 - P.ease((t - windup - close - hold) / 0.12))
     end
 end
 

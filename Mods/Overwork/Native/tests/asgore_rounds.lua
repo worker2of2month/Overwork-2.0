@@ -181,8 +181,26 @@ local function dodgeStarburst(wave)
         local create = wave.CreateProjectile
         local ringMarker = campaignDifficulty >= 3 and "warning/warning_exclamation" or "asgore_phase2/strikes/ember0"
         local tip
+        -- Hard hides the ray tips. Like a player, aim them from the flash
+        -- at the target: the first burst points at the soul, the echo bisects it.
+        local hiddenTips, flashes, firstAxis = campaignDifficulty >= 3, 0
+        local count = 5 + math.ceil(attackTier / 2)
         wave.CreateProjectile = function(image, x, y, ...)
             local p = create(image, x, y, ...)
+            if hiddenTips and image == "asgore_phase1/attack/forge/starburst_flash0" then
+                flashes = flashes + 1
+                local axis
+                if flashes % 2 == 1 then
+                    axis = math.atan(Player.y - y, Player.x - x)
+                    firstAxis = axis
+                else
+                    axis = firstAxis + math.pi / count
+                end
+                for i = 1, count do
+                    local angle = axis + (i - 1) * 2 * math.pi / count
+                    rays[#rays + 1] = {x = x + 42 * math.cos(angle), y = y + 42 * math.sin(angle)}
+                end
+            end
             if image == "asgore_phase1/attack/forge/starburst_shard1" then rays[#rays + 1] = {x = x, y = y} end
             if image == "asgore_phase1/attack/forge/starburst_shard0" then latestShard = {p = p, x = x, y = y} end
             if image == "asgore_phase1/attack/forge/falling_ring_tip" then tip = p end

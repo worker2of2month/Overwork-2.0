@@ -16,12 +16,32 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
 
 namespace fs = std::filesystem;
 namespace {
+// Developer aid: UTPR_CAPTURE_DIR=<folder> saves every UTPR_CAPTURE_EVERY-th
+// scene frame (default 30) as a PNG, for reviewing attacks without a recorder.
+void captureFrame() {
+    static const char* dir = std::getenv("UTPR_CAPTURE_DIR");
+    if (!dir || !*dir) return;
+    static const int every = [] {
+        const char* value = std::getenv("UTPR_CAPTURE_EVERY");
+        const int n = value ? std::atoi(value) : 0;
+        return n > 0 ? n : 30;
+    }();
+    static int frame = 0;
+    if (frame++ % every) return;
+    Image image = LoadImageFromScreen();
+    char name[32];
+    std::snprintf(name, sizeof name, "/frame%05d.png", frame - 1);
+    ExportImage(image, (std::string(dir) + name).c_str());
+    UnloadImage(image);
+}
 struct Clock {
     double time = 0, waveTime=0, dt = 1.0/60, scale = 1;
     int frame = 0;
@@ -237,7 +257,7 @@ void registerPlatform(lua_State* L,bool wave) {
     lua_pushliteral(L,"0.6.6"); lua_setglobal(L,"CYFversion");
     lua_pushinteger(L,1); lua_setglobal(L,"LTSversion");
     lua_pushboolean(L,0); lua_setglobal(L,"isRetro");
-    lua_pushboolean(L,activeSettings().safeMode); lua_setglobal(L,"safe");
+    lua_pushboolean(L,0); lua_setglobal(L,"safe");
 #ifdef _WIN32
     lua_pushboolean(L,1);
 #else
@@ -287,7 +307,7 @@ void showScene(lua_State* L,const fs::path& mod,const fs::path& defaults,bool ba
     defaultSprites = defaults/"Sprites";
     BeginDrawing();
     if(deathScreenActive(L)) {
-        ClearBackground(BLACK);beginView();drawDeathScreen(L,drawSprite);endView(L);EndDrawing();return;
+        ClearBackground(BLACK);beginView();drawDeathScreen(L,drawSprite);endView(L);drawSettingsOverlay();EndDrawing();return;
     }
     bool offscreen=beginScreenShader(L);
     ClearBackground(BLACK);
@@ -311,6 +331,8 @@ void showScene(lua_State* L,const fs::path& mod,const fs::path& defaults,bool ba
         float alpha=sceneFadeOpacity(L);
         if(alpha>0) DrawRectangle(0,0,GetScreenWidth(),GetScreenHeight(),Fade(BLACK,alpha));
     }
+    captureFrame();
+    drawSettingsOverlay();
     EndDrawing();
 }
 void drawMapSprite(lua_State* L,int spriteIndex,double cameraLeft,double cameraBottom) {

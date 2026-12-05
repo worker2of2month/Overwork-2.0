@@ -126,7 +126,7 @@ int method(lua_State* L) {
     if(!strcmp(name,"StopShake")) view.shake.stopping=true;
     else if(!strcmp(name,"ShakeScreen")) {
         const double duration=luaL_checknumber(L,1),amplitude=luaL_optnumber(L,2,3);
-        if(view.shake.duration>0 || !(duration>0)) return 0;
+        if(!activeSettings().screenShake || view.shake.duration>0 || !(duration>0)) return 0;
         view.shake.duration=duration;
         view.shake.amplitude=amplitude;
         view.shake.fade=lua_isnoneornil(L,3)||lua_toboolean(L,3);

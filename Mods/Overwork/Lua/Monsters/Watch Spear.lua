@@ -11,8 +11,8 @@ randomdialogue = {ru and "Не пущу!" or "No further!"}
 
 function HandleCustomCommand(action)
     if action == "CHECK" or action == "ОСМОТРЕТЬ" then
-        BattleDialog({ru and "Копейщица — АТК 5 ЗЩТ 0.\nОна поглядывает туда, откуда слышны шаги."
-                         or "Lanceguard — ATK 5 DEF 0.\nShe keeps glancing back at the sound of footsteps."})
+        BattleDialog({ru and "Копейщица - АТК 5 ЗЩТ 0.\nОна поглядывает туда, откуда слышны шаги."
+                         or "Lanceguard - ATK 5 DEF 0.\nShe keeps glancing back at the sound of footsteps."})
     else
         currentdialogue = {ru and "Просто дай им\nуйти." or "Just let them\nget away."}
         BattleDialog({ru and "[color:ff0000]Я спрашиваю, кого она ждёт. В ответ она качает головой."

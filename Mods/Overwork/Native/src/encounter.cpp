@@ -740,7 +740,7 @@ std::vector<std::string> options(lua_State* L,Runner& s) {
 }
 void spellingAction(lua_State* L,Runner& s) {
     if(s.action==1) {
-        int index=std::uniform_int_distribution<int>(1,activeSettings().safeMode?7:8)(s.rng);
+        int index=std::uniform_int_distribution<int>(1,8)(s.rng);
         playSound(L,("meow"+std::to_string(index)).c_str());
     } else if(s.action==2) {
         constexpr std::string_view phrase="TEM WANT FLAKES!!!1!1";

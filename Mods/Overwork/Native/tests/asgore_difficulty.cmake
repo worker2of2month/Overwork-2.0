@@ -15,6 +15,12 @@ else()
     set(totalHits 40)
     set(maxTier 5)
 endif()
+# TRUE GENOCIDE shares Hard's attacks and differs only by having no autosaves.
+if(difficulty EQUAL 4)
+    set(attackLevel 3)
+else()
+    set(attackLevel ${difficulty})
+endif()
 
 function(play expected)
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env "UTPR_SAVE_DIR=${profile}" "${TEST_PROGRAM}"

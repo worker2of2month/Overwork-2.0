@@ -1,5 +1,7 @@
 local dealDamage = require "AsgoreDamage"
 local warningSign = require "FireWarningSign"
+local laneHint = require "LaneHint"
+local function spawnHint(image, x, y) return CreateProjectile(image, x, y, "ArenaClipped") end
 local quiet = (Encounter.campaignDifficulty or 3) >= 3
 local tier = Encounter.attackTier or 5
 local settings = ({
@@ -71,11 +73,15 @@ local function aimSpark()
     local shot = CreateProjectile("hitbox_fire", -direction * (width / 2 - 7), y, "ArenaClipped")
     if quiet then
         warningSign(shot.sprite, 0.27)
+        -- The "!" alone is lost among the cinders. Pale dashes drift along the row
+        -- toward the far side and stay readable on the glowing floor.
+        guide = laneHint(spawnHint, 0, y, false, width, direction, {1, 0.94, 0.74}, 0.55)
     else
-        guide = CreateProjectile("px", 0, y, "ArenaClipped")
-        guide.sprite.Scale(width, 1)
-        guide.sprite.color = {1, 0.82, 0.40}
-        guide.sprite.alpha = 0.62
+        local line = CreateProjectile("px", 0, y, "ArenaClipped")
+        line.sprite.Scale(width, 1)
+        line.sprite.color = {1, 0.82, 0.40}
+        line.sprite.alpha = 0.62
+        guide = {update = function() end, remove = function() line.Remove() end}
         shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.08)
         shot.sprite.Scale(0.84, 0.66)
         shot.sprite.color = {1, 0.90, 0.60}
@@ -86,10 +92,12 @@ end
 local function advanceSparks()
     for i = #sparks, 1, -1 do
         local spark = sparks[i]
-        if elapsed >= spark.launch then
+        if elapsed < spark.launch then
+            spark.guide.update(Time.dt)
+        else
             if not spark.launched then
-                if spark.guide then spark.guide.Remove()
-                else
+                spark.guide.remove()
+                if quiet then
                     spark.shot.sprite.SetAnimation({"firebullet0", "firebullet1"}, 0.08)
                     spark.shot.sprite.Scale(0.84, 0.66)
                     spark.shot.sprite.color = {1, 0.90, 0.60}

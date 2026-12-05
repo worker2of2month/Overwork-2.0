@@ -25,6 +25,7 @@ struct Channel {
     std::shared_ptr<Clip> clip;
     std::string name, prefix;
     double frame = 0, pitch = 1, volume = .75;
+    AudioCategory category = AudioCategory::sound;
     bool loop = false;
     Playback state = Playback::stopped;
     void stop() { state = Playback::stopped; frame = 0; }
@@ -95,6 +96,7 @@ std::shared_ptr<Clip> load(const char* folder,const std::string& name,bool requi
 }
 void mix(Channel& channel,float* output,unsigned frames) {
     if (!channel.clip || channel.state!=Playback::playing) return;
+    const double gain=channel.volume*categoryVolume(channel.category);
     auto& wave=channel.clip->wave;
     auto* pcm=static_cast<const float*>(wave.data);
     for (unsigned i=0;i<frames;i++) {
@@ -105,8 +107,8 @@ void mix(Channel& channel,float* output,unsigned frames) {
         }
         if (output) {
             const auto offset=static_cast<size_t>(channel.frame)*2;
-            output[2*i]+=float(pcm[offset]*channel.volume);
-            output[2*i+1]+=float(pcm[offset+1]*channel.volume);
+            output[2*i]+=float(pcm[offset]*gain);
+            output[2*i+1]+=float(pcm[offset+1]*gain);
         }
         channel.frame+=channel.pitch;
     }
@@ -142,6 +144,9 @@ void startClip(Channel& c,std::shared_ptr<Clip> clip,std::string name,const char
     c.prefix=prefix;
     c.loop=loop;
     c.volume=std::clamp(volume,0.,1.);
+    // Text blips arrive as ordinary sounds named "Voices/...".
+    c.category=c.prefix=="music:"?AudioCategory::music:
+               (c.prefix=="voice:" || c.name.compare(0,7,"voices/")==0)?AudioCategory::voice:AudioCategory::sound;
     control(c,Op::play);
 }
 int findAudioMethod(lua_State* L) {
@@ -339,7 +344,7 @@ void registerAudio(lua_State* L,const fs::path& mod,const fs::path& defaults,boo
     if (enable && !IsAudioDeviceReady()) {
         InitAudioDevice();
         if (IsAudioDeviceReady()) {
-            SetMasterVolume(activeSettings().volume / 100.f);
+            updateMasterVolume();
             stream=LoadAudioStream(rate,32,2);
             if (IsAudioStreamValid(stream)) {
                 SetAudioStreamCallback(stream,renderAudioFrames); PlayAudioStream(stream); audible=true;
@@ -353,7 +358,7 @@ std::function<void()> stopMusicForRevival() {
         auto it = channels.find(source);
         if (it == channels.end() || it->second.state != Playback::playing) continue;
         auto& channel = it->second;
-        auto restart = [id=it->first,clip=channel.clip,name=channel.name,prefix=channel.prefix] {
+        auto restart = [id=it->first,clip=channel.clip,name=channel.name,prefix=channel.prefix,category=channel.category] {
             std::lock_guard<std::mutex> guard(mixer);
             auto target = channels.find(id);
             if (target == channels.end()) return;
@@ -361,6 +366,7 @@ std::function<void()> stopMusicForRevival() {
             music.clip = clip;
             music.name = name;
             music.prefix = prefix;
+            music.category = category;
             control(music,Op::play);
         };
         channel.stop();

@@ -11,7 +11,6 @@ local gold, leaf = {255, 213, 106}, {174, 245, 196}
 local profiles = {
     {gate = 44, fanPairs = 1, bellGap = 1.05},
     {gate = 34, fanPairs = 2, bellGap = 0.84, echoStep = 6},
-    {gate = 24, fanPairs = 3, bellGap = 0.62, echoStep = 4},
     {gate = 24, fanPairs = 4, bellGap = 0.62, echoStep = 2}
 }
 local function aimX(a) return a.clamp(Player.x, -125, 125) end
@@ -68,7 +67,7 @@ local function curtain(a, gap, vertical, dir)
     -- The trailing bank closes the inside edge of the first gate. Its teeth
     -- appear one beat later, while the leading wall is already travelling.
     for sign = -1, 1, 2 do bank(sign, gap, lead) end
-    if a.difficulty == 4 or (a.difficulty == 3 and vertical) then
+    if a.difficulty == 3 then
         local trailingGap = gap > 0 and gap - 28 or gap + 28
         bank(gap > 0 and 1 or -1, trailingGap, lead + 0.48)
     end
@@ -90,8 +89,9 @@ local function seedFan(a, side, y, tilt)
         for i = 1, pairs do
             local angle = heading + sign * (0.25 + 0.20 * (i - 1))
             local dx, dy = math.cos(angle), math.sin(angle)
-            if i == 1 and a.difficulty < 3 then
-                marker(a, x + dx * 25, y + dy * 25, 16, 1, leaf, lead, math.deg(angle))
+            -- Hard keeps a shorter leaf so the inner gap is still readable.
+            if i == 1 then
+                marker(a, x + dx * 25, y + dy * 25, a.difficulty < 3 and 16 or 8, 1, leaf, lead, math.deg(angle))
             end
             local o = projectile(a, petals, x + 12 * dx, y + 12 * dy, lead, 295 / speed, linear, "root")
             o.vx, o.vy = speed * dx, speed * dy
@@ -117,10 +117,9 @@ local function ricochet(a, dir, rise)
         local lead = 0.75 + i * 0.095
         local rim = 65 * rise
         local bounceX = x + vx * (rim - y) / vy
-        if a.difficulty < 3 then
-            marker(a, x + dir * 16, y + 16 * vy / speed, 23, 2, gold, lead, math.deg(math.atan(vy, vx)))
-        end
-        if a.difficulty < 4 and math.abs(bounceX) < 133 then
+        -- Every difficulty shows the launch pitch; hard hides only the rebound points.
+        marker(a, x + dir * 16, y + 16 * vy / speed, a.difficulty < 3 and 23 or 12, 2, gold, lead, math.deg(math.atan(vy, vx)))
+        if a.difficulty < 3 and math.abs(bounceX) < 133 then
             marker(a, bounceX, rim, 9, 3, gold, lead + (rim - y) / vy)
         end
         local spark = projectile(a, embers, x, y, lead, 280 / speed, function(o, t)
@@ -251,10 +250,10 @@ function opening.echo(a, kingFirst, repeatTurn)
     flower(a)
     a.recall()
     -- The bud opens where the player stood when the mark appeared.
-    a.footprint(mark, 1.05)
-    a.wait(0.94)
-    a.footprint(reply, 0.98)
-    a.wait(1.08)
+    a.footprint(mark, 0.70, true)
+    a.wait(0.62)
+    a.footprint(reply, 0.66, true)
+    a.wait(1.28)
     king(a)
     curtain(a, mark.y > 0 and 22 or -22, false, -1)
     a.wait(1.36)
@@ -393,7 +392,7 @@ function opening.afterimage(a, kingFirst, repeatTurn)
     if repeatTurn then a.retrace(trail) end
     for i = 1, 4 do
         local mark = trail[kingFirst and i or 5-i]
-        a.footprint(mark, i <= 2 and 0.95 + (i-1)*0.43 or 2.71 + (i-3)*0.43)
+        a.footprint(mark, i <= 2 and 0.64 + (i-1)*0.30 or 2.71 + (i-3)*0.43, true)
         if repeatTurn and i > 1 then
             local previous = trail[kingFirst and i-1 or 6-i]
             local dx, dy = mark.x - previous.x, mark.y - previous.y

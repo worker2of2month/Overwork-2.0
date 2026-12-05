@@ -7,6 +7,9 @@ local spawn, finishBattle, createSprite = CreateProjectile, EndWave, CreateSprit
 local cover, lastPull, sounds, stayCentred
 local live, samples, firstLap, waveUpdate, waveHit, waveCleanup, sawFire
 local case, frame, finished = 0, 0, false
+-- The recall dims the screen for a third of a second, not to full black.
+local recallFrames, recallAlpha = 20, 0.85
+require("SoulLessons").skipAll()
 
 function CreateProjectile(...)
     assert(not Encounter.phaseTwoTeleporting, "an attack began before the arena was visible")
@@ -60,7 +63,7 @@ local function startWave()
                          assert(patterns==later, "a live SOUL entered an opening duet")
                      end
                      if event == "PhaseTwoSignal" and hint == "pull" then
-                         assert(cover.isactive and cover.alpha==1 and sounds==1)
+                         assert(cover.isactive and math.abs(cover.alpha-recallAlpha)<0.01 and sounds==1)
                          local ink=cover.color32
                          assert(ink[1]==0 and ink[2]==0 and ink[3]==0)
                          assert(cover.width*cover.xscale>=640 and cover.height*cover.yscale>=480)
@@ -88,8 +91,9 @@ run = function()
         else Player.MoveTo(83*math.sin(frame/64), 38*math.sin(frame/41), true) end
     end
     waveUpdate()
-    if lastPull and frame-lastPull<60 then
-        assert(cover.isactive and cover.alpha==1 and Encounter.phaseTwoTeleporting and Player.x==0 and Player.y==0)
+    if lastPull and frame-lastPull<recallFrames then
+        assert(cover.isactive and math.abs(cover.alpha-recallAlpha)<0.01 and Encounter.phaseTwoTeleporting
+               and Player.x==0 and Player.y==0)
         if frame-lastPull==10 then
             local p=spawn("px",0,0)
             p.SetVar("danger","trident")
@@ -99,7 +103,7 @@ run = function()
             p.Remove()
         end
     elseif cover then
-        assert(not cover.isactive and not Encounter.phaseTwoTeleporting, "recall should reveal the arena after one second")
+        assert(not cover.isactive and not Encounter.phaseTwoTeleporting, "recall should reveal the arena after a third of a second")
     end
     if frame%12 == 0 then sample() end
     if not finished then return end

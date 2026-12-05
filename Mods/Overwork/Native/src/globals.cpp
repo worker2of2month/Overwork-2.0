@@ -255,7 +255,7 @@ void clearAlMightyGlobals(const Settings& settings) {
         if(!fs::is_regular_file(status) || !encoded || key.size()>81 || path.extension()!=".value") continue;
         if(path!=save && path!=epilogue && path!=practice && path!=spelling) fs::remove(path);
     }
-    writeProfileFile(globalPath("CYFSafeMode"),settings.safeMode?"T":"F");
+    writeProfileFile(globalPath("CYFSafeMode"),"F");
     writeProfileFile(globalPath("CYFRetroMode"),"F");
     writeProfileFile(globalPath("CYFWindowScale"),storedNumber(settings.scale));
 }

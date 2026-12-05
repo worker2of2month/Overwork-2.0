@@ -4,6 +4,8 @@
 local routes = (function()
 @ASGORE_DUET_ROUTES@
 end)()
+-- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
+require("SoulLessons").skipAll()
 local order = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave","finale"}
 local nativeEnd = EndWave
 local startingHP = Player.hp

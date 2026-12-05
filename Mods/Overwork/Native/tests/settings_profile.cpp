@@ -17,8 +17,10 @@ void require(bool condition, const char* reason) {
     if (!condition) throw std::runtime_error(reason);
 }
 bool equal(const Settings& a, const Settings& b) {
-    return a.volume == b.volume && a.scale == b.scale && a.fullscreen == b.fullscreen
-        && a.wasd == b.wasd && a.safeMode == b.safeMode && a.discordVisibility == b.discordVisibility && a.language == b.language;
+    return a.volume == b.volume && a.musicVolume == b.musicVolume && a.soundVolume == b.soundVolume
+        && a.voiceVolume == b.voiceVolume && a.scale == b.scale && a.fullscreen == b.fullscreen && a.wasd == b.wasd
+        && a.screenShake == b.screenShake && a.showFps == b.showFps && a.muteUnfocused == b.muteUnfocused
+        && a.language == b.language;
 }
 }
 
@@ -27,7 +29,11 @@ int main(int argc, char** argv) {
         require(argc == 2, "expected test phase");
         const char* profile=std::getenv("UTPR_SAVE_DIR");
         require(profile && *profile, "settings test requires an isolated profile");
-        Settings chosen{37, true, false, 2, true, 2, Language::Russian};
+        Settings chosen;
+        chosen.volume = 37; chosen.musicVolume = 41; chosen.soundVolume = 0; chosen.voiceVolume = 99;
+        chosen.fullscreen = true; chosen.wasd = false; chosen.scale = 2;
+        chosen.screenShake = false; chosen.showFps = true; chosen.muteUnfocused = true;
+        chosen.language = Language::Russian;
         std::unique_ptr<lua_State, decltype(&lua_close)> vm(luaL_newstate(), lua_close);
         registerPersistentGlobals(vm.get());
         auto save = [&](const char* payload) {
@@ -77,7 +83,7 @@ int main(int argc, char** argv) {
             writeProfileFile(unrelated,"keep");
             clearAlMightyGlobals(chosen);
             run("assert(GetAlMightyGlobal('persistent')==nil and GetAlMightyGlobal(string.rep('a',125))==nil); "
-                "assert(GetRealGlobal('session')==8 and GetAlMightyGlobal('CYFSafeMode')==true); "
+                "assert(GetRealGlobal('session')==8 and GetAlMightyGlobal('CYFSafeMode')==false); "
                 "assert(GetAlMightyGlobal('CYFWindowScale')==2 and GetAlMightyGlobal('CYFRetroMode')==false)");
             require(hasOverworldSave() && std::filesystem::exists(unrelated), "global reset removed other files");
             eraseOverworldSave();
@@ -88,13 +94,16 @@ int main(int argc, char** argv) {
             save("UTPR1\ntruncated");
             require(!hasOverworldSave(), "truncated save");
             writeProfileFile(profileDirectory()/"settings.ini",
-                "UTPRmaster settings 1\nvolume=37\nfullscreen=1\nwasd=0\nscale=2\nsafeMode=1\n");
-            chosen.discordVisibility = 0;
+                "UTPRmaster settings 1\nvolume=37\nfullscreen=1\nwasd=0\nscale=2\nsafeMode=1\ndiscordVisibility=2\n");
+            chosen.musicVolume = chosen.soundVolume = chosen.voiceVolume = 100;
+            chosen.screenShake = true; chosen.showFps = false; chosen.muteUnfocused = false;
             chosen.language = Language::English;
             require(equal(loadSettings(), chosen), "previous settings version lost during migration");
             for (const auto& invalid : {"", "UTPRmaster settings 1\nvolume=91\n",
                  "UTPRmaster settings 1\nvolume=bad\nfullscreen=1\nwasd=0\nscale=2\nsafeMode=0\n",
-                 "UTPRmaster settings 1\nvolume=90\nfullscreen=1\nwasd=0\nscale=99\nsafeMode=0\n"}) {
+                 "UTPRmaster settings 1\nvolume=90\nfullscreen=1\nwasd=0\nscale=99\nsafeMode=0\n",
+                 "UTPRmaster settings 1\nvolume=90\nfullscreen=1\nwasd=0\nscale=2\nmusicVolume=101\n",
+                 "UTPRmaster settings 1\nvolume=90\nfullscreen=1\nwasd=0\nscale=2\nsafeMode=3\n"}) {
                 writeProfileFile(profileDirectory()/"settings.ini", invalid);
                 require(equal(loadSettings(), Settings{}), "malformed settings accepted");
             }

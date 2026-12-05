@@ -9,6 +9,9 @@ FetchContent_MakeAvailable(ZLIB)
 if(NOT TARGET ZLIB::ZLIB)
     add_library(ZLIB::ZLIB ALIAS zlibstatic)
 endif()
+# libpng's pnglibconf generator preprocesses with these directories; the redirected
+# find_package(ZLIB) leaves them empty after a reconfigure.
+set(ZLIB_INCLUDE_DIRS "${zlib_SOURCE_DIR};${zlib_BINARY_DIR}")
 set(PNG_SHARED OFF CACHE BOOL "" FORCE)
 set(PNG_TOOLS OFF CACHE BOOL "" FORCE)
 set(PNG_TESTS OFF CACHE BOOL "" FORCE)

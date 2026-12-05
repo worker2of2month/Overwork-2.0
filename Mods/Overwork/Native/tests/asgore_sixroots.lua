@@ -2,6 +2,8 @@
 -- single-target routes separate from the mixed route that exercises the menus.
 if not resumeAsgoreCheckpoint then phaseTwoPractice = true end
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+-- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
+require("Libraries/SoulLessons").skipAll()
 
 local update, transition, createSprite = Update, EnteringState, CreateSprite
 local dodge, impact = PhaseTwoDodge, PhaseTwoDefenseImpact
@@ -18,7 +20,7 @@ function PhaseTwoSoulCue(color)
         activeSoul = nil
     else
         if not phaseTwoSoulsActive then
-            assert((phaseTwoRound==5 and color=="orange") or (phaseTwoRound==8 and color=="blue"),
+            assert((phaseTwoRound==5 and color=="cyan") or (phaseTwoRound==8 and color=="blue"),
                    "unexpected SOUL outside of the two introductory attacks")
         end
         activeSoul = color
@@ -34,6 +36,7 @@ local function makeDodgePlayer()
     local player = {}
     local projectiles, directionX, directionY
     local trackingSpear, pressedParry
+    local mustMove = false
     local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.55}
 
     function player.reset()
@@ -69,7 +72,10 @@ local function makeDodgePlayer()
                 local centerY = y + offsetX * sine + offsetY * cosine
                 local extentX = (math.abs(width*cosine) + math.abs(height*sine)) / 2
                 local extentY = (math.abs(width*sine) + math.abs(height*cosine)) / 2
-                local visible = sprite.alpha > 0.08 and (item.layer ~= "ArenaClipped" or
+                local tint = sprite.color32
+                -- Orange fire spares a heart that keeps moving.
+                local spared = mustMove and tint[1]==255 and tint[2]==157 and tint[3]==55
+                local visible = not spared and sprite.alpha > 0.08 and (item.layer ~= "ArenaClipped" or
                     (math.abs(centerX) < Arena.width/2 + extentX and
                      math.abs(centerY) < Arena.height/2 + extentY))
                 if visible and not item.name:find("memory",1,true) then
@@ -104,10 +110,19 @@ local function makeDodgePlayer()
                 nearest = math.min(nearest, distance)
                 score = score - bullet.weight*math.max(0,280-distance)*(1.3-t)
             end
-            score = score + math.min(500,nearest)*0.018 - math.abs(x)*0.004 - math.abs(y)*0.006
+            -- Stay off the rims: on Hard the curtains and petals enter there with
+            -- no lead marks, so a soul pinned to a wall has nowhere left to go.
+            score = score + math.min(500,nearest)*0.025
+                - math.max(0,math.abs(x)-80)*0.15 - math.max(0,math.abs(y)-40)*0.15
         end
         if vx==directionX and vy==directionY then score=score+1.5 end
         if vx==0 and vy==0 then score=score+0.05 end
+        if mustMove then
+            local maxX, maxY = Arena.width/2 - 9, Arena.height/2 - 9
+            local blockedX = vx==0 or (math.abs(Player.x) >= maxX - 1 and vx*Player.x > 0)
+            local blockedY = vy==0 or (math.abs(Player.y) >= maxY - 1 and vy*Player.y > 0)
+            if blockedX and blockedY then score=score-400 end
+        end
         return score
     end
 
@@ -123,26 +138,22 @@ local function makeDodgePlayer()
             end
         end
         if activeSoul=="cyan" then
-            local beam, thorns=nil,{}
+            -- Dash once through each closing ring and into each cyan front as it arrives.
             for _, item in ipairs(projectiles) do
                 local p=item.bullet
-                if p.isactive then
-                    if item.name=="px" and p.sprite.color32[1]==66 then beam=p end
-                    if item.name=="asgore_phase2/strikes/briar2" then thorns[#thorns+1]=p end
-                end
-            end
-            if beam then
-                local horizontal=beam.sprite.xscale>beam.sprite.yscale
-                local coords={}
-                for _,p in ipairs(thorns) do coords[#coords+1]=horizontal and p.x or p.y end
-                table.sort(coords)
-                for i=2,#coords do
-                    if coords[i]-coords[i-1]>16 then
-                        local delta=(coords[i]+coords[i-1])/2-(horizontal and Player.x or Player.y)
-                        if math.abs(delta)>3 then
-                            Input[horizontal and (delta>0 and "Right" or "Left") or (delta>0 and "Up" or "Down")]=2
+                local c=p.isactive and p.sprite.color32
+                if c and c[1]==66 and c[2]==236 and c[3]==255 and p.sprite.alpha>0.95 and not item.dashed then
+                    if item.name=="asgore_phase2/strikes/seed0" then
+                        Input[Player.x>0 and "Left" or "Right"]=2
+                        Input.Confirm=1
+                        for _, other in ipairs(projectiles) do
+                            if other.name==item.name then other.dashed=true end
                         end
-                        break
+                        return
+                    elseif item.name=="px" then
+                        local horizontal=p.sprite.xscale>p.sprite.yscale
+                        local distance=horizontal and p.y-Player.y or p.x-Player.x
+                        if math.abs(distance)<28 then Input.Confirm=1; item.dashed=true; return end
                     end
                 end
             end
@@ -154,29 +165,8 @@ local function makeDodgePlayer()
             if lit and not pressedParry then Input.Confirm=1 end
             pressedParry=lit
         end
-        if activeSoul=="orange" then
-            for _, item in ipairs(projectiles) do
-                local p=item.bullet
-                if item.name=="asgore_phase2/strikes/ember0" and p.isactive and p.sprite.rotation~=0
-                   and p.sprite.color32[1]==255 and p.sprite.color32[2]==157 then
-                    if p.sprite.alpha>0.95 and not item.dashed then
-                        Input[Player.x>0 and "Left" or "Right"]=2
-                        Input.Confirm=1
-                        item.dashed=true
-                    end
-                    return
-                end
-                if item.name=="px" and p.isactive and p.sprite.alpha>0.95 and not item.dashed then
-                    local c=p.sprite.color32
-                    if c[1]==255 and c[2]==157 and c[3]==55 then
-                        local horizontal=p.sprite.xscale>p.sprite.yscale
-                        local distance=horizontal and p.y-Player.y or p.x-Player.x
-                        if math.abs(distance)<28 then Input.Confirm=1; item.dashed=true; break end
-                    end
-                end
-            end
-            return
-        end
+        -- The orange SOUL burns a heart that stops: steer as usual, but never stand still.
+        mustMove = activeSoul=="orange"
         if activeSoul=="purple" then
             local nearest, blocked, lanes=math.huge,{},{}
             for _, item in ipairs(projectiles) do

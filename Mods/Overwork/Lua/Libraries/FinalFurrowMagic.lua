@@ -50,8 +50,13 @@ function M.update(clock, dt)
         elseif age >= 0 and not mark.hot then
             mark.hot = true
             mark.p.sprite.color = P.white
+            mark.p.sprite.alpha = 1
             mark.p.sprite.Scale(0.8, 0.9)
             mark.p.SetVar("type", "fire")
+        elseif age >= -0.35 and not mark.hot then
+            -- Flicker wider than the SOUL, so even a mark under a resting heart shows before it ignites.
+            mark.p.sprite.Scale(1.1, 0.5)
+            mark.p.sprite.alpha = 0.55 + 0.45 * math.abs(math.sin(clock * 24))
         end
     end
     if not push then return false end

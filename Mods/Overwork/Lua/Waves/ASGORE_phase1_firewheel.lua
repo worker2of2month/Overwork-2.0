@@ -1,6 +1,7 @@
 local P = require "TiredPatterns"
 local rings = require("DescendingFireRings")()
 local warningSign = require "FireWarningSign"
+local laneHint = require "LaneHint"
 P.arena(216, 152)
 
 local tier = P.tier
@@ -35,8 +36,11 @@ local function aimFireball(t, vertical)
     else
         warningSign(shot.sprite, 0.27)
     end
+    -- Dashes drift down the lane on every difficulty: the "!" is easy to miss among the spokes.
+    local guide = laneHint(P.piece, vertical and x or 0, vertical and 0 or y, vertical, depth * 2, direction,
+                           {1, 0.94, 0.74}, detailedWarnings and 0.6 or 0.5)
     shot.ppcollision = true
-    fireballs[#fireballs + 1] = {shot = shot, launch = t + fireballWarning,
+    fireballs[#fireballs + 1] = {shot = shot, guide = guide, launch = t + fireballWarning,
                                 vertical = vertical, direction = direction, depth = depth, start = start}
 end
 
@@ -44,12 +48,14 @@ local function advanceFireballs(t)
     for i = #fireballs, 1, -1 do
         local ball = fireballs[i]
         if t < ball.launch then
+            ball.guide.update(Time.dt)
             if detailedWarnings then
                 ball.shot.sprite.alpha = 0.65 + 0.35 * P.ease(1 - (ball.launch - t) / fireballWarning)
             end
         else
             if not ball.launched then
                 ball.launched = true
+                ball.guide.remove()
                 if not detailedWarnings then
                     ball.shot.sprite.SetAnimation(fireballFrames, 0.09)
                     ball.shot.sprite.Scale(0.65, 0.65)
