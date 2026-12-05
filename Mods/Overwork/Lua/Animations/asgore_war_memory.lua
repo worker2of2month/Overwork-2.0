@@ -20,10 +20,6 @@ local pages = {
     {"asriel", ru="Вот так?", en="Like this?"},
     {"father", ru="Да, Азриэль.[w:12] Точь-в-точь.", en="Yes, Asriel.[w:12] Just like that."}
 }
-local names = {
-    ru={girl="Девочка", mother="Мама Норы", asriel="Азриэль"},
-    en={girl="Little girl", mother="Nora's mum", asriel="Asriel"}
-}
 local faces = {
     king="Mugshots/Asgore/young", father="Mugshots/Asgore/smiling",
     girl="Mugshots/WarMemory/nora", mother="Mugshots/WarMemory/mother", asriel="Mugshots/WarMemory/asriel"
@@ -81,21 +77,18 @@ return function(whiteout, kingVoice)
         end
         local entry=pages[page]
         if not entry then fadeOut=0; return false end
-        lang=names[lang] and lang or "en"
+        lang=lang=="ru" and "ru" or "en"
         if not caption or lastLang~=lang then
             if caption then caption.Remove() end
             if entry.picture then picture.Set("asgore_phase2/ending/"..entry.picture) end
             local who=entry[1]
-            local label=names[lang][who]
-            local heading=label and ("[novoice][instant][color:DFC393]"..label.."[color:FFFFFF][instant:stop]\n") or ""
             if who=="asriel" and not storyEnd then storyEnd=age end
             portrait.Set(faces[who])
             local scale=math.max(1,math.floor(128/math.max(portrait.width,portrait.height)))
             portrait.Scale(scale,scale)
             portrait.alpha=1
             local voice=(who=="king" or who=="father") and kingVoice or who=="asriel" and "v_asriel_memory" or "monsterfont"
-            caption=CreateText("[font:uidialog][effect:none]"..heading.."[voice:"..voice.."]"..entry[lang],
-                               {175,label and 152 or 139},525,"Top")
+            caption=CreateText("[font:uidialog][effect:none][voice:"..voice.."]"..entry[lang],{175,139},525,"Top")
             caption.HideBubble()
             caption.Scale(0.8,0.8)
             caption.progressmode="manual"
