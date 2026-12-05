@@ -103,8 +103,16 @@ local function largestAngularGap(seeds)
 end
 
 -- Hard scales every phase-two hit by 1.15 before magic reduces it.
+-- Fire is the first phase's: one point through DEF and no invulnerability.
 local function hard(base) return math.floor(base * 1.15 + 0.5) end
-local function defend(spell, testHit, expectCounter, protectedDamage)
+local expectedDamage = {fire=1, root=hard(16), trident=hard(18)}
+-- Roots and the spear cost 4 max HP, fire 1. Reduced hits cost a share of it.
+local function expectedMaxLoss(kind, damage)
+    if damage == 0 then return 0 end
+    if kind == "fire" then return 1 end
+    return math.max(1, math.floor(4 * damage / expectedDamage[kind] + 0.5))
+end
+local function defend(spell, testHit, expectCounter, protectedDamage, maxLoss)
     local startHits = phaseTwoHits
     local round = phaseTwoRound
     local ring = phaseTwoPattern=="ring"
@@ -155,7 +163,7 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
         end
         return spawn(name,x,y,...)
     end
-    local startHP = Player.hp
+    local startHP, startMax = Player.hp, Player.maxhp
     if testHit then
         local probe = wave.CreateProjectile("px",0,0)
         probe.SetVar("danger",testHit)
@@ -172,9 +180,12 @@ local function defend(spell, testHit, expectCounter, protectedDamage)
             for tick=1,65 do frame() end
         end
         actualHit(probe)
-        local expectedDamage = {fire=hard(13), root=hard(16), trident=hard(18)}
         local expected = protectedDamage or expectedDamage[testHit]
-        assert(Player.hp == startHP-expected and Player.isHurting == (expected > 0), "wrong damage for " .. testHit)
+        assert(Player.hp == startHP-expected and Player.isHurting == (expected > 0 and testHit ~= "fire"),
+               "wrong damage for " .. testHit)
+        local lost = maxLoss or expectedMaxLoss(testHit, expected)
+        assert(Player.maxhp == startMax-lost,
+               ("%s cost %d max HP, expected %d"):format(testHit, startMax-Player.maxhp, lost))
         probe.Remove()
     end
     -- Count only income from the wave and Counter at its end; the preceding
@@ -239,34 +250,38 @@ local replay = coroutine.create(function()
     cast(7,1)
     assert(Player.hp==Player.maxhp, "Heal did not restore full health before the burn tests")
     defend(nil)
-    local cap=Player.maxhp
+    local cap, hp = Player.maxhp, Player.hp
     defend(nil,"fire")
-    assert(Player.maxhp==cap-1 and AsgoreMagicOptions(2)[4].available,"fire did not leave a burn")
-    local hp=Player.hp
-    for i=1,140 do frame() end
-    assert(Player.hp==hp,"phase two burn expired while choosing a spell")
-    cast(4); defend(nil,"fire")
-    assert(Player.hp==hp-hard(13) and Player.maxhp==cap-1 and not AsgoreMagicOptions(2)[4].available)
-    cap=Player.maxhp
+    -- As in the first phase, the burn starts at once and ends within the wave.
+    assert(Player.hp==hp-3 and Player.maxhp==cap-1 and not AsgoreMagicOptions(2)[4].available,
+           "fire did not burn for two points during its own wave")
+    cap, hp = Player.maxhp, Player.hp
+    IgnitePlayer()
+    assert(AsgoreMagicOptions(2)[4].available, "an ignition left nothing to put out")
+    for i=1,62 do frame() end
+    assert(Player.hp==hp-1, "phase two burn waited for the next defense")
+    cast(4)
+    hp=Player.hp
+    for i=1,70 do frame() end
+    assert(Player.hp==hp, "Extinguish left the second tick")
+    defend(nil,"fire",false,1,0)
+    assert(Player.hp==hp-1 and Player.maxhp==cap and not AsgoreMagicOptions(2)[4].available,
+           "Extinguish let fire burn during the wave")
     IgnitePlayer()
     hp=Player.hp
     cast(5); defend("rime","fire",false,0)
-    assert(Player.hp==hp, "rime did not extinguish the pending burn")
+    assert(Player.hp==hp, "rime did not extinguish the burn")
     assert(Player.maxhp==cap and not AsgoreMagicOptions(2)[4].available,"rime allowed a new burn")
     cast(6); defend("scorch","root",false,0)
-    defend(nil,"fire")
-    hp=Player.hp
-    defend(nil)
-    assert(Player.hp==hp-2 and not AsgoreMagicOptions(2)[4].available,"untreated burn did not tick twice")
     hp=Player.hp
     cast(7); defend("sap")
     assert(Player.hp==math.min(Player.maxhp,hp+12),"sap did not heal after the defense")
 
     Player.hp = Player.maxhp
-    cast(3,1); defend(nil,"fire",false,math.ceil(hard(13)/3))
     hp = Player.hp
+    cast(3,1); defend(nil,"fire",false,1)
+    assert(Player.hp == hp-2, "Armor did not reduce the burn")
     defend(nil)
-    assert(Player.hp == hp-1, "Armor did not reduce the pending burn")
     cast(4,1); defend(nil,"root",false,math.ceil(hard(16)/3))
     defend(nil,"trident",false,1) -- Endure waited for the spear and stacked with Armor.
     defend(nil,"trident",false,math.ceil(hard(18)/3))

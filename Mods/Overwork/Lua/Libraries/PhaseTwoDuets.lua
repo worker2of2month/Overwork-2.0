@@ -1,5 +1,8 @@
 -- The same terrain changes hands twice: the partner opens, a SOUL changes how
 -- that space can be used, then the pair attack the player's route through it.
+-- A cyan, orange or yellow SOUL stays on for that closing attack: one more
+-- front to dash through, brands that chase a heart that must keep moving, or
+-- flower buds the heart can shoot before they open.
 local duets = {}
 local pi = math.pi
 local function aimX(a) return a.clamp(Player.x, -122, 122) end
@@ -41,7 +44,9 @@ function duets.roots(a, kingFirst, reprise)
     a.wait(1.60)
     a.cue("king",2)
     a.spears({bed,-bed},false,1,0.94)
-    a.wait(0.80)
+    -- A front climbs the box as the lances fall: dash through it between them.
+    a.dashFront(side,true,0.90)
+    a.wait(1.95)
     a.cue("flower",2.7)
     a.tunnel(bed,-bed,0.95)
     a.wait(1.00)
@@ -92,7 +97,10 @@ function duets.ring(a, kingFirst, reprise)
     a.wait(1.02)
     a.cue("flower",3.2)
     a.ring(-side)
-    a.wait(3.20)
+    -- The king brands the heart while it slips out through the ring's gap.
+    a.wait(0.80)
+    a.brands(2)
+    a.wait(1.30)
 end
 
 function duets.echo(a, kingFirst, reprise)
@@ -129,7 +137,10 @@ function duets.echo(a, kingFirst, reprise)
     a.cue("king",2.4)
     a.footprint(mark,0.90)
     if reprise then a.emberFan(-side) else a.spears({mark.y},true,-side,1.0) end
-    a.wait(2.20)
+    -- The heart is still cyan: a last front crosses once the embers have flown.
+    a.wait(0.60)
+    a.cue("flower",2.4)
+    a.wait(a.dashFront(-side,kingFirst,0.90)+0.14)
 end
 
 function duets.hedge(a, kingFirst, reprise)
@@ -248,7 +259,10 @@ function duets.afterimage(a, kingFirst, reprise)
     a.cue("king",2)
     a.footprint(trail[1],0.92)
     a.spears({last.y},true,last.x<0 and 1 or -1,0.88)
-    a.wait(2.30)
+    -- The trail closes; the cyan heart dashes across one last front.
+    a.wait(1.30)
+    a.cue("flower",2.4)
+    a.wait(a.dashFront(last.x<0 and 1 or -1,true,0.90)+0.14)
 end
 
 function duets.volley(a, kingFirst, reprise)
@@ -324,7 +338,10 @@ function duets.vents(a, kingFirst, reprise)
     a.wait(1.28)
     a.cue("flower",2)
     a.vents(side*30)
-    a.wait(2.48)
+    -- Brands land between the chimneys; the heart is still orange.
+    a.wait(0.50)
+    a.brands(2)
+    a.wait(0.90)
 end
 
 function duets.scythes(a, kingFirst, reprise)
@@ -465,7 +482,10 @@ function duets.iris(a, kingFirst, reprise)
     a.wait(1.14)
     a.cue("king",2.5)
     a.spears({-side*70},false,1,0.90)
-    a.wait(2.45)
+    -- The cyan heart dashes once more, after the iris has opened past the walls.
+    a.wait(1.00)
+    a.cue("flower",2.4)
+    a.wait(a.dashFront(-side,false,0.95)+0.14)
 end
 
 function duets.fuse(a, kingFirst, reprise)

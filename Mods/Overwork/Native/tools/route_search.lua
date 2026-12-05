@@ -318,7 +318,7 @@ local function cyanPolicy(obstacles)
                         end
                     end
                 end
-                dashCooldown = 38
+                dashCooldown = 40
                 return bk .. "Z"
             end
         end
@@ -557,7 +557,7 @@ function Harness()
     if frameCounter <= #committed then
         observe()
         keys = committed[frameCounter]
-        if keys:find("Z", 1, true) then dashCooldown = 38 end
+        if keys:find("Z", 1, true) then dashCooldown = 40 end
     else
         keys = policy()
     end

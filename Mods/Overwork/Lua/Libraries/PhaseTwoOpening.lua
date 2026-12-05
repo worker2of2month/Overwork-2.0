@@ -314,21 +314,16 @@ end
 
 function opening.bloom(a, kingFirst, repeatTurn)
     local dir = kingFirst and 1 or -1
-    if kingFirst then bell(a, -75, 38, -0.28); a.wait(1.20); flower(a) end
+    if kingFirst then a.spears({-75}, false, 1, 0.94); a.wait(1.72) end
     for bank = 1, 4 do
         flower(a)
-        seedFan(a, dir, bank % 2 == 0 and 52 or -52, dir * 0.18)
-        a.wait(bank == 1 and 1.40 or 0.91)
+        local y = bank % 2 == 0 and 45 or -45
+        a.bloom(dir * 88, y, dir * (repeatTurn and 0.45 or 0.18))
+        a.wait(1.50)
         king(a)
-        if bank == 4 then
-            bell(a, -dir * 90, -44, dir > 0 and 0.27 or pi - 0.27)
-            a.wait(0.93)
-            flower(a)
-            seedFan(a, -dir, 36, -dir * 0.18)
-        elseif bank == 2 and repeatTurn then bell(a, dir * 86, 38, dir > 0 and pi or 0)
-        elseif bank == 2 then a.spears({aimX(a)}, false, 1, 0.94)
-        else curtain(a, dir * 31, true, bank == 1 and 1 or -1) end
-        a.wait(bank == 4 and 3.08 or bank == 2 and 2.33 or 1.79)
+        if bank % 2 == 0 then a.spears({aimX(a)}, false, 1, 0.94)
+        else a.spears({-y}, true, dir, 0.94) end
+        a.wait(2.05)
         dir = -dir
     end
 end

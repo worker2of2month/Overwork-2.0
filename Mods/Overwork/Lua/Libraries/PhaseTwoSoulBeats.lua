@@ -21,6 +21,10 @@ local orangeProfile = {
 }
 -- Warning before a cyan front starts to travel. Only a dash crosses it.
 local cyanLead = {1.08, 0.96, 0.84}
+-- Seconds a cyan front takes to cross the box, across and along it.
+local cyanFlight = {across = 1.30, along = 1.10}
+-- The dash covers about 55 px, slowly enough to follow with the eye.
+local dashSpeed, dashTime, dashCooldown = 185, 0.30, 0.65
 local fireArt = {art .. "ember0", art .. "ember1", art .. "ember2"}
 local seedArt = {art .. "seed0", art .. "seed1", art .. "seed2"}
 
@@ -115,33 +119,43 @@ function M.new(a)
 
     -- Cyan fronts span the whole box. Wait for the front and dash through it;
     -- with no arrow held, the dash goes into the advancing wall.
-    local function cyanFronts(direction, vertical, count, lead)
+    local function front(direction, vertical, lead)
         dash.defaultX, dash.defaultY = vertical and 0 or -direction, vertical and -direction or 0
         local half, span = vertical and 72 or 138, vertical and 138 or 72
         local start = -direction * (half - 3)
-        local flight = vertical and 0.90 or 1.08
+        local flight = vertical and cyanFlight.along or cyanFlight.across
         local velocity = direction * (2 * half + 13) / flight
-        for i = 1, count do
-            local x, y = vertical and 0 or start, vertical and start or 0
-            local wall = piece("px", x, y, lead, flight, linear, "root")
-            wall.p.sprite.Scale(vertical and 276 or 4, vertical and 4 or 144)
-            wall.p.sprite.color32 = colors.cyan
-            wall.p.SetVar("soulRule", "cyan")
-            wall.vx, wall.vy = vertical and 0 or velocity, vertical and velocity or 0
-            for at = -span + 4, span, 10 do
-                local thorn = piece(art .. "briar2", vertical and at or x, vertical and y or at, lead, flight, linear)
-                thorn.p.sprite.rotation = vertical and (direction > 0 and 0 or 180) or (direction > 0 and 270 or 90)
-                thorn.p.sprite.color32 = colors.cyan
-                thorn.vx, thorn.vy = wall.vx, wall.vy
-            end
-            Audio.PlaySound("Warning", 0.28)
-            a.wait(i == count and lead + flight + 0.14 or 1.18)
+        local x, y = vertical and 0 or start, vertical and start or 0
+        local wall = piece("px", x, y, lead, flight, linear, "root")
+        wall.p.sprite.Scale(vertical and 276 or 4, vertical and 4 or 144)
+        wall.p.sprite.color32 = colors.cyan
+        wall.p.SetVar("soulRule", "cyan")
+        wall.vx, wall.vy = vertical and 0 or velocity, vertical and velocity or 0
+        for at = -span + 4, span, 10 do
+            local thorn = piece(art .. "briar2", vertical and at or x, vertical and y or at, lead, flight, linear)
+            thorn.p.sprite.rotation = vertical and (direction > 0 and 0 or 180) or (direction > 0 and 270 or 90)
+            thorn.p.sprite.color32 = colors.cyan
+            thorn.vx, thorn.vy = wall.vx, wall.vy
         end
+        Audio.PlaySound("Warning", 0.28)
+        return lead + flight
+    end
+    local function cyanFronts(direction, vertical, count, lead)
+        for i = 1, count do
+            local seconds = front(direction, vertical, lead)
+            a.wait(i == count and seconds + 0.14 or 1.36)
+        end
+    end
+    -- A front that does not wait: the partner's strike over it decides
+    -- where the dash may land. Only while the cyan SOUL lasts.
+    function self.front(direction, vertical, lead)
+        assert(dash, "a dash front needs the cyan SOUL")
+        return front(direction, vertical, lead)
     end
 
     local function thornCircle(introductory)
         local lead = introductory and 1.25 or 0.90
-        local flight, radius, count = introductory and 0.85 or 0.68, 46, 28
+        local flight, radius, count = introductory and 1.00 or 0.80, 46, 28
         local cx, cy = Player.x, Player.y
         -- Follow the heart during the warning. When the ring locks, its
         -- centre stays in place; a full dash crosses even the initial rim.
@@ -216,6 +230,11 @@ function M.new(a)
             a.wait(i == count and lead + 0.30 or gap)
         end
     end
+    -- The king keeps branding a heart that is still orange during the closing strikes.
+    function self.brands(count)
+        assert(heat, "brands follow the orange SOUL")
+        emberChase(count, orangeRules.brandGap, orangeRules.brandLead)
+    end
 
     -- One wave per difficulty level on the return lap: an orange front crosses
     -- the box while the king brands the floor under the heart. Each wave turns
@@ -250,7 +269,7 @@ function M.new(a)
         end
         Audio.PlaySound("Warning", 0.28)
     end
-    local function threads(dir, secondLap, count)
+    local function threads(dir, secondLap, count, active)
         begin("purple")
         Player.SetControlOverride(true)
         railCount,railSpacing=count,108/(count-1)
@@ -270,7 +289,17 @@ function M.new(a)
             a.wait(1.10)
             threadGate(dir, second <= count/2 and count or 1, 0.90)
         end
-        a.wait(2.08)
+        if not active then a.wait(2.08); return end
+        -- Once the last gate has passed, the king lances the thread the heart
+        -- rides. The next gate opens on that same thread behind the lance,
+        -- so step off it and come back.
+        a.wait(1.20)
+        local lit = rail
+        a.cue("king", 2)
+        a.spears({-54 + (lit-1)*railSpacing}, true, dir, 0.90)
+        a.wait(0.95)
+        threadGate(dir, lit, 0.90)
+        a.wait(2.14)
     end
 
     local function guardStrike(side,beat)
@@ -281,9 +310,12 @@ function M.new(a)
         a.cue("shieldFlower",side)
         melee=require("PhaseTwoGuardStrike")(side,lead,travel,recovery)
         local strike=melee
+        -- The stem moves in real seconds; a slowed attack clock still
+        -- schedules the contact box on the stem's own frames.
+        local tempo=a.tempo or 1
         -- The inner edge of this four-pixel contact box is the leading pixel
         -- of the attacking stem. Flowey's sprite supplies all artwork.
-        local o=piece("px",dx*48,dy*48,lead,travel+1/60,function(b)
+        local o=piece("px",dx*48,dy*48,lead*tempo,(travel+1/60)*tempo,function(b)
             b.p.MoveTo(dx*(strike.distance+2),dy*(strike.distance+2))
             if not b.crossedShield and strike.distance<=24 then
                 b.crossedShield=true
@@ -319,7 +351,7 @@ function M.new(a)
             local edge=sequence[i]
             local beatSeconds=guardStrike(order[edge],guardScore[i])
             -- Resume on the scored frame despite floating-point accumulation.
-            a.wait(beatSeconds-0.001)
+            a.wait(beatSeconds*(a.tempo or 1)-0.001)
         end
     end
 
@@ -334,10 +366,16 @@ function M.new(a)
     local function podFan(x, y)
         local heading = math.atan(Player.y - y, Player.x - x)
         local pairs = difficulty <= 2 and 1 or 2
+        local burning = Encounter.phaseTwoPattern == "bloom"
         for i = -pairs, pairs do
             local angle = heading + i * 0.32
             -- The fan flashes translucently at the pod first, showing its rays.
-            local s = piece(art .. "seed0", x + 14 * math.cos(angle), y + 14 * math.sin(angle), 0.15, 1.28, linear, "root")
+            local s = piece(burning and fireArt[1] or seedArt[1], x + 14 * math.cos(angle), y + 14 * math.sin(angle),
+                            0.15, 1.28, linear, burning and "fire" or "root")
+            if burning then
+                s.p.sprite.SetAnimation(fireArt, 0.11)
+                s.p.sprite.rotation = math.deg(angle) - 90
+            end
             s.vx, s.vy = 223 * math.cos(angle), 223 * math.sin(angle)
             s.p.ppcollision = true
         end
@@ -351,7 +389,7 @@ function M.new(a)
             o.p.MoveTo(stop + (x - stop) * math.max(0, 1 - t / drag), y)
             if t >= drag and not o.bound then
                 o.bound = true
-                o.p.sprite.color32 = colors.purple
+                o.p.sprite.color32 = Encounter.phaseTwoPattern == "bloom" and colors.orange or colors.purple
             end
         end)
         bud.p.sprite.SetAnimation({art .. "pod0", art .. "pod1", art .. "pod2"}, (drag + fuse) / 3)
@@ -370,6 +408,10 @@ function M.new(a)
                    and o.previousY <= pod.p.y + 10 and height >= pod.p.y - 10 then
                     local bx, by = pod.p.x, pod.p.y
                     pod.expire = nil
+                    -- A shot flower bud never opens: its waiting petals go with it.
+                    for _, petal in ipairs(pod.petals or {}) do
+                        if petal.p.isactive then petal.p.Remove() end
+                    end
                     pod.p.Remove()
                     o.p.Remove()
                     awardShield(bx, by)
@@ -382,6 +424,13 @@ function M.new(a)
         shot.p.sprite.Scale(3, 8)
         shot.p.sprite.color32 = colors.yellow
         Audio.PlaySound("toss", 0.17)
+    end
+    -- While the yellow SOUL lasts, the flower's own buds can be shot before
+    -- they open. The bloom never comes and the heart keeps a shield.
+    function self.offerPod(bud, petals)
+        if color ~= "yellow" then return end
+        bud.petals = petals
+        pods[#pods + 1] = bud
     end
     local function shooting(dir, secondLap)
         begin("yellow")
@@ -404,7 +453,10 @@ function M.new(a)
         if frontEnds > chase then a.wait(frontEnds - chase + 0.14) end
     end
 
-    function self.play(soul, kingFirst, secondLap, introductory, pattern)
+    -- With persist, a cyan, orange or yellow SOUL stays on after its own
+    -- episode: the pair's closing strikes are dodged with it, and the wave's
+    -- end (or the next SOUL) restores the red heart.
+    function self.play(soul, kingFirst, secondLap, introductory, pattern, persist)
         local dir = kingFirst and 1 or -1
         if secondLap then dir = -dir end
         if soul == "bravery" then
@@ -443,12 +495,15 @@ function M.new(a)
             a.wait(0.54)
             begin(id)
             run(-dir, not secondLap)
-        elseif soul == "perseverance" then threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4)
+        elseif soul == "perseverance" then
+            threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4, persist)
         elseif soul == "kindness" then shield(kingFirst, secondLap)
         elseif soul == "justice" then shooting(dir, secondLap)
         else error("unknown phase two SOUL: " .. tostring(soul)) end
-        clear()
+        -- Rails and the shield box reshape the field, so those always end here.
+        if not (persist and (color == "cyan" or color == "orange" or color == "yellow")) then clear() end
     end
+    function self.active() return color end
 
     local function updateHeat(dt)
         local moved = math.abs(Player.x - heat.x) > 0.01 or math.abs(Player.y - heat.y) > 0.01
@@ -490,7 +545,7 @@ function M.new(a)
         dash.cooldown = math.max(0, dash.cooldown - dt)
         if pressed and not dash.held and dash.cooldown == 0 then
             dash.dx, dash.dy = dx, dy
-            dash.left, dash.cooldown = 0.20, 0.60
+            dash.left, dash.cooldown = dashTime, dashCooldown
             Player.SetControlOverride(true)
             dashFx.start()
         end
@@ -500,8 +555,8 @@ function M.new(a)
             dx, dy = dash.dx, dash.dy
             local step = math.min(dt, dash.left)
             local fromX,fromY=Player.absx,Player.absy
-            Player.MoveTo(clamp(Player.x + dx * 280 * step, -129, 129),
-                          clamp(Player.y + dy * 280 * step, -63, 63), true)
+            Player.MoveTo(clamp(Player.x + dx * dashSpeed * step, -129, 129),
+                          clamp(Player.y + dy * dashSpeed * step, -63, 63), true)
             dashFx.trace(fromX,fromY)
             dash.left = dash.left - step
             if dash.left == 0 then Player.SetControlOverride(false) end

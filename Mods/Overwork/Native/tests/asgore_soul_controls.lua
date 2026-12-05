@@ -225,7 +225,7 @@ local function watch(nextWave)
         end
         if active=="yellow" then
             if name:match("/pod0$") then pods[#pods+1]=p end
-            if name:match("/seed0$") then fans=fans+1 end
+            if name:match("/ember0$") then fans=fans+1 end
         end
         return p
     end

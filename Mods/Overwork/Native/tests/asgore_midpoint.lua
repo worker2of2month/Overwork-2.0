@@ -79,7 +79,7 @@ local function resources()
     assert(phaseTwoPattern=="echo" and Inventory.ItemCount==5)
     assert(Player.hp==50 and Player.maxhp==77 and AsgoreMagicCharge()==85)
     assert(AsgoreMagicOptions(1)[7].cooldown==3 and AsgoreMagicOptions(2)[8].cooldown==2)
-    assert(AsgoreMagicOptions(2)[4].available, "pending burn was lost")
+    assert(AsgoreMagicOptions(2)[4].available, "the burn was lost")
     for i=1,5 do assert(Inventory.GetItem(i)=="HATE") end
 end
 
@@ -108,9 +108,18 @@ local function writeMidpoint()
         Player.hp=42
         cast("mend")
     else cast("counter") end
+    if ordinary then
+        -- Fire burns at once, so light it as the defense ends; the midpoint
+        -- saves in the same call with both ticks still to come.
+        local finish=DefenseEnding
+        DefenseEnding=function(...)
+            DefenseEnding=finish
+            IgnitePlayer()
+            return finish(...)
+        end
+    end
     fight(connect)
     defend(connect and 15 or 14,false)
-    if ordinary then IgnitePlayer() end
     waitFor("ACTIONSELECT")
     local hits=midpointCase=="counterExtra" and 16 or 15
     assert(phaseTwoHits==hits and phaseTwoRound==18 and phaseTwoPattern=="echo" and phaseTwoSoulsActive)

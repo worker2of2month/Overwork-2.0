@@ -786,7 +786,8 @@ local replay = coroutine.create(function()
         if route=="mixed" then
             local baseSpells = AsgoreMagicOptions(1)
             local armor = hit == winningHits and baseSpells[3].available
-            local fullHeal = Player.hp <= Player.maxhp / 2 and baseSpells[7].available
+            -- Fire and roots wear down max HP, and Heal is the spell that restores it.
+            local fullHeal = (Player.hp <= Player.maxhp / 2 or Player.maxhp <= 80) and baseSpells[7].available
             local mend = Player.hp <= Player.maxhp - 8 and AsgoreMagicOptions(2)[8].available
             if dodgePlayer and (armor or fullHeal or mend) then
                 chooseButton("HATE")

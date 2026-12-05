@@ -74,7 +74,6 @@ function CreateAsgoreMissSplit(cloak)
     for _, entry in ipairs(visible) do entry.sprite.alpha = 0 end
     Audio.PlaySound("asgore_miss_split", 0.66)
     Audio.PlaySound("toss", 0.8)
-    Audio.PlaySound("spawn", 0.45)
 
     local elapsed, lastTick = 0, 0
     local returnAt = 0.34

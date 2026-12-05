@@ -91,6 +91,12 @@ local function driveLesson()
     end
 end
 
+-- Keep the heart alive; fire and roots also wear down max HP now.
+local function refill()
+    if Player.maxhp < 99 then Player.SetMaxHPShift(99, 0, true, false, false) end
+    Player.hp = Player.maxhp
+end
+
 function Update()
     update()
     for _, key in ipairs(keys) do rawset(Input, key, 0) end
@@ -105,13 +111,13 @@ function Update()
             State("DONE")
             return
         end
-        Player.hp = Player.maxhp
+        refill()
         phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat = "echo", "flower", true
         nextwaves = {"ASGORE_phase2_sixroots"}
         State("DEFENDING")
     elseif state == "DEFENDING" then
         if Wave[1] ~= wave then watch(Wave[1]) end
-        Player.hp = Player.maxhp
+        refill()
         if run == 1 then driveLesson()
         elseif phaseTwoLesson then sawPause = true end
     end

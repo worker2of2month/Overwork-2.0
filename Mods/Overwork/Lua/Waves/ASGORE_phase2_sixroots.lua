@@ -1,4 +1,5 @@
 -- Gold lanes and translucent projectiles preview their own geometry before a strike.
+local firstPhaseDamage = require "AsgoreDamage"
 local path = "asgore_phase2/"
 local pattern = Encounter.phaseTwoFinalDefense and "finale" or Encounter.phaseTwoPattern or "roots"
 local repeatedDuet = Encounter.phaseTwoRepeat and pattern
@@ -12,6 +13,7 @@ local taunted, stagger = Encounter.asgoreTauntedWave, Encounter.phaseTwoStagger
 local objects, clock, nextCue = {}, 0, 0
 local pi = math.pi
 local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/seed2"}
+local fireFrames = {path.."strikes/ember0", path.."strikes/ember1", path.."strikes/ember2"}
 local gold, pale = {245, 196, 105}, {178, 248, 201}
 local round = Encounter.phaseTwoRound
 local extraSpearWarning = taunted and 0.40 or 0
@@ -24,6 +26,10 @@ local balance = ({
 })[difficulty]
 local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and math.ceil(round / 4) or Encounter.attackTier or 1)
 local reprise = (round or 1) > 10
+-- Phase 2.5 runs its attack clock slower. Warnings, flights and gaps stretch
+-- together, so each duet keeps its shape at a calmer speed. The actors'
+-- gestures are told in real seconds.
+local tempo = Encounter.phaseTwoSoulsActive == true and 0.85 or 1
 
 local function hint(key)
     Encounter.Call("PhaseTwoSignal", key)
@@ -100,12 +106,12 @@ end
 -- The king finishes the gesture even when Chain Break disperses the projectile.
 local spearBeats = {}
 local function spearBeat(at, action, style, seconds)
-    spearBeats[#spearBeats+1] = {at=at, action=action, style=style, seconds=seconds or 0}
+    spearBeats[#spearBeats+1] = {at=at, action=action, style=style, seconds=(seconds or 0) / tempo}
 end
 local function spearWindup(delay, style)
     delay = delay + extraSpearWarning
     if stagger then delay = delay + 0.48; stagger = false end
-    Encounter.Call("PhaseTwoSpear", {"windup", delay, style})
+    Encounter.Call("PhaseTwoSpear", {"windup", delay / tempo, style})
     spearBeat(clock+delay, "release", style)
     return delay
 end
@@ -158,7 +164,6 @@ end
 
 local function orbit(o, t)
     local r, angle = o.radius + o.dr * t, o.angle + o.spin * t
-    if o.fold then r = o.radius + o.fold * math.sin(pi * t / o.duration) end
     if o.reverseSweep then
         -- Slow to a stop before the return stroke while the hub keeps moving.
         angle = o.angle + o.spin * 1.55 * math.sin(pi * t / o.duration)
@@ -239,7 +244,10 @@ local function bud(x, y, delay)
     o.p.sprite.SetAnimation({path.."strikes/pod0", path.."strikes/pod1", path.."strikes/pod2"}, delay / 3)
     o.p.sprite.loopmode = "ONESHOT"
     o.pulse = true
+    return o
 end
+-- Set once the SOULs exist: a yellow heart may shoot a flower bud before it opens.
+local offerPod = function() end
 
 local function aimBud(side, warning)
     local tx, ty = Player.x, Player.y
@@ -270,27 +278,47 @@ local function crossfire()
     Audio.PlaySound("toss", 0.30)
 end
 
+local function fireBloom(x, y, angle)
+    local lead = 0.92
+    local count = 4 + difficulty - (breach and 1 or 0)
+    local core = bud(x, y, lead)
+    core.p.sprite.color32 = {255, 139, 66}
+    local petals = {}
+    -- The same petals mark the flower and fly out along its visible spokes.
+    for i = 1, count do
+        local heading = angle + i * 2 * pi / count
+        local dx, dy = math.cos(heading), math.sin(heading)
+        local petal = shot("strikes/ember0", x + 17 * dx, y + 17 * dy,
+                           92 * dx, 92 * dy, lead, 2.4, "fire")
+        petal.p.sprite.SetAnimation(fireFrames, 0.11)
+        petal.p.sprite.rotation = math.deg(heading) - 90
+        petal.previewAlpha = 0.62
+        petals[#petals + 1] = petal
+    end
+    offerPod(core, petals)
+    Audio.PlaySound("blink", 0.30)
+end
+
 local function bloom(x, y, angle)
     local n, delay = breach and 7 or 10, 0.92
-    bud(x, y, delay)
+    local core, petals = bud(x, y, delay), {}
     for i = 1, n do
         local a = angle + i * 2 * pi / n
         local dx, dy = math.cos(a), math.sin(a)
         -- The buds open visibly into separate petals. Each petal then drifts outward.
         local o = seed(x + 11 * dx, y + 11 * dy, 92 * dx, 92 * dy, delay, 2.4)
         o.p.sprite.color32 = gold
+        petals[#petals + 1] = o
         if not breach then
             local twist = a + pi/n
             local petal = orbitPiece("strikes/seed0", x, y, 11, twist,
                                      angle >= 0 and 0.44 or -0.44, 80, delay+0.38, 2.42)
-            if repeatedDuet == "bloom" then
-                petal.fold = 105
-                petal.p.sprite.color32 = pale
-            end
             petal.p.sprite.SetAnimation(seedArt, 0.12)
             petal.previewAt = petal.start - 0.40
+            petals[#petals + 1] = petal
         end
     end
+    offerPod(core, petals)
     Audio.PlaySound("blink", 0.30)
 end
 
@@ -464,7 +492,9 @@ end
 
 local wait = coroutine.yield
 local currentActor, surfaceAt, surfaceSeconds
+local timedCue = {king = true, flower = true, duet = true, fist = true, open = true, burrow = true, surface = true}
 local function cue(actor, seconds)
+    if timedCue[actor] and seconds then seconds = seconds / tempo end
     if actor == "burrow" and currentActor ~= "flower" then
         Encounter.Call("PhaseTwoCue", {"flower", seconds})
         currentActor = "flower"
@@ -557,7 +587,6 @@ local function returning(x, y, heading)
     Audio.PlaySound("toss", 0.30)
 end
 
-local fireFrames = {path.."strikes/ember0", path.."strikes/ember1", path.."strikes/ember2"}
 local fireSign = require "FireWarningSign"
 local function fireEntry(x, y, duration)
     local mark = place("warning/warning_exclamation", x, y, 0, duration)
@@ -654,9 +683,9 @@ end
 
 local withSouls = Encounter.phaseTwoSoulsActive == true
 local attacks = withSouls and require("PhaseTwoDuets") or require("PhaseTwoOpening")
-local damage = {trident = 16, fire = 6, root = 10, recovery = 0.85}
+local damage = {trident = 16, root = 10, recovery = 0.85}
 if Encounter.phaseTwoFinalDefense or not withSouls then
-    damage = {trident = 18, fire = 13, root = 16, recovery = 0.54}
+    damage = {trident = 18, root = 16, recovery = 0.54}
 end
 local moves = {
     maxTier = maxTier,
@@ -664,9 +693,10 @@ local moves = {
     extraSpearWarning = extraSpearWarning,
     place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
     diagonal = diagonal, crossfire = crossfire,
-    ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = bloom, returning = returning, bud = bud,
+    ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = pattern == "bloom" and fireBloom or bloom, returning = returning, bud = bud,
     mark = saveMark, recall = recall, footprint = footprint, retrace = retrace, vents = vents, fire = hangingFire,
-    scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan
+    scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan,
+    tempo = tempo
 }
 local kingFirst = Encounter.phaseTwoTarget == "flower"
 local secondLap = Encounter.phaseTwoRepeat
@@ -693,12 +723,18 @@ local function finishLesson()
     Encounter.phaseTwoLesson = false
 end
 
+-- In phase 2.5 the SOUL outlasts its own episode and colours the closing strikes.
 function moves.soul(id, introductory)
     clear(true)
-    souls.play(id, kingFirst, secondLap, introductory, pattern)
+    souls.play(id, kingFirst, secondLap, introductory, pattern, withSouls and not introductory)
+end
+if souls then
+    offerPod = souls.offerPod
+    moves.dashFront, moves.brands = souls.front, souls.brands
 end
 
 function moves.blueTrident(introductory)
+    if souls then souls.cleanup() end
     clear(false)
     cue(introductory and "king" or "duet", 1.0)
     Encounter.Call("PhaseTwoSoulCue", "blue")
@@ -752,7 +788,7 @@ function Update()
         end
         return
     end
-    clock = clock + Time.dt
+    clock = clock + Time.dt * tempo
     if surfaceAt and clock >= surfaceAt then
         cue("surface", surfaceSeconds)
         surfaceAt = nil
@@ -802,19 +838,21 @@ function Update()
 end
 
 local function strike(danger)
+    -- Fire works as in the first phase: a point per touch through DEF, no
+    -- invulnerability, an immediate burn and a point of max HP.
+    if danger == "fire" then
+        firstPhaseDamage("fire")
+        return
+    end
     local spearHit = danger == "trident"
-    local fireHit = danger == "fire"
-    local base = math.floor((damage[danger] or damage.root) * balance.damageScale + 0.5)
-    if breach and danger == "root" then base = math.ceil(base / 2) end
+    local full = math.floor((damage[danger] or damage.root) * balance.damageScale + 0.5)
+    local base = (breach and danger == "root") and math.ceil(full / 2) or full
     local recovery = damage.recovery
     local amount = Encounter.Call("ResolveAsgoreMagicHit", {spearHit and "red" or danger, base, spearHit})
-    local before = Player.hp
     Player.Hurt(amount, recovery, false, true)
-    if spearHit and Player.isHurting then
-        Encounter.Call("AddAsgoreHate", {recovery, "trident", amount / base})
-    elseif fireHit and Player.isHurting and Player.hp < before then
-        Encounter.Call("IgnitePlayer")
-        Encounter.Call("AddAsgoreHate", {recovery, "fire", amount / base})
+    if amount > 0 and Player.isHurting then
+        -- Roots cost max HP like the first phase's trident. Breach halves both losses.
+        Encounter.Call("AddAsgoreHate", {recovery, spearHit and "trident" or "root", amount / full})
     end
 end
 

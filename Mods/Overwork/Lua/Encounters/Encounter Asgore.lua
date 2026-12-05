@@ -194,12 +194,12 @@ end
 
 local hudOffsetY, buttonOffsetY = 0, 0
 
-local maxHPLoss = {fire = 1, stream = 3, trident = 4, red = 10}
+local maxHPLoss = {fire = 1, stream = 3, trident = 4, root = 4, red = 10}
 local minimumMaxHP = 1
 local initialMaxHP
 local burnTicksPerHit = 2
 local burnTicksLeft = 0
--- Phase-two embers smoulder until the next defense, leaving a turn to put them out.
+-- Barrier embers smoulder until the next defense, leaving a turn to put them out.
 local pendingBurn = 0
 local nextBurnTick, burnMask, burnFill, hateMask, hateFill
 local coldProtection = false
@@ -289,7 +289,8 @@ end
 
 function IgnitePlayer()
     if coldProtection or Player.hp <= 1 then return end
-    if phaseTwo then
+    -- Only the barrier delays the burn. Six Roots fire burns at once, as in the first phase.
+    if phaseThreeBattle then
         pendingBurn = burnTicksPerHit
         return
     end
