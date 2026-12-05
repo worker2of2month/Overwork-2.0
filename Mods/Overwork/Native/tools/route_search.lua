@@ -9,6 +9,12 @@
 -- until its first hit; from a little earlier on, a dodging bot with growing
 -- randomness takes over and backtracks whenever it is hit again.
 -- Prints "ROUTE: <tokens>" in the format read by tests/asgore_nohit_input.lua.
+-- warp = 0.85 with warpRoute = "<route>" replays a route recorded when the
+-- wave's attack clock ran at full speed: its frames are read at the clock's
+-- rate (frame by frame while the real-time blue SOUL lasts), and the heart
+-- stands still on the extra frames. After a hit the bot repairs the route
+-- for `rejoin` frames past the furthest hit, then the recording drives again.
+-- The blue SOUL may start a frame apart from the recording: blueShift = -1 or 1.
 local cfg = assert(SEARCH, "define SEARCH before running the route search")
 -- wave "barrier" is phase 3.0 and "ascended" phase 3.5; both use the barrier forge.
 local barrier = cfg.wave == "barrier" or cfg.wave == "ascended"
@@ -503,6 +509,34 @@ local bestTrial = {}
 local maxAttempts = cfg.attempts or 4000
 frameCounter = 0
 
+local warpFrames = cfg.warp and expand(cfg.warpRoute)
+local warpAt, warpLast, warpPrevious, warpBlue
+local warpFrom = 0 -- the first frame on which the recording may drive again
+local function resetWarp()
+    -- warpLead runs the recording that many frames early: resumes land on other
+    -- frames at the new clock, and some old dodges had a single frame to spare.
+    warpAt, warpLast, warpPrevious, warpBlue = 1 - (cfg.warp or 0) + (cfg.warpLead or 0), 0, "", false
+end
+resetWarp()
+-- Advances the recording by one frame and returns its keys for that frame.
+local function warpKeys()
+    if (soul == "blue") ~= warpBlue then
+        warpBlue = soul == "blue"
+        -- Real-time episodes start on a whole recorded frame.
+        if warpBlue then warpAt = math.floor(warpAt + 1e-9) + (cfg.blueShift or 0) end
+    end
+    warpAt = warpAt + (soul == "blue" and 1 or cfg.warp)
+    local k = math.floor(warpAt + 1e-9)
+    if k > #warpFrames then return nil end
+    if k > warpLast then
+        warpLast, warpPrevious = k, warpFrames[k]
+        return warpPrevious
+    end
+    -- Keep held buttons whose release and press would count as a new action.
+    local keep = soul == "purple" and "UDZ" or "Z"
+    return (warpPrevious:gsub("[^" .. keep .. "]", ""))
+end
+
 local function apply(keys)
     for _, letter in ipairs(keysOrder) do
         local held = keys:find(letter, 1, true)
@@ -517,6 +551,7 @@ local function restart()
     attempts = attempts + 1
     assert(attempts <= maxAttempts, ("no route after %d attempts; best frame %d"):format(attempts, best))
     trial, frameCounter, previous, dashCooldown, purpleLatch, direction = {}, 0, "", 0, 0, {0, 0}
+    resetWarp()
     startWave()
 end
 
@@ -537,6 +572,8 @@ local function fail(frame)
         best, stuck, bestTrial = frame, 0, {}
         for i = 1, #trial do bestTrial[i] = trial[i] end
     else stuck = stuck + 1 end
+    warpFrom = best + (cfg.rejoin or 45) + stuck * 8
+    if stuck > (cfg.warpPatience or 120) then warpFrames = nil end
     -- Branch again from the furthest attempt, a little earlier each time it fails.
     temperature = math.min(1.2, 0.08 + 0.05 * stuck)
     local back = math.min(cfg.maxBack or 420, math.floor((cfg.back or 18) * (1 + stuck * 0.22)))
@@ -554,9 +591,14 @@ startWave()
 function Harness()
     frameCounter = frameCounter + 1
     local keys
+    local recorded = warpFrames and warpKeys()
     if frameCounter <= #committed then
         observe()
         keys = committed[frameCounter]
+        if keys:find("Z", 1, true) then dashCooldown = 40 end
+    elseif recorded and frameCounter >= warpFrom then
+        observe()
+        keys = recorded
         if keys:find("Z", 1, true) then dashCooldown = 40 end
     else
         keys = policy()

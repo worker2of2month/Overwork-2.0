@@ -155,7 +155,8 @@ function M.new(a)
 
     local function thornCircle(introductory)
         local lead = introductory and 1.25 or 0.90
-        local flight, radius, count = introductory and 1.00 or 0.80, 46, 28
+        -- Phase 2.0's lesson keeps its ring; phase 2.5 slows its own on top of its clock.
+        local flight, radius, count = introductory and 0.85 or 0.80, 46, 28
         local cx, cy = Player.x, Player.y
         -- Follow the heart during the warning. When the ring locks, its
         -- centre stays in place; a full dash crosses even the initial rim.
@@ -496,12 +497,20 @@ function M.new(a)
             begin(id)
             run(-dir, not secondLap)
         elseif soul == "perseverance" then
-            threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4, persist)
+            -- Weave is the longest duet and closes on its tightest strands, so it
+            -- keeps three gates; the other thread duets add the lance.
+            threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4,
+                    persist and pattern ~= "weave")
         elseif soul == "kindness" then shield(kingFirst, secondLap)
         elseif soul == "justice" then shooting(dir, secondLap)
         else error("unknown phase two SOUL: " .. tostring(soul)) end
         -- Rails and the shield box reshape the field, so those always end here.
-        if not (persist and (color == "cyan" or color == "orange" or color == "yellow")) then clear() end
+        if persist and (color == "cyan" or color == "orange" or color == "yellow") then
+            -- The episode is over though the colour stays; replays and tests listen for this.
+            a.hint("soulHold")
+        else
+            clear()
+        end
     end
     function self.active() return color end
 

@@ -26,6 +26,9 @@ local opening, exhausted, finale, newStrikes = 0, 0, 0, 0
 local missed = checkpointRun == "resume"
 local sawOutro, sawPeak, phaseTwoProbe = false, false, 0
 local row, previousX, observedSpeed
+-- Phase 2.5 runs its attack clock at 0.85, so its thorns cross slower in real
+-- time. The wave reads the SOULs once, when it starts.
+local waveTempo = 1
 local newWarnings = {}
 local fan, teeth, trajectories, bounces, brightCoals = 0, 0, 0, 0, 0
 local petals = 0
@@ -74,7 +77,7 @@ local function checkHedgeSpeed(state)
             end
             if @difficulty@ == 4 then assert(phaseTwoSoulsActive, "midpoint failed to unlock the six souls") end
             local hedgePace = ({0.80, 0.90, 1})[@attackLevel@]
-            assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1)) * hedgePace) < 0.1,
+            assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1)) * hedgePace * waveTempo) < 0.1,
                    "wrong high-round hedge speed in stage " .. phaseTwoProbe .. ": " .. tostring(observedSpeed))
         end
         if phaseTwoProbe == 2 then
@@ -104,6 +107,7 @@ local function checkHedgeSpeed(state)
         local wave = Wave[1]
         if wave ~= lastWave then
             lastWave = wave
+            waveTempo = phaseTwoSoulsActive and 0.85 or 1
             local spawn = wave.CreateProjectile
             wave.CreateProjectile = function(image, x, y, ...)
                 local p = spawn(image, x, y, ...)

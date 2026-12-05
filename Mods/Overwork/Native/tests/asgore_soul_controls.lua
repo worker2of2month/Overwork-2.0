@@ -33,6 +33,64 @@ local hitFrame, heatHits, heatFrames, brandHits, lastHP = -1, {}, {}, 0, nil
 local keys = {"Up", "Down", "Left", "Right", "Confirm"}
 
 local function isOrangeFront(p) return p.GetVar("soulRule")=="orange" end
+-- In phase 2.5 a cyan, orange or yellow SOUL outlasts its episode and colours
+-- the duet's closing strikes. The wave signals "soulHold" when the episode ends.
+local holding
+
+-- Checks on the episode itself, made when it ends.
+local function endEpisode()
+    -- The relay's handoff spark is also a plain pixel; keep only the fronts.
+    for i=#walls,1,-1 do
+        if walls[i].p.GetVar("soulRule")~="cyan" then table.remove(walls,i) end
+    end
+    for i=#orangeWalls,1,-1 do
+        if orangeWalls[i].p.GetVar("soulRule")~="orange" then table.remove(orangeWalls,i) end
+    end
+    if active=="cyan" then
+        if round==1 then
+            assert(#rings==1 and bursts==3 and testedRecharge, "held or cooling-down Confirm fired again")
+            assert(crossedBurst[1], "the protected ring crossing made no sound")
+            assert(sawFadingTrail, "no fading dash trail among "..#trail.." heart sprites")
+            assert(rings[1].safe and rings[1].escaped and not rings[1].hurt, "the dash did not cross the closing ring")
+            assert(#walls==2 and walls[1].hurt and walls[2].safe and not walls[2].hurt,
+                   "dash away from a front must not protect once it ends; dashing into it must")
+        elseif round==6 or round==7 then
+            assert(#walls==1 and walls[1].safe and not walls[1].hurt, "relay dash did not cross the cyan front")
+        end
+    elseif active=="orange" then
+        assert(#orangeWalls>=1, "the orange SOUL drew no front")
+        if round==2 then
+            assert(heatHits[2]==1, "a still heart must scorch exactly once before it starts moving")
+            local delay=heatFrames[2]
+            assert(delay>=40 and delay<=52, "the still heart scorched after "..tostring(delay).." frames")
+            local crossed=false
+            for _,front in ipairs(orangeWalls) do
+                assert(not front.hurt, "the orange front burned a moving heart")
+                crossed=crossed or front.safe
+            end
+            assert(crossed, "no orange front crossed the moving heart")
+        elseif round==6 or round==7 or round==8 then
+            assert(not heatHits[round] and brandHits==0, "a heart that keeps moving was burned")
+            for _,front in ipairs(orangeWalls) do assert(not front.hurt, "the orange front burned a moving heart") end
+        elseif round==11 then
+            assert((heatHits[11] or 0)>=1, "a heart pressed against the wall counts as standing still")
+        end
+    end
+end
+
+local phaseSignal = PhaseTwoSignal
+function PhaseTwoSignal(hint)
+    if hint=="soulHold" and active and not holding then
+        assert(active=="cyan" or active=="orange" or active=="yellow", active.." must end with its episode")
+        endEpisode()
+        holding=true
+        if colorStep==#colors[round] then
+            released=Time.frameCount
+            Player.MoveTo(0,0,true)
+        end
+    end
+    return phaseSignal(hint)
+end
 
 function PhaseTwoSoulCue(id)
     signal(id)
@@ -42,7 +100,7 @@ function PhaseTwoSoulCue(id)
         local tint = Player.sprite.color32
         assert(tint[1]~=originalTint[1] or tint[2]~=originalTint[2] or tint[3]~=originalTint[3],
                "active SOUL kept its ordinary colour")
-        active, entered = id, Time.time
+        active, entered, holding = id, Time.time, nil
         if id=="cyan" then
             walls, rings, seeds, bursts, lastDash = {}, {}, {}, 0, nil
             trail, crossedBurst, sawFadingTrail = {}, {}, false
@@ -52,53 +110,20 @@ function PhaseTwoSoulCue(id)
             Player.MoveTo(0, 0, true)
         end
     elseif active then
+        if not holding then endEpisode() end
         local tint = Player.sprite.color32
         for i=1,3 do assert(tint[i]==originalTint[i], "SOUL tint survived cleanup") end
-        -- The relay's handoff spark is also a plain pixel; keep only the fronts.
-        for i=#walls,1,-1 do
-            if walls[i].p.GetVar("soulRule")~="cyan" then table.remove(walls,i) end
-        end
-        for i=#orangeWalls,1,-1 do
-            if orangeWalls[i].p.GetVar("soulRule")~="orange" then table.remove(orangeWalls,i) end
-        end
         if active=="cyan" then
             for _,mark in ipairs(trail) do assert(not mark.isactive,"dash trail survived the cyan SOUL") end
-            if round==1 then
-                assert(#rings==1 and bursts==3 and testedRecharge, "held or cooling-down Confirm fired again")
-                assert(crossedBurst[1], "the protected ring crossing made no sound")
-                assert(sawFadingTrail, "no fading dash trail among "..#trail.." heart sprites")
-                assert(rings[1].safe and rings[1].escaped and not rings[1].hurt, "the dash did not cross the closing ring")
-                assert(#walls==2 and walls[1].hurt and walls[2].safe and not walls[2].hurt,
-                       "dash away from a front must not protect once it ends; dashing into it must")
-            elseif round==6 or round==7 then
-                assert(#walls==1 and walls[1].safe and not walls[1].hurt, "relay dash did not cross the cyan front")
-            end
         elseif active=="orange" then
             for _,ember in ipairs(embers) do assert(not ember.isactive,"heat embers survived the orange SOUL") end
-            assert(#orangeWalls>=1, "the orange SOUL drew no front")
-            if round==2 then
-                assert(heatHits[2]==1, "a still heart must scorch exactly once before it starts moving")
-                local delay=heatFrames[2]
-                assert(delay>=40 and delay<=52, "the still heart scorched after "..tostring(delay).." frames")
-                local crossed=false
-                for _,front in ipairs(orangeWalls) do
-                    assert(not front.hurt, "the orange front burned a moving heart")
-                    crossed=crossed or front.safe
-                end
-                assert(crossed, "no orange front crossed the moving heart")
-            elseif round==6 or round==7 or round==8 then
-                assert(not heatHits[round] and brandHits==0, "a heart that keeps moving was burned")
-                for _,front in ipairs(orangeWalls) do assert(not front.hurt, "the orange front burned a moving heart") end
-            elseif round==11 then
-                assert((heatHits[11] or 0)>=1, "a heart pressed against the wall counts as standing still")
-            end
         end
         if active=="green" then
             assert(Arena.width==276 and Arena.height==144 and Arena.y==80,"green square survived its section")
             for _,s in ipairs(shieldSprites) do assert(not s.isactive,"shield art survived cleanup") end
             for _,s in ipairs(stems) do assert(not s.isactive,"stem survived cleanup") end
         end
-        active = nil
+        active, holding = nil, nil
         if colorStep==#colors[round] then
             released=Time.frameCount
             Player.MoveTo(0,0,true)
@@ -155,7 +180,7 @@ local function watch(nextWave)
     local hit, spawn = wave.OnHit, wave.CreateProjectile
     realHit=hit
     wave.OnHit = function(p)
-        if not active or not p.GetVar("danger") or Player.isHurting then return end
+        if not active or holding or not p.GetVar("danger") or Player.isHurting then return end
         if p.GetVar("heat") then
             -- The orange SOUL's scorch arrives as a fire hit on the heart itself.
             assert(active=="orange", "a SOUL other than orange overheated")
@@ -202,6 +227,8 @@ local function watch(nextWave)
     end
     wave.CreateProjectile = function(name,...)
         local p=spawn(name,...)
+        -- The closing strikes after "soulHold" are not part of the episode.
+        if holding then return p end
         if active=="green" then assert(name=="px","the green attack drew a detached weapon or seed") end
         assert(name~="asgore_phase1/attack/forge/lane_arrow0","a SOUL drew a direction arrow")
         if name=="ut-heart" then
@@ -254,7 +281,7 @@ local function driveCyan()
         wave.EndWave()
         return
     end
-    if round==1 and lastDash and not testedRecharge and Time.time-lastDash>=0.30 then
+    if round==1 and lastDash and not testedRecharge and Time.time-lastDash>=0.36 then
         -- A fresh press after the burst ends is still inside its recovery.
         Input.Confirm=1
         testedRecharge=true
@@ -268,7 +295,7 @@ local function driveCyan()
         if not ring.pressed and radius<34 and (round==1 or round==10) then
             Input.Right,Input.Up,Input.Confirm=2,2,1
             ring.pressed,lastDash,ring.fromX,ring.fromY=true,Time.time,Player.x,Player.y
-        elseif ring.pressed and Time.time-lastDash>0.22 then
+        elseif ring.pressed and Time.time-lastDash>0.31 then
             diagonal=Player.x-ring.fromX>31 and Player.y-ring.fromY>31
             local dx=Player.x-(right.x+left.x)/2
             ring.escaped=dx*dx+(Player.y-right.y)^2>(radius+5)^2
@@ -367,7 +394,7 @@ function Update()
             assert(hearts[5]==1 and hearts[6]==2 and hearts[7]==2,
                    "only the earned shield and the two handoff hearts should appear")
             assert(brands>0, "the king never branded the orange heart's floor")
-            assert(purpleBars==9,"expected four and five threads across the two purple layouts")
+            assert(purpleBars==10,"expected four and five threads, and the rail lance's lane in the hedge")
             assert(#shieldSprites==4 and #stems==7,"missing shield or stem")
             print("verified five SOUL controls and restored movement")
             State("DONE")
@@ -382,7 +409,7 @@ function Update()
         State("DEFENDING")
     elseif GetCurrentState()=="DEFENDING" then
         if Wave[1]~=wave then watch(Wave[1]) end
-        if active then drive() end
+        if active and not holding then drive() end
         if released then
             Input.Up=2
             if Time.frameCount-released>=6 then

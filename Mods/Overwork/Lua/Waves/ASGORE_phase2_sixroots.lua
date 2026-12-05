@@ -730,7 +730,7 @@ function moves.soul(id, introductory)
 end
 if souls then
     offerPod = souls.offerPod
-    moves.dashFront, moves.brands = souls.front, souls.brands
+    moves.dashFront, moves.brands, moves.soulColor = souls.front, souls.brands, souls.active
 end
 
 function moves.blueTrident(introductory)

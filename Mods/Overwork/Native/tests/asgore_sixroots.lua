@@ -157,7 +157,7 @@ local function makeDodgePlayer()
                     end
                 end
             end
-            return
+            -- In phase 2.5 the heart stays cyan for the closing strikes: steer as usual.
         end
         if activeSoul=="blue" and trackingSpear and trackingSpear.isactive then
             local tint=trackingSpear.sprite.color32
@@ -182,7 +182,21 @@ local function makeDodgePlayer()
                     end
                 end
             end
-            if #blocked>0 and Time.frameCount%9==1 then
+            -- Phase 2.5 lances the thread the heart rides: leave it until the lance has passed.
+            local lit={}
+            for _, item in ipairs(projectiles) do
+                local p=item.bullet
+                if p.isactive and item.name=="asgore_phase2/strikes/lance" and math.abs(p.y)<70
+                   and (p.x-Player.x)*(item.x<0 and 1 or -1)<25 then
+                    lit[#lit+1]=p.y
+                elseif p.isactive and item.name=="px" and p.sprite.xscale>200 and p.sprite.color32[1]==245 then
+                    lit[#lit+1]=p.y
+                end
+            end
+            for _,y in ipairs(lit) do blocked[#blocked+1]=y end
+            local onLit=false
+            for _,y in ipairs(lit) do if math.abs(y-Player.y)<12 then onLit=true end end
+            if #blocked>0 and (Time.frameCount%9==1 or onLit) then
                 for _,y in ipairs(lanes) do
                     local safe=true
                     for _,b in ipairs(blocked) do if math.abs(y-b)<12 then safe=false; break end end
@@ -198,16 +212,28 @@ local function makeDodgePlayer()
         end
         if activeSoul=="yellow" then
             Input.Confirm=2
-            for i=#projectiles,1,-1 do
-                local item = projectiles[i]
-                local p = item.bullet
-                if item.name=="asgore_phase2/strikes/pod0" and p.isactive and p.sprite.alpha>0 then
-                    local dx=p.x-Player.x
-                    if math.abs(dx)>3 then Input[dx>0 and "Right" or "Left"]=2 end
+            -- The SOUL stays on for the closing strikes: line up under a bud
+            -- only while no attack is close.
+            local threat=false
+            for _, item in ipairs(projectiles) do
+                local p=item.bullet
+                if p.isactive and p.GetVar("danger") and math.abs(p.x-Player.x)<40 and math.abs(p.y-Player.y)<40 then
+                    threat=true
                     break
                 end
             end
-            return
+            if not threat then
+                for i=#projectiles,1,-1 do
+                    local item = projectiles[i]
+                    local p = item.bullet
+                    if item.name=="asgore_phase2/strikes/pod0" and p.isactive and p.sprite.alpha>0 then
+                        local dx=p.x-Player.x
+                        if math.abs(dx)>3 then Input[dx>0 and "Right" or "Left"]=2 end
+                        break
+                    end
+                end
+                return
+            end
         end
         if Time.frameCount % 2 == 0 then
             local obstacles = visibleObstacles()
@@ -784,17 +810,23 @@ local replay = coroutine.create(function()
     for hit = 1, winningHits do
         local target = route=="flowey" and 2 or 1
         if route=="mixed" then
-            local baseSpells = AsgoreMagicOptions(1)
-            local armor = hit == winningHits and baseSpells[3].available
+            local baseSpells, rootSpells = AsgoreMagicOptions(1), AsgoreMagicOptions(2)
+            local spell
+            if hit == winningHits and baseSpells[3].available then spell = "armor"
             -- Fire and roots wear down max HP, and Heal is the spell that restores it.
-            local fullHeal = (Player.hp <= Player.maxhp / 2 or Player.maxhp <= 80) and baseSpells[7].available
-            local mend = Player.hp <= Player.maxhp - 8 and AsgoreMagicOptions(2)[8].available
-            if dodgePlayer and (armor or fullHeal or mend) then
+            elseif (Player.hp <= Player.maxhp / 2 or Player.maxhp <= 80) and baseSpells[7].available then spell = "heal"
+            elseif Player.hp <= Player.maxhp - 8 and rootSpells[8].available then spell = "mend"
+            elseif Player.hp <= Player.maxhp * 0.6 then
+                -- Heal and Mend are both cooling down: ward the next defenses, or sap.
+                if baseSpells[3].available then spell = "armor"
+                elseif rootSpells[7].available and Player.hp <= Player.maxhp - 12 then spell = "sap" end
+            end
+            if dodgePlayer and spell then
                 chooseButton("HATE")
                 waitFor("ASGOREMAGIC")
-                if armor or fullHeal then press("Menu") end
-                press(armor and "Down" or "Up")
-                if not armor and not fullHeal then press("Right") end
+                -- The menu opens on root magic. Base magic is a page away.
+                local keys = {armor = {"Menu", "Down"}, heal = {"Menu", "Up"}, mend = {"Up", "Right"}, sap = {"Up"}}
+                for _, key in ipairs(keys[spell]) do press(key) end
                 press("Confirm")
                 waitFor("ASGORESPELL")
                 press("Confirm")

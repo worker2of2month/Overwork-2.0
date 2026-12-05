@@ -40,14 +40,15 @@ run = function()
     drive()
     update()
     if not done then return end
+    -- Phase 2.5 runs its attack clock at 0.85, and SOULs stay on for the closing strikes.
     if order[index] == "finale" then
-        assert(frame >= 30 * 60 and frame <= 36 * 60, "unexpected final attack duration")
+        assert(frame >= 32 * 60 and frame <= 38 * 60, "unexpected final attack duration")
     elseif order[index] == "volley" then
-        assert(frame >= 16.5 * 60 and frame <= 18 * 60, "unexpected duration of the faster green volley")
+        -- The green shield keeps real-time beats, so volley stays the shortest.
+        assert(frame >= 17.5 * 60 and frame <= 21 * 60, "unexpected duration of the faster green volley")
     else
-        -- The recall now dims the box for a third of a second, so echo runs just under 18 s.
-        assert(frame >= 17 * 60 and frame <= 26 * 60,
-               ("late duet duration %.1f s outside its 17–26 second window"):format(frame / 60))
+        assert(frame >= 19 * 60 and frame <= 29 * 60,
+               ("late duet duration %.1f s outside its 19–29 second window"):format(frame / 60))
     end
     cleanup()
     leader = leader + 1

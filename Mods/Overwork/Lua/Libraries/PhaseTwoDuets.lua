@@ -12,6 +12,16 @@ local function doubleGate(difficulty, beat)
     return difficulty == 3 and beat >= 2
 end
 local irisTravel = {0, 25, 52}
+-- The relay leaves the heart in its second colour: cyan dashes one more
+-- front, orange is branded while it keeps moving.
+local function relayClose(a, dir, vertical, lead)
+    if a.soulColor() == "cyan" then
+        a.wait(a.dashFront(dir, vertical, lead) + 0.14)
+    else
+        a.brands(2)
+        a.wait(0.60)
+    end
+end
 
 function duets.roots(a, kingFirst, reprise)
     local side = kingFirst and 1 or -1
@@ -137,10 +147,10 @@ function duets.echo(a, kingFirst, reprise)
     a.cue("king",2.4)
     a.footprint(mark,0.90)
     if reprise then a.emberFan(-side) else a.spears({mark.y},true,-side,1.0) end
-    -- The heart is still cyan: a last front crosses once the embers have flown.
+    -- A last front crosses once the embers have flown.
     a.wait(0.60)
     a.cue("flower",2.4)
-    a.wait(a.dashFront(-side,kingFirst,0.90)+0.14)
+    relayClose(a,-side,kingFirst,0.90)
 end
 
 function duets.hedge(a, kingFirst, reprise)
@@ -259,10 +269,10 @@ function duets.afterimage(a, kingFirst, reprise)
     a.cue("king",2)
     a.footprint(trail[1],0.92)
     a.spears({last.y},true,last.x<0 and 1 or -1,0.88)
-    -- The trail closes; the cyan heart dashes across one last front.
+    -- The trail closes before the relay's last strike.
     a.wait(1.30)
     a.cue("flower",2.4)
-    a.wait(a.dashFront(last.x<0 and 1 or -1,true,0.90)+0.14)
+    relayClose(a,last.x<0 and 1 or -1,true,0.90)
 end
 
 function duets.volley(a, kingFirst, reprise)
