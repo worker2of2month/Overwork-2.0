@@ -1,4 +1,6 @@
 -- Finds a no-damage input route for one phase-two or barrier defense.
+-- Barrier rounds: SEARCH = {wave="barrier", round=N} for phase 3.0 (1-7) or
+-- {wave="ascended", round=N} for phase 3.5 (1-5).
 -- Run in battle mode with a wrapper that defines SEARCH, for example:
 --   SEARCH = {wave="sixroots", pattern="echo", target="king", round=16, reprise=true,
 --             souls=true, old="<previous route>", seed=1}
@@ -8,6 +10,10 @@
 -- randomness takes over and backtracks whenever it is hit again.
 -- Prints "ROUTE: <tokens>" in the format read by tests/asgore_nohit_input.lua.
 local cfg = assert(SEARCH, "define SEARCH before running the route search")
+-- wave "barrier" is phase 3.0 and "ascended" phase 3.5; both use the barrier forge.
+local barrier = cfg.wave == "barrier" or cfg.wave == "ascended"
+-- wave "phase1" replays one first-fight practice wave: {wave="phase1", attack="toll", tier=5}.
+local phaseOne = cfg.wave == "phase1"
 local keysOrder = {"L", "R", "U", "D", "Z"}
 local keyNames = {L="Left", R="Right", U="Up", D="Down", Z="Confirm"}
 local nativeEnd = EndWave
@@ -47,9 +53,42 @@ end
 -- Projectiles are observed when created so the bot can read the field.
 local tracked = {}
 local createProjectile, createProjectileAbs = CreateProjectile, CreateProjectileAbs
+local burst, burstFrame, bell = {}, -1, nil
 local function remember(p, name)
     tracked[#tracked + 1] = {p = p, name = name, x = p.x, y = p.y, vx = 0, vy = 0}
+    -- Group projectiles created on one frame to recognise a bell of embers.
+    if frameCounter ~= burstFrame then burst, burstFrame = {}, frameCounter end
+    burst[#burst + 1] = p
     return p
+end
+
+-- A bell is a ring of at least twenty embers around one point with one gap.
+-- Its only safe place is inside the gap, a little way out from the centre.
+local function findBell()
+    if #burst < 20 then return end
+    local cx, cy = 0, 0
+    for _, p in ipairs(burst) do cx, cy = cx + p.x, cy + p.y end
+    cx, cy = cx / #burst, cy / #burst
+    local angles = {}
+    for _, p in ipairs(burst) do
+        local r = math.sqrt((p.x - cx) ^ 2 + (p.y - cy) ^ 2)
+        if r < 10 or r > 30 then return end
+        angles[#angles + 1] = math.atan(p.y - cy, p.x - cx)
+    end
+    table.sort(angles)
+    local widest, exit = 0, 0
+    for i = 1, #angles do
+        local nextAngle = angles[i % #angles + 1] + (i == #angles and 2 * math.pi or 0)
+        local width = nextAngle - angles[i]
+        if width > widest then widest, exit = width, angles[i] + width / 2 end
+    end
+    -- The burst's centroid is pulled away from the gap; correct the centre.
+    local shift = 18 * math.sin(widest / 2) / (math.pi - widest / 2)
+    cx, cy = cx + shift * math.cos(exit), cy + shift * math.sin(exit)
+    local members = {}
+    for _, p in ipairs(burst) do members[p] = true end
+    bell = {cx = cx, cy = cy, exit = exit, members = members, frames = 190}
+    burst = {}
 end
 function CreateProjectile(name, ...) return remember(createProjectile(name, ...), name) end
 function CreateProjectileAbs(name, ...) return remember(createProjectileAbs(name, ...), name) end
@@ -68,25 +107,29 @@ local function call(event, args)
         elseif id == "cyan" or id == "orange" or id == "purple" or id == "green" or id == "yellow" or id == "blue" then
             BarrierMode = id
         elseif id == "thrust" then BarrierFacing = args[2]
-        elseif id == "temper" then BarrierSoft = args[2] * 32
-        elseif id:match("^gate%d+$") then
-            local gate = require("BarrierScores").scores[cfg.round][4][tonumber(id:sub(5))]
-            BarrierGate = {x = gate[1], y = gate[2], frames = 140}
-        elseif id == "still" or id == "move" or id == "recall" then BarrierGate = nil end
+        elseif id == "temper" then BarrierSoft = args[2] * 32 end
     end
 end
 
 local waveUpdate, waveCleanup
 local function startWave()
     tracked, soul, guardSide, done = {}, nil, nil, false
-    BarrierMode, BarrierFacing, BarrierGate, BarrierSoft = nil, nil, nil, nil
+    burst, burstFrame, bell = {}, -1, nil
+    BarrierMode, BarrierFacing, BarrierSoft = nil, nil, nil
     for _, key in ipairs({"Left", "Right", "Up", "Down", "Confirm"}) do rawset(Input, key, 0) end
     Player.SetControlOverride(false)
     Player.Hurt(0, 0)
     Player.hp = startingHP
-    if cfg.wave == "barrier" then
+    if phaseOne then
+        -- The first-fight replays reseed 42 just before each practice wave (seed 1 for tridentswing).
+        math.randomseed(cfg.attack == "tridentswing" and 1 or 42)
+        Encounter = {attackTier = cfg.tier, campaignDifficulty = cfg.difficulty or 3,
+                     asgoreTiredReprise = cfg.reprise or false, asgoreTauntedWave = cfg.taunted or false,
+                     Call = call, GetVar = function() return nil end}
+        dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase1_" .. cfg.attack .. ".lua")
+    elseif barrier then
         Encounter = {phaseTwoRound = cfg.round, campaignDifficulty = cfg.difficulty or 3, Call = call}
-        dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase3_barrier.lua")
+        dofile(UTPRModRoot .. "/Lua/Waves/" .. (cfg.wave == "ascended" and "ASGORE_phase3_ascended" or "ASGORE_phase3_barrier") .. ".lua")
     else
         Encounter = {
             phaseTwoPattern = cfg.pattern, phaseTwoTarget = cfg.target, phaseTwoRound = cfg.round,
@@ -123,7 +166,7 @@ function EndWave() done = true end
 
 -------------------------------------------------------------------------------
 -- The dodging bot.
-local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.60}
+local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.60, 0.80}
 local cyan, orange = {66, 236, 255}, {255, 157, 55}
 local function tinted(sprite, color)
     local c = sprite.color32
@@ -142,6 +185,20 @@ local function observe()
     end
 end
 
+-- First-fight waves mark damage with "type" (see Libraries/AsgoreDamage.lua). A fire
+-- sprite without a damaging type yet is a warning: false keeps it as a softer obstacle,
+-- and scenery such as gusts and guide lines is left out with nil.
+local damagingTypes = {spark = true, fire = true, cinder = true, falling = true, stream = true,
+                       blast = true, trident = true, heavy = true, red = true, colored = true}
+local function phaseOneDanger(p, name)
+    local kind = p.GetVar("type")
+    if damagingTypes[kind] then return kind end
+    if name == "px" or name:find("gust", 1, true) or name:find("warning", 1, true) then return nil end
+    if name:find("fire", 1, true) or name:find("flame", 1, true) or name:find("ember", 1, true)
+       or name:find("cinder", 1, true) or name:find("shard", 1, true) then return false end
+    return nil
+end
+
 local function field()
     local result = {}
     for _, item in ipairs(tracked) do
@@ -156,16 +213,18 @@ local function field()
             local offsetX = (0.5 - sprite.xpivot) * width
             local offsetY = (0.5 - sprite.ypivot) * height
             local danger = p.GetVar("danger")
+            if phaseOne then danger = phaseOneDanger(p, item.name) end
             local rule = p.GetVar("soulRule") or (p.GetVar("dashFront") and "cyan") or (p.GetVar("orangeFront") and "orange")
             if not rule and tinted(sprite, cyan) then rule = "cyan" end
             if not rule and tinted(sprite, orange) then rule = "orange" end
             local live = danger ~= nil
-            result[#result + 1] = {
+            if phaseOne then live = danger ~= nil and danger ~= false end
+            if not (phaseOne and danger == nil) then result[#result + 1] = {
                 x = p.x + offsetX * cosine - offsetY * sine, y = p.y + offsetX * sine + offsetY * cosine,
                 vx = item.vx, vy = item.vy, cosine = cosine, sine = sine,
                 width = width / 2 + 3, height = height / 2 + 3, rule = rule, live = live,
                 weight = live and 1 or 0.6, name = item.name, p = p
-            }
+            } end
         end
     end
     return result
@@ -312,7 +371,7 @@ local function bluePolicy(obstacles)
         end
     end
     -- Barrier rails roll along the floor; the falling blade is parried.
-    if cfg.wave == "barrier" then
+    if barrier then
         for _, b in ipairs(obstacles) do
             if b.live and b.name:find("firewall_lip", 1, true) then
                 local ahead = (b.x - Player.x) * (b.vx > 0 and -1 or 1)
@@ -327,7 +386,7 @@ local function bluePolicy(obstacles)
 end
 
 local function stroke()
-    -- Whole-box flashes: teal spares a still heart, amber a moving one.
+    -- Whole-box strokes after the eye flash: cyan spares a still heart, orange a moving one.
     for _, item in ipairs(tracked) do
         local p = item.p
         if p.isactive then
@@ -337,23 +396,83 @@ local function stroke()
     end
 end
 
+-- Barrier fire rain: rows of embers fall with one dark column. Stay low and
+-- slide under the gap of the next row that has not passed the heart yet.
+local function rainPolicy()
+    local rows = {}
+    for _, item in ipairs(tracked) do
+        local p = item.p
+        if p.isactive and barrier and item.name == "asgore_phase2/strikes/ember0" and item.vy < -100
+           and math.abs(item.vx) < 1 then
+            local key = math.floor(p.y / 8 + 0.5)
+            rows[key] = rows[key] or {y = p.y, xs = {}}
+            rows[key].xs[#rows[key].xs + 1] = p.x
+        end
+    end
+    local target
+    for _, row in pairs(rows) do
+        if #row.xs >= 6 and row.y > Player.y - 14 and (not target or row.y < target.y) then target = row end
+    end
+    if not target then return nil end
+    table.sort(target.xs)
+    local widest, gapX, previousX = -1, 0, -146
+    for _, x in ipairs(target.xs) do
+        if x - previousX > widest then widest, gapX = x - previousX, (x + previousX) / 2 end
+        previousX = x
+    end
+    if 146 - previousX > widest then gapX = (146 + previousX) / 2 end
+    local dx, dy = gapX - Player.x, -46 - Player.y
+    return keysFor(math.abs(dx) > 2 and dx or 0, math.abs(dy) > 3 and dy or 0)
+end
+
 local function policy()
     observe()
     local obstacles = field()
     local flash = stroke()
     if flash == "still" then return "" end
-    if BarrierGate then
-        -- Walk into the opening where both combs leave a gap.
-        BarrierGate.frames = BarrierGate.frames - 1
-        if BarrierGate.frames <= 0 then BarrierGate = nil
+    findBell()
+    if bell then
+        bell.frames = bell.frames - 1
+        if bell.frames <= 0 then bell = nil
         else
-            local worldShift = 0
-            local dx, dy = BarrierGate.x + worldShift - Player.x, BarrierGate.y - Player.y
-            return keysFor(math.abs(dx) > 1.5 and dx or 0, math.abs(dy) > 1.5 and dy or 0)
+            -- Pick the clearest spot inside the gap, then steer there around
+            -- whatever else is on the field (roots often cross the same gap).
+            local others = {}
+            for _, b in ipairs(obstacles) do
+                if not bell.members[b.p] then others[#others + 1] = b end
+            end
+            local maxX, maxY = Arena.width / 2 - 10, Arena.height / 2 - 10
+            if not bell.tx or frameCounter % 6 == 0 then
+                local best = -math.huge
+                for _, d in ipairs({28, 36, 44, 54, 64}) do
+                    for _, off in ipairs({-0.35, 0, 0.35}) do
+                        local x = math.max(-maxX, math.min(maxX, bell.cx + d * math.cos(bell.exit + off)))
+                        local y = math.max(-maxY, math.min(maxY, bell.cy + d * math.sin(bell.exit + off)))
+                        local penalty, nearest = clearance(x, y, 0.3, others)
+                        local score = -penalty + math.min(500, nearest) * 0.05 - d * 0.2 + noise() * 0.2
+                        if score > best then best, bell.tx, bell.ty = score, x, y end
+                    end
+                end
+            end
+            local bestScore, keys = -math.huge, ""
+            for x = -1, 1 do
+                for y = -1, 1 do
+                    local step = Player.speed * 0.25
+                    local nx, ny = Player.x + x * step, Player.y + y * step
+                    local score = scoreMove(x, y, others) + noise()
+                        - math.sqrt((nx - bell.tx) ^ 2 + (ny - bell.ty) ^ 2) * 4
+                    if score > bestScore then bestScore, keys = score, keysFor(x, y) end
+                end
+            end
+            return keys
         end
     end
     local mode = soul
-    if cfg.wave == "barrier" then mode = BarrierMode end
+    if barrier then mode = BarrierMode end
+    if barrier and not mode then
+        local keys = rainPolicy()
+        if keys then return keys end
+    end
     if mode == "cyan" then return cyanPolicy(obstacles) end
     if mode == "orange" or flash == "move" then return steer(obstacles, "orange", true) end
     if mode == "green" then
@@ -362,7 +481,7 @@ local function policy()
     end
     if mode == "purple" then return purplePolicy(obstacles) end
     if mode == "blue" then return bluePolicy(obstacles) end
-    if mode == "yellow" and cfg.wave == "barrier" and BarrierSoft then
+    if mode == "yellow" and barrier and BarrierSoft then
         -- Stand low under the white-hot blade and keep firing at it.
         local dx = BarrierSoft - Player.x
         local keys = keysFor(math.abs(dx) > 3 and dx or 0, Player.y > -48 and -1 or 0)
@@ -451,7 +570,7 @@ function Harness()
     end
     if done then
         local route = compress(trial)
-        print(("ROUTE %s %s after %d attempts, %d frames:"):format(cfg.pattern or ("barrier" .. cfg.round),
+        print(("ROUTE %s %s after %d attempts, %d frames:"):format(cfg.pattern or cfg.attack or ("barrier" .. cfg.round),
               cfg.target or "", attempts + 1, frameCounter))
         print("ROUTE: " .. route)
         stopWave()

@@ -51,6 +51,12 @@ letter.color32 = {255, 160, 32}
 # Тренировка фазы 2.5 после 15 попаданий по Азгору и Флауи
 .\Native\build\Release\UTPRmaster.exe encounter '.\Lua\Encounters\Encounter Asgore.lua' --phase 2.5 --window
 
+# Тренировка фазы 3.5: Азгор после поглощения шести душ. Барьер не засчитывается
+.\Native\build\Release\UTPRmaster.exe encounter '.\Lua\Encounters\Phase 3.5 - Ascended.lua' --window
+
+# Пересобрать спрайты Азгора 3.5 из кадров второй фазы
+python .\Native\tools\build_ascended_asgore.py
+
 # Посмотреть четыре раунда первой фазы с автоматическими нажатиями FIGHT и уклонениями
 .\Native\build\Release\UTPRmaster.exe encounter .\Native\tests\asgore_rounds.lua --mod . --window
 

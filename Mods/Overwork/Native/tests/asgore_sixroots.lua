@@ -536,7 +536,7 @@ local function recordWave()
             assert(soulsByRound[lastRound] and soulsByRound[lastRound][color], pattern.." never called its "..color.." soul")
         end
     elseif lastRound==5 or lastRound==8 then
-        local expected=lastRound==5 and "orange" or "blue"
+        local expected=lastRound==5 and "cyan" or "blue"
         assert(soulsByRound[lastRound] and soulsByRound[lastRound][expected])
     else
         assert(not soulsByRound[lastRound], pattern.." called an unexpected introductory SOUL")

@@ -281,6 +281,7 @@ class Menu {
                   {Action::selectPhase,uiText("Six SOULs after 15 hits","Шесть душ после 15 попаданий"),"2.5",roots,encounter},
                   encounterRow("Phase 2 ending","Концовка второй фазы",uiText("2 end","2 финал"),"Phase 2 - Ending.lua"),
                   encounterRow("Asgore at the barrier","Азгор у барьера","3","Phase 3 - Barrier.lua"),
+                  encounterRow("Asgore with the six SOULs","Азгор с шестью душами","3.5","Phase 3.5 - Ascended.lua"),
                   encounterRow("Barrier cutscene","Сцена у барьера","3","Phase 3 - Barrier Preview.lua"),
                   {Action::back,uiText("Back","Назад"),""}};
             break;

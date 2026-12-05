@@ -17,6 +17,8 @@ else
     SetRealGlobal(difficultyKey, @difficulty@)
 end
 dofile(UTPRModRoot .. "/Lua/Encounters/@encounterFile@")
+-- Chara's first-time SOUL explanations have their own test.
+require("Libraries/SoulLessons").skipAll()
 
 local update = Update
 local previous, age, lastWave, observedHits = nil, 0, nil, nil

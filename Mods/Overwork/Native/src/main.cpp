@@ -616,7 +616,8 @@ int application(int argc, char** argv) {
             }
             nav=Navigation::playing;
             const bool practiceEpilogue=(scene.enterEpilogue || scene.resumeEpilogue) && !scene.saveEpilogue;
-            const bool practiceAtBarrier=scene.debugBattle && scene.script.filename()=="Phase 3 - Barrier.lua";
+            const bool practiceAtBarrier=scene.debugBattle && (scene.script.filename()=="Phase 3 - Barrier.lua" ||
+                                                               scene.script.filename()=="Phase 3.5 - Ascended.lua");
             const auto scriptName=scene.script.filename();
             const bool isolatedPreview=scene.debugBattle && (scriptName=="Phase 2 - Ending.lua" || scriptName=="Phase 2 - Six Roots.lua" ||
                                                            scriptName=="Phase 3 - Barrier Preview.lua");

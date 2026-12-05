@@ -6,9 +6,11 @@ local tier = P.tier
 local difficulty = Encounter.campaignDifficulty or 3
 local rays = 5 + math.ceil(tier / 2)
 local speed = 130 + 10 * tier
-local fuse = 1.40 - 0.07 * tier
+local fuse = tier == 5 and 0.92 or 1.40 - 0.07 * tier
 local echoAt = fuse + 0.70
 local echoFuse = fuse - 0.05
+-- Tier 5 follows the echo with a fresh shell aimed where the soul has gone.
+local chaseAt = tier == 5 and echoAt + 0.70 or nil
 local art = P.art .. "starburst_"
 local shellFrames = {P.art .. "volley_cinder0", P.art .. "volley_cinder1"}
 local flashFrames = {art .. "flash0", art .. "flash1", art .. "flash2"}
@@ -103,12 +105,18 @@ local function tick(round, t, previous)
         -- The echo bisects the previous gaps, even if the player has moved.
         bursts[2] = launchBurst(first.x, first.y, first.axis + math.pi / rays, -first.launchX, echoFuse)
     end
+    if chaseAt and t >= chaseAt and previous < chaseAt then
+        local x = clamp(Player.x * 0.6, 54)
+        local y = clamp(Player.y * 0.5 + (Player.y >= 0 and -18 or 18), 34)
+        bursts[3] = launchBurst(x, y, math.atan(Player.y - y, Player.x - x), bursts[1].launchX, echoFuse)
+    end
     updateBurst(bursts[1], t)
     if bursts[2] then updateBurst(bursts[2], t - echoAt) end
+    if bursts[3] then updateBurst(bursts[3], t - chaseAt) end
     rings.update()
 end
 
-local play = P.play(2 + math.ceil(tier / 2), echoAt + echoFuse + 194 / speed, begin, tick)
+local play = P.play(2 + math.ceil(tier / 2), (chaseAt or echoAt) + echoFuse + 194 / speed, begin, tick)
 local entry = 0
 function Update()
     entry = entry + Time.dt

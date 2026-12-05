@@ -1,4 +1,6 @@
 local update, beforeDeath = Update, BeforeDeath
+-- The driver never presses Z while defending; Chara's first-time SOUL explanations would hold the wave.
+require("Libraries/SoulLessons").skipAll()
 local lastState, age
 local checked = false
 function Update()

@@ -5,9 +5,9 @@ local ash, coals, gap, markers
 local breathIn, breathOut = 1.15, 1.30
 local tier = P.tier
 local push, curtainX
-local opening = ({52, 40, 38, 36, 34})[tier]
+local opening = ({52, 40, 38, 36, 30})[tier]
 local rows = tier >= 4 and 3 or 2
-local rowDelay = ({0.72, 0.72, 0.67, 0.65, 0.60})[tier]
+local rowDelay = ({0.72, 0.72, 0.67, 0.65, 0.52})[tier]
 
 local function openingAt(row)
     return row % 2 == 1 and gap or -gap * 0.65

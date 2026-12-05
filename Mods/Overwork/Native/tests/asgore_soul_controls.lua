@@ -156,6 +156,17 @@ local function watch(nextWave)
     realHit=hit
     wave.OnHit = function(p)
         if not active or not p.GetVar("danger") or Player.isHurting then return end
+        if p.GetVar("heat") then
+            -- The orange SOUL's scorch arrives as a fire hit on the heart itself.
+            assert(active=="orange", "a SOUL other than orange overheated")
+            local hp=Player.hp
+            hit(p)
+            if Player.hp<hp then
+                heatHits[round]=(heatHits[round] or 0)+1
+                heatFrames[round]=heatFrames[round] or math.floor((Time.time-entered)*60+0.5)
+            end
+            return
+        end
         -- The heat tests stand still on purpose; keep the king's brands out of them.
         if active=="orange" and not isOrangeFront(p) and (round==2 or round==11) then return end
         local hp = Player.hp
@@ -284,11 +295,6 @@ end
 local loop={"Right","Up","Left","Down"}
 local function driveOrange()
     local frames=math.floor((Time.time-entered)*60+0.5)
-    if Player.hp<lastHP and hitFrame~=Time.frameCount then
-        heatHits[round]=(heatHits[round] or 0)+1
-        heatFrames[round]=heatFrames[round] or frames
-    end
-    lastHP=Player.hp
     if round==2 then
         -- Stand still until the heat burns once, then keep circling.
         if heatHits[2] then

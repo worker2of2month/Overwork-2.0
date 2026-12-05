@@ -1,6 +1,8 @@
 -- Phase 3.5: Asgore holds all six SOULs. Each round mixes his own fire and
 -- trident with the SOULs he now commands. A SOUL's power is announced by that
--- SOUL flying out of his chest to the heart; it returns when the power ends.
+-- SOUL leaving his chest to circle him; it returns when the power ends. Each
+-- round closes as in phase 3.0: the barrier pulls the heart to the centre, then
+-- his eye flashes cyan or orange before a stroke that fills the box.
 -- All coordinates are local to the 276 x 144 forge.
 local forge = require("BarrierForge")({
     difficulty = Encounter.campaignDifficulty or 3,
@@ -23,14 +25,18 @@ local rounds = {
         forge.pillars(3)
         breathe()
         forge.coldSteel(3)
+        forge.recall()
+        forge.stroke(false)
     end,
     -- Fire from above, the orange SOUL's moving fronts, then the purple rails.
     function()
-        forge.fireRain(5, {-2, 1, 3, -1, 0})
+        forge.fireRain(5, {2, 4, 5, 3, 4})
         breathe()
         forge.bellows(3)
         breathe()
         forge.tracks(4, {0, 1, -1, 0})
+        forge.recall()
+        forge.stroke(true)
     end,
     -- The green shield against his throws, the yellow SOUL's blades, the trident again.
     function()
@@ -39,6 +45,8 @@ local rounds = {
         forge.temperedVolley(3, {1, -2, 0})
         breathe(0.4)
         forge.pillars(2)
+        forge.recall()
+        forge.stroke(false)
     end,
     -- The blue SOUL's rails, then the cyan and orange SOULs back to back.
     function()
@@ -47,6 +55,8 @@ local rounds = {
         forge.coldSteel(2)
         breathe(0.4)
         forge.bellows(2)
+        forge.recall()
+        forge.stroke(true)
     end,
     -- All six SOULs in one phrase, closed by his own fire and trident.
     function()
@@ -62,15 +72,19 @@ local rounds = {
         breathe(0.4)
         forge.hammerfall(2)
         breathe()
-        forge.fireRain(4, {0, -3, 3, 0})
-        forge.pillars(3, ({0.70, 0.58, 0.50})[forge.difficulty])
+        forge.fireRain(4, {4, 3, 5, 4})
+        breathe(0.4)
+        forge.pillars(3)
+        forge.recall()
+        forge.stroke(false)
+        forge.stroke(true)
     end
 }
 
 local choreography = coroutine.create(function()
     wait(0.48)
     rounds[round]()
-    forge.recall()
+    breathe(0.3)
 end)
 
 Arena.MoveToAndResize(320, 80, 276, 144, true, true)

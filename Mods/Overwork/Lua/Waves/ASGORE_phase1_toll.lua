@@ -17,6 +17,14 @@ local function warn()
     local axis = math.atan(-y, -x) + (beat % 2 == 0 and 0.52 or -0.52)
     local side = beat % 2 == 0 and 1 or -1
     rings[#rings + 1] = tollRing(x, y, axis, side * rotation, windup, speed, 242)
+    if tier == 5 and beat % 3 == 0 then
+        -- A double toll: the opposite corner answers a moment later, turning the other way,
+        -- so the two gaps line up only briefly where the rings cross.
+        local index = (beat - 1) % #origins + 1
+        local ox, oy = table.unpack(origins[index % 2 == 1 and index + 1 or index - 1])
+        local answer = math.atan(-oy, -ox) - (beat % 2 == 0 and 0.52 or -0.52)
+        rings[#rings + 1] = tollRing(ox, oy, answer, -side * rotation, windup + 0.28, speed, 242)
+    end
 end
 
 function Update()

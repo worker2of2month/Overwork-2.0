@@ -762,7 +762,8 @@ function Update()
         if not ok then error(delay) end
         if coroutine.status(attack) == "dead" then EndWave(); return end
         nextCue = clock + delay
-        if recallCover then return end
+        -- A SOUL may still be half set up while Chara starts explaining it.
+        if recallCover or lesson then return end
     end
     if souls then souls.update(Time.dt) end
     local index = 1
@@ -817,11 +818,16 @@ local function strike(danger)
     end
 end
 
--- An orange heart that stops too long scorches itself, like a fire hit.
+-- An orange heart that stops too long scorches itself. The scorch arrives as an
+-- ordinary fire hit, so Rime, Chain Break and the shields treat it like one.
 function moves.overheat()
-    if recallCover or clock < shieldUntil or Player.isHurting or Player.debugInvincible then return end
-    if spell == "rime" then return end
-    strike("fire")
+    if recallCover or Player.isHurting or Player.debugInvincible then return end
+    local p = CreateProjectile("px", Player.x, Player.y)
+    p.sprite.alpha = 0
+    p.SetVar("danger", "fire")
+    p.SetVar("heat", true)
+    OnHit(p)
+    if p.isactive then p.Remove() end
 end
 
 function OnHit(projectile)

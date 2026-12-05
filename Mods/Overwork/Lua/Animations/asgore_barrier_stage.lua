@@ -1,8 +1,9 @@
 -- The barrier chamber: light field, floor shadow, Asgore and the six SOULs.
 -- In phase 3.0 the SOULs float in their capsules with the same bob as in phase
--- two. When a SOUL lends its power, it flies out of the glass to the heart and
--- returns afterwards. In phase 3.5 the SOULs burn in the king's breastplate:
--- their glow travels round the six hearts, and a lent SOUL leaves from there.
+-- two. In phase 3.5 they burn in the king's breastplate and a glow travels
+-- round the six hearts. Whenever the king uses a SOUL's power he sinks into a
+-- dark silhouette, his eye flashes in that SOUL's colour, and the SOUL leaves
+-- its place to circle him until the power ends.
 local absorb = require("Animations/asgore_soul_absorption")
 local chestOffsets = require("Animations/asgore_ascended_chest")
 -- Capsule order follows the art: cyan, orange, blue | purple, green, yellow.
@@ -44,12 +45,17 @@ return function(floorY, kingX)
         glass.Scale(2, 2)
         glass.MoveTo(x, y)
         glass.SetAnimation(cels, bobCel)
-        local heart = CreateSprite("asgore_phase3/absorb/soul-" .. (i - 1), "Top")
+        local heart = CreateSprite("asgore_phase3/absorb/soul-" .. (i - 1), "BelowArena")
         heart.Scale(2, 2)
         heart.alpha = 0
+        -- In phase 3.5 a SOUL that is out leaves this dark socket in the breastplate.
+        local socket = CreateSprite("px", "BelowArena")
+        socket.Scale(10 / socket.width, 8 / socket.height)
+        socket.color32 = {0, 0, 0}
+        socket.alpha = 0
         local glow = CreateSprite("asgore_phase3/absorb/soul-" .. (i - 1), "BelowArena")
         glow.alpha = 0
-        souls[i] = {glass = glass, heart = heart, glow = glow, cels = cels, base = base, x = x, y = y,
+        souls[i] = {glass = glass, heart = heart, glow = glow, socket = socket, cels = cels, base = base, x = x, y = y,
                     state = "home"}
         capsules[i], hearts[i], positions[i] = glass, heart, {x, y}
     end
@@ -69,26 +75,116 @@ return function(floorY, kingX)
         local k, row = (i - 1) % 3, math.floor((i - 1) / 3)
         return kingX + 167 + 14 * k + offset[1], floorY + 126 - 10 * row + offset[2]
     end
+    -- Head offset of the current cel; phase-two and ascended cels share it.
+    local function headOffset()
+        local name = king.sprite.spritename
+        local cel = name:match("^asgore_phase2/(.+)$") or name:match("ascended/(.+)$")
+        return cel and chestOffsets[cel] or {0, 0}
+    end
     local function origin(i)
         if stage.ascended then return chestHeart(i) end
         return homeOf(souls[i])
     end
 
-    local function burst(x, y, tint)
-        local ring = CreateSprite("asgore_phase2/spark", "Top")
-        ring.MoveTo(x, y)
-        ring.color32 = tint
-        return {sprite = ring, at = Time.time}
-    end
-    local bursts = {}
+    -- The phase-one tell: the king sinks into a dark silhouette and a star
+    -- flashes in one eye. Cyan asks the heart to stand still, orange to keep
+    -- moving, red marks his own fire and trident, and a SOUL colour announces
+    -- that SOUL's power.
+    local eyeFrames = {"asgore_phase1/attack/normal_eyeflash1", "asgore_phase1/attack/normal_eyeflash2",
+                       "asgore_phase1/attack/normal_eyeflash3", "asgore_phase1/attack/normal_eyeflash3",
+                       "asgore_phase1/attack/normal_eyeflash4", "asgore_phase1/attack/normal_eyeflash5", "empty"}
     local tints = {{66, 236, 255}, {255, 157, 55}, {60, 110, 255}, {211, 105, 255}, {86, 240, 119}, {255, 230, 70}}
+    local eyeTints = {still = {0.25, 1.0, 1.0}, move = {1.0, 0.65, 0.0}, red = {1.0, 0.0, 0.0}}
+    for id, i in pairs(colorIndex) do
+        eyeTints[id] = {tints[i][1] / 255, tints[i][2] / 255, tints[i][3] / 255}
+    end
+    local eyeSide, flashes, darkAt = 1, {}, nil
+    local darkIn, darkHold, darkOut = 0.06, 0.30, 0.22
+    function stage.eyeFlash(kind, sound)
+        local offset = headOffset()
+        eyeSide = -eyeSide
+        local star = CreateSprite(eyeFrames[1], "Top")
+        star.Scale(1.5, 1.5)
+        star.color = eyeTints[kind] or eyeTints.still
+        star.MoveTo(kingX + (eyeSide < 0 and 176 or 188) + offset[1], floorY + 171 + offset[2])
+        star.loopmode = "ONESHOTEMPTY"
+        star.SetAnimation(eyeFrames, 0.045)
+        flashes[#flashes + 1] = {sprite = star, at = Time.time}
+        darkAt = Time.time
+        if sound then Audio.PlaySound(sound, 0.42) end
+    end
+    local function updateDarkness(now)
+        if not darkAt then return end
+        local t = now - darkAt
+        local f
+        if t < darkIn then f = t / darkIn
+        elseif t < darkIn + darkHold then f = 1
+        else f = 1 - (t - darkIn - darkHold) / darkOut end
+        if f <= 0 then
+            darkAt = nil
+            king.sprite.color32 = {255, 255, 255}
+            return
+        end
+        local shade = math.floor(255 - 205 * f + 0.5)
+        king.sprite.color32 = {shade, shade, math.min(255, shade + 10)}
+    end
+
+    -- A used SOUL leaves its place and circles the king until its power ends.
+    local orbitPeriod, orbitRX, orbitRY = 2.4, 168, 40
+    local function orbitCentre() return kingX + 180, floorY + 108 end
+    local function orbitPoint(angle)
+        local cx, cy = orbitCentre()
+        local dx = orbitRX * math.cos(angle)
+        return cx + dx, cy + orbitRY * math.sin(angle) - dx * 0.10
+    end
+    local trailLength = 4
+    local function trailOf(soul, i)
+        if soul.trail then return soul.trail end
+        soul.trail, soul.history = {}, {}
+        for k = 1, trailLength do
+            local ghost = CreateSprite("asgore_phase3/absorb/soul-" .. (i - 1), "BelowArena")
+            ghost.alpha = 0
+            soul.trail[k] = ghost
+        end
+        return soul.trail
+    end
+    local function place(soul, i, x, y, scale)
+        x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+        soul.heart.MoveTo(x, y)
+        soul.heart.Scale(scale, scale)
+        -- The lower half of the ellipse passes in front of the king.
+        local front = soul.state ~= "orbit" or math.sin(soul.angle) < 0
+        if front ~= soul.front then
+            if front then soul.heart.MoveAbove(king.sprite) else soul.heart.MoveBelow(king.sprite) end
+            soul.front = front
+        end
+        local trail = trailOf(soul, i)
+        local history = soul.history
+        table.insert(history, 1, {x, y, front})
+        if #history > trailLength * 3 then history[#history] = nil end
+        for k, ghost in ipairs(trail) do
+            local h = history[k * 3]
+            if h then
+                ghost.MoveTo(h[1], h[2])
+                ghost.Scale(scale * (1 - 0.12 * k), scale * (1 - 0.12 * k))
+                ghost.alpha = 0.5 - 0.11 * k
+                if h[3] then ghost.MoveBelow(soul.heart) else ghost.MoveBelow(king.sprite) end
+            else
+                ghost.alpha = 0
+            end
+        end
+    end
+    local function hideTrail(soul)
+        if not soul.trail then return end
+        soul.history = {}
+        for _, ghost in ipairs(soul.trail) do ghost.alpha = 0 end
+    end
 
     local function sendHome(i)
         local soul = souls[i]
-        if soul.state ~= "lent" and soul.state ~= "out" then return end
+        if soul.state ~= "orbit" and soul.state ~= "out" then return end
         soul.state, soul.at = "returning", Time.time
-        soul.fromX, soul.fromY = Player.absx, Player.absy
-        soul.heart.alpha = 1
+        soul.fromX, soul.fromY = soul.heart.absx, soul.heart.absy
     end
     local lent
     -- id: a SOUL colour, or anything else to call the current SOUL back.
@@ -98,72 +194,70 @@ return function(floorY, kingX)
         lent = i
         if not i then return end
         local soul = souls[i]
-        if soul.state == "lent" or soul.state == "out" then return end
+        if soul.state == "orbit" or soul.state == "out" then return end
         soul.fromX, soul.fromY = origin(i)
         soul.state, soul.at = "out", Time.time
+        -- Enter the ellipse on the side nearest the SOUL's own place.
+        local cx = orbitCentre()
+        soul.angle = soul.fromX < cx and math.pi or 0
         if not stage.ascended then
             soul.glass.StopAnimation()
             soul.glass.Set("asgore_phase3/absorb/glass-" .. (i - 1))
         end
-        soul.heart.Scale(2, 2)
-        soul.heart.MoveTo(soul.fromX, soul.fromY)
         soul.heart.alpha = 1
+        place(soul, i, soul.fromX, soul.fromY, 2)
+        stage.eyeFlash(id, "eyeflash")
         Audio.PlaySound("spawn", 0.22)
     end
 
     local function updateSoul(i, soul, now)
-        if soul.state == "out" then
-            local t = (now - soul.at) / flight
-            local tx, ty = Player.absx, Player.absy
-            local e = ease(t)
-            local x = soul.fromX + (tx - soul.fromX) * e
-            local y = soul.fromY + (ty - soul.fromY) * e + 46 * math.sin(math.pi * math.min(1, t))
-            soul.heart.MoveTo(math.floor(x + 0.5), math.floor(y + 0.5))
-            local scale = 2 - e
-            soul.heart.Scale(scale, scale)
-            if t >= 1 then
-                soul.state = "lent"
-                soul.heart.alpha = 0
-                bursts[#bursts + 1] = burst(tx, ty, tints[i])
+        local speed = 2 * math.pi / orbitPeriod
+        if soul.state == "out" or soul.state == "orbit" then
+            soul.angle = soul.angle + speed * Time.dt * (soul.fromX < orbitCentre() and -1 or 1)
+            local ox, oy = orbitPoint(soul.angle)
+            local scale = 2 + 0.25 * math.sin(now * 9)
+            if soul.state == "out" then
+                local e = ease((now - soul.at) / flight)
+                place(soul, i, soul.fromX + (ox - soul.fromX) * e, soul.fromY + (oy - soul.fromY) * e + 30 * math.sin(math.pi * e), scale)
+                if e >= 1 then soul.state = "orbit" end
+            else
+                place(soul, i, ox, oy, scale)
             end
         elseif soul.state == "returning" then
             local t = (now - soul.at) / homeFlight
             local hx, hy = origin(i)
             local e = ease(t)
-            local x = soul.fromX + (hx - soul.fromX) * e
-            local y = soul.fromY + (hy - soul.fromY) * e + 30 * math.sin(math.pi * math.min(1, t))
-            soul.heart.MoveTo(math.floor(x + 0.5), math.floor(y + 0.5))
-            local scale = 1 + e
-            soul.heart.Scale(scale, scale)
+            place(soul, i, soul.fromX + (hx - soul.fromX) * e, soul.fromY + (hy - soul.fromY) * e + 24 * math.sin(math.pi * math.min(1, t)), 2)
             if t >= 1 then
                 soul.state = "home"
                 soul.heart.alpha = 0
+                hideTrail(soul)
                 if not stage.ascended then soul.glass.SetAnimation(soul.cels, bobCel) end
             end
         end
-        -- Phase 3.5: a pulse travels round the six hearts; a lent SOUL leaves a dark socket glowing.
+        -- Phase 3.5: a pulse travels round the six hearts. A SOUL that is out
+        -- leaves a dark socket with a faint glow in the breastplate.
         if stage.ascended then
             local x, y = chestHeart(i)
+            local away = soul.state ~= "home"
             local wave = (math.sin(now * 3.4 - i * math.pi / 3) + 1) / 2
-            local flare = (soul.state ~= "home") and 1 or wave * wave
+            local flare = away and 0.25 or wave * wave
             soul.glow.MoveTo(x, y)
             soul.glow.Scale(1.4 + flare * 0.9, 1.4 + flare * 0.9)
             soul.glow.alpha = 0.15 + 0.45 * flare
+            soul.socket.MoveTo(x, y)
+            soul.socket.alpha = away and 1 or 0
         end
     end
 
     function stage.update(now)
         updateBarrier()
+        updateDarkness(now)
         for i, soul in ipairs(souls) do updateSoul(i, soul, now) end
-        for k = #bursts, 1, -1 do
-            local b = bursts[k]
-            local t = (now - b.at) / 0.30
-            if t >= 1 then
-                b.sprite.Remove()
-                table.remove(bursts, k)
-            else
-                b.sprite.Scale(1 + 3 * t, 1 + 3 * t)
-                b.sprite.alpha = 1 - t
+        for k = #flashes, 1, -1 do
+            if now - flashes[k].at >= 0.4 then
+                flashes[k].sprite.Remove()
+                table.remove(flashes, k)
             end
         end
     end
@@ -175,9 +269,13 @@ return function(floorY, kingX)
             if soul.state ~= "home" then
                 soul.state = "home"
                 soul.heart.alpha = 0
+                soul.socket.alpha = 0
+                hideTrail(soul)
                 if not stage.ascended then soul.glass.SetAnimation(soul.cels, bobCel) end
             end
         end
+        darkAt = nil
+        king.sprite.color32 = {255, 255, 255}
     end
 
     -- Opens the capsules and pulls the SOULs into the king's chest. Ends on white.
@@ -204,10 +302,11 @@ return function(floorY, kingX)
             soul.state = "home"
             soul.glass.StopAnimation()
             soul.glass.Set("asgore_phase3/absorb/open")
-            soul.heart.layer = "Top"
             soul.heart.alpha = 0
             soul.heart.color32 = {255, 255, 255}
-            soul.glow.MoveAbove(king.sprite)
+            soul.heart.MoveAbove(king.sprite)
+            soul.socket.MoveAbove(king.sprite)
+            soul.glow.MoveAbove(soul.socket)
         end
     end
 
@@ -219,8 +318,7 @@ return function(floorY, kingX)
             soul.state = "home"
             soul.glass.Set(soul.base)
             soul.glass.SetAnimation(soul.cels, bobCel)
-            soul.heart.alpha, soul.glow.alpha = 0, 0
-            soul.heart.layer = "Top"
+            soul.heart.alpha, soul.glow.alpha, soul.socket.alpha = 0, 0, 0
         end
     end
 

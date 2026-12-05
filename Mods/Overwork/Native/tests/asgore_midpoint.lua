@@ -1,14 +1,18 @@
 -- Each invocation starts a new game process against the same campaign save.
 resumeAsgoreCheckpoint = true
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
+-- Chara's first-time SOUL explanations have their own test.
+require("Libraries/SoulLessons").skipAll()
 local update, death, signal = Update, BeforeDeath, PhaseTwoSoulCue
 local tick = coroutine.yield
 local colors, defenses = {}, 0
+local orangeActive
 
 function PhaseTwoSoulCue(color)
+    orangeActive = color=="orange"
     if color~="clear" then
         if not phaseTwoSoulsActive then
-            assert((phaseTwoRound==5 and color=="orange") or (phaseTwoRound==8 and color=="blue"))
+            assert((phaseTwoRound==5 and color=="cyan") or (phaseTwoRound==8 and color=="blue"))
         end
         colors[color]=true
     end
@@ -110,7 +114,7 @@ local function writeMidpoint()
     waitFor("ACTIONSELECT")
     local hits=midpointCase=="counterExtra" and 16 or 15
     assert(phaseTwoHits==hits and phaseTwoRound==18 and phaseTwoPattern=="echo" and phaseTwoSoulsActive)
-    assert(colors.orange and colors.blue and not colors.cyan, "expected both short lessons before the midpoint")
+    assert(colors.cyan and colors.blue and not colors.orange, "expected both short lessons before the midpoint")
     if ordinary then resources() end
     print(("saved midpoint from %s at %d confirmed hits"):format(midpointCase,hits))
     State("DONE")
@@ -171,6 +175,10 @@ function Update()
     if coroutine.status(replay)~="dead" then
         local ok,err=coroutine.resume(replay)
         assert(ok,debug.traceback(replay,err))
+    end
+    -- The orange SOUL scorches a heart that stops, outside the stubbed collisions.
+    if orangeActive and GetCurrentState()=="DEFENDING" then
+        rawset(Input, math.floor(Time.frameCount/30)%2==0 and "Left" or "Right", 2)
     end
     update()
 end

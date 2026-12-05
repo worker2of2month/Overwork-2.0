@@ -217,19 +217,21 @@ function M.new(a)
         end
     end
 
+    -- One wave per difficulty level on the return lap: an orange front crosses
+    -- the box while the king brands the floor under the heart. Each wave turns
+    -- the front ninety degrees, so the heart has to keep changing course.
     local function bravery(direction, vertical, secondLap, introductory)
-        local brands = orangeRules.brands + (secondLap and 1 or 0)
+        local waves = introductory and 1 or math.min(difficulty, secondLap and 3 or 2)
+        local brands = introductory and 3 or orangeRules.brands - 2
         local gap, lead = orangeRules.brandGap, orangeRules.brandLead
-        if introductory then brands, gap, lead = 3, 0.58, 0.82 end
-        local frontEnds = orangeFront(direction, vertical, 0.94)
-        if difficulty == 3 and not introductory then
-            -- Hard crosses the first front with a second one at right angles.
-            a.wait(0.60)
-            frontEnds = math.max(frontEnds - 0.60, orangeFront(-direction, not vertical, 0.94))
+        if introductory then gap, lead = 0.58, 0.82 end
+        for wave = 1, waves do
+            local frontEnds = orangeFront(direction, vertical, wave == 1 and 0.94 or 0.74)
+            local chase = (brands - 1) * gap + lead + 0.30
+            emberChase(brands, gap, lead)
+            if frontEnds > chase then a.wait(frontEnds - chase + (wave == waves and 0.14 or 0)) end
+            direction, vertical = -direction, not vertical
         end
-        local chase = brands * gap + lead
-        emberChase(brands, gap, lead)
-        if frontEnds > chase then a.wait(frontEnds - chase + 0.14) end
     end
 
     local function threadGate(dir, safe, lead)

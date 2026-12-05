@@ -345,6 +345,7 @@ return function(options)
     -- The trident is driven into the floor three times where the heart stands.
     function forge.pillars(count, lead)
         forge.setMode(nil)
+        forge.tell("red")
         local spacing = forge.breach and 22 or 16
         for i = 1, count do
             local side = i % 2 == 1 and 1 or -1
@@ -354,8 +355,9 @@ return function(options)
             for j = -1, 1 do
                 local at = x + j * spacing
                 forge.guide(at, 0, 2, 144, warn, white)
-                local p = forge.shape(forgeArt .. "prong_glow0", at, -150, 148, 6, warn, 0.42, "trident", steel,
-                    function(o, t) o.p.MoveTo(o.x, -150 + 150 * math.min(1, t / 0.08)) end)
+                -- The prong waits translucent where it will strike, then bursts out of the floor.
+                local p = forge.shape(forgeArt .. "prong_glow0", at, 0, 148, 6, warn, 0.42, "trident", steel,
+                    function(o, t) o.p.MoveTo(o.x, -40 + 40 * math.min(1, t / 0.06)) end)
                 forge.paint(p, "prong", 148 / 32, 1, false, true)
                 p.p.sprite.rotation = 90
             end
@@ -367,9 +369,12 @@ return function(options)
         wait(0.25)
     end
 
-    -- Fire falls in columns from the top of the box. One column stays dark.
+    -- Fire falls in ten columns across the whole box; one column stays dark.
+    -- gaps lists that column (0-9) for each row. Neighbouring rows move it by at
+    -- most two columns, which the heart crosses before the next row arrives.
     function forge.fireRain(rows, gaps)
         forge.setMode(nil)
+        forge.tell("red")
         local lead = forge.windup(0.70, 1, "fire")
         forge.tell("rain")
         wait(lead)
@@ -377,22 +382,38 @@ return function(options)
         local speed = ({150, 175, 200})[difficulty]
         for r = 1, rows do
             local gap = gaps[(r - 1) % #gaps + 1]
-            for column = -4, 4 do
+            for column = 0, 9 do
                 if math.abs(column - gap) > (forge.breach and 1 or 0) then
-                    local o = forge.place(emberArt[1], column * 30, 84, 0, 1.25, forge.linear, "fire")
+                    local o = forge.place(emberArt[1], -126 + 28 * column, 84, 0, 1.25, forge.linear, "fire")
                     o.p.sprite.SetAnimation(emberArt, 0.09)
                     o.p.sprite.Scale(1.15, 1.15)
                     o.p.ppcollision = true
                     o.vx, o.vy = 0, -speed
-                    o.live = true
-                    o.p.SetVar("danger", "fire")
-                    o.p.sprite.alpha = 1
                 end
             end
             Audio.PlaySound("bwoar", 0.18)
-            wait(({0.62, 0.54, 0.46})[difficulty])
+            wait(({0.66, 0.58, 0.52})[difficulty])
         end
         wait(0.9)
+    end
+
+    -- As in phase one, his eye flashes cyan (stand still) or orange (keep moving),
+    -- then a stroke fills the whole box. It only lights the rim instead of the box.
+    function forge.stroke(still)
+        local teal, amber = {79, 225, 249}, {255, 161, 53}
+        local stroke = forge.place("px", 0, 0, 0.52, 0.10, nil, "trident")
+        stroke.p.sprite.Scale(276, 144)
+        stroke.p.SetVar("barrierStroke", still and "still" or "move")
+        stroke.previewAlpha, stroke.liveAlpha = 0, 0
+        for _, edge in ipairs({{0, 70.5, 276, 3}, {0, -70.5, 276, 3}, {-136.5, 0, 3, 144}, {136.5, 0, 3, 144}}) do
+            local rim = forge.place("px", edge[1], edge[2], 0.52, 0.10)
+            rim.p.sprite.Scale(edge[3], edge[4])
+            rim.p.sprite.color32 = still and teal or amber
+            rim.previewAlpha, rim.liveAlpha = 0, 1
+        end
+        forge.tell(still and "still" or "move")
+        Audio.PlaySound("eyeflash", 0.45)
+        wait(0.65)
     end
 
     ---------------------------------------------------------------------------
@@ -440,7 +461,16 @@ return function(options)
         end
         if heat.value >= heatLimit then
             heat.value = 0
-            if not Player.isHurting and not Player.debugInvincible and time >= quenchedUntil then strike(false) end
+            if not Player.isHurting and not Player.debugInvincible then
+                -- The scorch is an ordinary fire hit, so the wards and replay hooks treat it like one.
+                local p = CreateProjectile("px", Player.x, Player.y, "ArenaClipped")
+                p.sprite.alpha = 0
+                p.SetVar("danger", "fire")
+                p.SetVar("heat", true)
+                local hit = OnHit or forge.onHit
+                hit(p)
+                if p.isactive then p.Remove() end
+            end
         end
     end
 

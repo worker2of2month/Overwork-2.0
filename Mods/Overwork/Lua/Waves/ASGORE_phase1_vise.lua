@@ -2,7 +2,7 @@ local P = require "TiredPatterns"
 P.arena(216, 152)
 
 local tier = P.tier
-local halfGap = ({30, 27, 24, 21, 19})[tier]
+local halfGap = ({30, 27, 24, 21, 17})[tier]
 local windup = 1.24 - 0.085 * tier
 local speed = 85 + 14 * tier
 local count = 4 + tier
@@ -40,8 +40,10 @@ local function summon()
     start = math.max(-limit, math.min(limit, start))
     local finish = math.max(-limit, math.min(limit, start + drift))
     local angle = acrossX and (direction == 1 and 0 or 180) or -direction * 90
+    -- On tier 5 the echo follows about two thirds of the box behind, not a full box.
+    local delay = echo and tier == 5 and windup * 0.6 or windup
     local wall = {acrossX = acrossX, direction = direction, edge = edge, start = start, finish = finish,
-                  launch = elapsed + windup, travel = (2 * depth + 12) / speed, pieces = {}, seals = {}}
+                  launch = elapsed + delay, travel = (2 * depth + 12) / speed, pieces = {}, seals = {}}
     local function piece(image, across)
         return P.piece(image, acrossX and across or edge, acrossX and edge or across)
     end

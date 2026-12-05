@@ -254,6 +254,9 @@ if(BUILD_TESTING)
     add_test(NAME asgore_soul_controls COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_soul_controls.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 11000)
     set_tests_properties(asgore_soul_controls PROPERTIES PASS_REGULAR_EXPRESSION "verified five SOUL controls and restored movement")
+    add_test(NAME asgore_soul_lessons COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_soul_lessons.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 6000)
+    set_tests_properties(asgore_soul_lessons PROPERTIES PASS_REGULAR_EXPRESSION "Chara explained the orange and cyan SOULs once")
     add_test(NAME asgore_blue_parry COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_blue_parry.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 4500)
     set_tests_properties(asgore_blue_parry PROPERTIES PASS_REGULAR_EXPRESSION "verified blue parry, recoil, missed input and both cleanups")
@@ -284,7 +287,8 @@ if(BUILD_TESTING)
             set_tests_properties(${check_name} PROPERTIES PASS_REGULAR_EXPRESSION "${first_pattern} cleared on all five tiers without damage")
         endif()
     endforeach()
-    foreach(replay IN ITEMS asgore_opening_nohit asgore_duets_nohit asgore_phase_two_nohit asgore_barrier_nohit)
+    foreach(replay IN ITEMS asgore_opening_nohit asgore_duets_nohit asgore_phase_two_nohit asgore_barrier_nohit
+            asgore_ascended_nohit)
         configure_file("tests/${replay}.lua.in" "${CMAKE_CURRENT_BINARY_DIR}/${replay}.lua" @ONLY)
     endforeach()
     add_test(NAME asgore_opening_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_opening_nohit.lua"
@@ -302,6 +306,14 @@ if(BUILD_TESTING)
     add_test(NAME asgore_barrier_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_barrier_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
     set_tests_properties(asgore_barrier_nohit PROPERTIES PASS_REGULAR_EXPRESSION "seven barrier defenses and soul absorption completed without taking damage")
+    add_test(NAME asgore_ascended_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_ascended_nohit.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 16000)
+    set_tests_properties(asgore_ascended_nohit PROPERTIES PASS_REGULAR_EXPRESSION "five phase 3.5 defenses and the freed SOULs completed without taking damage"
+        ENVIRONMENT "UTPR_SAVE_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_ascended_nohit")
+    add_test(NAME asgore_barrier_ascension COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_barrier_ascension.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --invincible --frames 30000)
+    set_tests_properties(asgore_barrier_ascension PROPERTIES PASS_REGULAR_EXPRESSION "barrier: 7 [+] 5 defenses"
+        ENVIRONMENT "UTPR_SAVE_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-profiles/asgore_barrier_ascension")
     set(phase_two_replay "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${phase_two_replay}")
     file(READ "${phase_two_replay}" replay_script)

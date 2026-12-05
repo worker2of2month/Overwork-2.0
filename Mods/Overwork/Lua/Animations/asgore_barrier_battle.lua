@@ -59,7 +59,9 @@ return function(options)
         if step then return end
         if action == "release" then king.release(style) else king.windup(seconds, style) end
     end
-    -- Cues from the barrier waves: SOUL colours lend that SOUL to the heart.
+    -- Cues from the barrier waves. A SOUL colour sends that SOUL circling the
+    -- king; "still" and "move" flash his eye cyan or orange before a strike that
+    -- fills the box; "red" announces his own fire and trident.
     function scene.tell(id)
         if step then return end
         if fireCues[id] then king.markFire() end
@@ -67,6 +69,11 @@ return function(options)
             stage.lend(id)
         elseif id == "clear" or id == "recall" then
             stage.lend(nil)
+        elseif id == "still" or id == "move" then
+            -- The stroke plays its own eyeflash sound.
+            stage.eyeFlash(id)
+        elseif id == "red" then
+            stage.eyeFlash("red", "eyeflash")
         end
     end
     function scene.dodge() if not step then king.guard() end end

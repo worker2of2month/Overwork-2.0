@@ -1,4 +1,5 @@
--- One uninterrupted solo battle, including every SOUL, seven codas and the white ending.
+-- One uninterrupted phase 3.0 battle: seven rounds of the king's fire and trident,
+-- one SOUL per round, the eye-flash strokes and the absorption into phase 3.5.
 -- The driver only presses gameplay keys. The native engine moves and collides the real heart.
 dofile(UTPRModRoot .. "/Lua/Encounters/Phase 3 - Barrier.lua")
 -- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
@@ -6,48 +7,57 @@ require("Libraries/SoulLessons").skipAll()
 @ASGORE_NOHIT_INPUT@
 -- Fixed native input captured at 60 FPS. The replay has no access to the safe route.
 local recorded = {
-        "30 18R 71 18L 72 18R 72 18L 72 18R 72 18L 70 18R 123 14LU 10L 97 25RD 10R 65 25RU 4U 32 19LD 10L" .. " " ..
-        "33 5L 6R 6L 6R 6L 6R 6L",
-        "99 1Z 145 1Z 108 1Z 146 1Z 107 1Z 144 1Z 106 1Z 109 12RD 11R 99 24LU 8L 30 5L 6R 6L 6R 6L" .. " " ..
-        "6R 5L 9LD 14L 39 22RD 8R 72 21RU 9R 73",
-        "30 1U 3 1U 3 1U 79 1D 3 1D 3 1D 3 1D 3 1D 57 1U 3 1U 3 1U 3 1D 61 1U" .. " " ..
-        "3 1U 3 1U 65 1D 3 1D 3 1D 3 1U 61 1D 3 1D 3 1D 65 1U 3 1U 3 1U 3 1U" .. " " ..
-        "3 1U 110 18LD 5L 2 1L 2 1L 1 2L 1 1L 1 2L 1 1L 1 2L 1 1L 1 1L 2 1L 78" .. " " ..
-        "27RU 8R 1 2R 1 1R 1 2R 1 1R 2 1R 58 21RD 7R 2 1L 1 2L 1 2L 1 1L 1 2L 1" .. " " ..
-        "1L 1 1L 2 1L 18 27LU 2L 1 1R 1 1R 1 2R 1 1R 1 2R 1 1R 1 1R 1 1R 3 1R" .. " " ..
-        "16 5L 6R 6L 6R 6L 6R 5L 9LD 16L 37 5L 6R 6L 6R 6L 6R 6L",
-        "30 107U 100R 93D 86L 78R 70U 63L 55D 48R 44L 53 18RU 5R 98 23LD 9L 29 5L 6R 6L 6R 6L 6R 4L 17LU" .. " " ..
-        "10L 34 26RD 6R 69 26RU 8R 69",
-        "30 116Z 16ZL 90Z 32ZR 74Z 16ZR 90Z 32ZL 74Z 32ZL 74Z 16ZR 90Z 53 19LU 102 28RD 3R 71 23RU 6R 33 25LD 5L 32" .. " " ..
-        "5L 6R 6L 6R 6L 6R 5L 25LU 3L 34 23RD 1R 79",
-        "78 1U 23 1Z 95 1U 24 1Z 95 1U 24 1Z 95 1U 24 1Z 95 1U 23 1Z 95 1U 23 1Z 95 1U" .. " " ..
-        "23 1Z 100 14RD 11R 3 1L 1 1L 1 1L 1 2L 1 1L 1 2L 1 1L 1 1L 1 1L 3 1L 77" .. " " ..
-        "25LU 4L 2 2R 1 1R 1 2R 1 2R 1 1R 1 1R 1 1R 4 1R 16 5L 6R 6L 6R 6L 6R 5L" .. " " ..
-        "22LD 6L 1 1L 1 1L 1 2L 1 2L 1 1L 1 2L 1 1L 2 1L 20 25RU 7R 1 2R 1 2R 1" .. " " ..
-        "1R 1 2R 1 1R 2 1R 60 26RD 6R 30 17LU 7L 38 5L 6R 6L 6R 6L 6R 6L",
-        "30 18R 71 18L 72 18R 104 1U 3 1U 3 1U 79 1D 3 1D 3 1D 3 1D 3 1D 57 1U 3 1U" .. " " ..
-        "3 1U 3 1D 93 107L 74U 41R 32 18ZL 98Z 16ZL 90Z 32ZR 74Z 111 1Z 125 1Z 129 1Z 128 1U 24 1Z 95" .. " " ..
-        "1U 24 1Z 95 1U 24 1Z 132 14LU 14L 94 26RD 5R 66 24RU 7R 26 24LD 4L 29 5L 6R 6L 6R 6L 6R" .. " " ..
-        "5L 21LU 6L 30 13RU 13R 71 21RD 9R 27 19LD 8L 30 5L 6R 6L 6R 6L 6R 5L 17RU 12R 46 2U 1 2U" .. " " ..
-        "1 2U 1 2U 1 1LU 1U 1 1LU 1U 1L 2U 1L 1U 1 1LU 1L 1U 1 2LU 1 1LU 1L 1U 1L 1U" .. " " ..
-        "2L 1U 1L 1 1L 1LU 1 1L 1LU 1L 1 2L 1U 2L 1 2L 1 1L 1 2L 1 2L 1D 2L 1 1L" .. " " ..
-        "1LD 1 1L 1LD 1 1LD 1L 1D 1L 1D 1L 1 2LD 1 2LD 1 1LD 1D 1L 1D 1L 2D 1 1LD 1D 1L" .. " " ..
-        "2D 1 1D 1 1LD 2D 1 2D 1 2D 1 2D 1 2D 1 1D 1 1D 1RD 1D 1 1RD 1D 1R 1D 1" .. " " ..
-        "1RD 1D 1R 1D 1R 1D 1 2RD 1 1RD 1R 1D 1R 1D 1R 1 1RD 1R 1RD 1 1R 1RD 1R 1 1R 1D" .. " " ..
-        "2R 1 2R 1 2R 1 2R 1 2R 1 2R 1 1R 1U 2R 1 1RU 1R 1 1RU 1R 1U 1R 1U 1R 1" .. " " ..
-        "2RU 1 2RU 1 1RU 1U 1R 1U 1R 2U 1R 1U 1 1U 1RU 1 2U 1R 2U 1 2U 1 2U 1D 1 2D" .. " " ..
-        "1 2D 1 1D 1 1D 1LD 1D 1 1LD 1D 1L 1D 1 1LD 1D 1L 1D 1 2LD 1 2LD 1 2LD 1L 1D" .. " " ..
-        "1L 1 1LD 1L 1D 1L 1 1L 1LD 1L 1 1L 1D 2L 1 2L 1 2L 1 2L 1 2L 1 2L 1 1LU" .. " " ..
-        "1L 1 1LU 1L 1 1LU 1L 1U 2L 1U 1L 1U 1L 1 1LU 1U 1L 1U 1L 1U 1 1LU 1U 1L 1U 1" .. " " ..
-        "1LU 1U 1L 2U 1 1U 1LU 1 2U 1 1U 1LU 1U 1 2U 1 2U 1 2U 1 1U 1RU 1 1U 1RU 1U" .. " " ..
-        "1 1RU 1U 1R 1U 1 1RU 1U 1R 1U 1R 1U 1R 1U 1R 1U 1R 1 1RU 1 1RU 1R 1U 2R 1U 1R" .. " " ..
-        "1 2R 1U 2R 1 2R 1 2R 1 2R 1 2R 1 1R 1 2R 1 1R 1RD 1R 1 1RD 1R 1D 1R 1" .. " " ..
-        "1RD 1R 1D 1R 1 2RD 1 1RD 1D 1R 1D 1R 1D 1 1RD 1D 1R 1D 1 1RD 2D 1R 2D 1 1D 1" .. " " ..
-        "1D 1RD 1D 1 2D 1 2D 1 2D",
+        "1 2RD 1LU 3RU 2LD 2U 3LU 3RU 2RD 3LD 1RD 2U 1LD 1D 2 2D 7 1LU 2R 1RD 1L 2LU 2L 1D 11L 2LU 2 1LU" .. " " ..
+        "3R 1D 7LD 4R 1U 3RD 1LU 3 4LU 4U 4LD 4 4LU 3L 1RD 2LU 2 2L 6 4RU 4LU 4 3L 1U 4RU 3LU 1LD 4D 2L" .. " " ..
+        "2RD 4RU 1D 2RD 1L 8RD 4U 2L 2RD 7LU 4LD 5R 2D 6U 3 1RU 7U 1R 16RD 1LU 2D 1LD 2LU 2D 3R 5L 4 3RU" .. " " ..
+        "1LU 2R 2D 1RD 1RZ 1RD 5R 4 4RU 3L 3LD 2R 2 6U 4RU 2LD 2RU 1D 3 2LU 6L 4RU 2RD 2 4L 12D 4L 4LD 4R" .. " " ..
+        "4LD 4LU 4D 3LD 1L 4RU 3L 1LZ 8L 1RU 3R 4D 4 4LU 4 4D 3LU 1R 4U 4 8RU 4R 4RD 4 4L 4LU 4RU 8RD 4LU" .. " " ..
+        "4RD 2R 2RD 4RU 4D 4RD 4LU 4R 1RZ 3R 8 4L 4RU 4R 4 12L 4U 4RD 2 2D 3L 5 8LD 4L 4LU 4L 4LU 4RU 4RD" .. " " ..
+        "4L 4R 4RD 4L 1Z 3L 4RU 4RD 4L 4RD 4RU 4R 4 4R 8 4R 3LU 1U 4 4L 4R 4LU 1R 38 1R 4 4U 20 4R 4LU 4" .. " " ..
+        "4L",
+        "3 8LU 4 4L 4LD 4RD 4L 4R 4RD 4R 4LD 4R 4RD 2LU 2 4RU 8 4L 8R 8L 4 4RU 4RD 4D 4L 4 4RU 4RD 4R 4RU" .. " " ..
+        "6R 2 4RU 4R 4RU 4L 6RU 2LU 4LD 4 4L 3R 1RU 4 4RD 4D 4RD 3D 1L 8U 4L 4LD 4 4LU 16RD 4U 8 4L 4LU" .. " " ..
+        "4RD 4U 3L 1RD 4 1LU 3RD 4U 4LD 4RD 4L 4U 4RD 12L 8LD 4LU 8L 4RU 4LU 4RD 12R 4RU 16D 4LD 24R 8RU" .. " " ..
+        "4LU 4U 4R 8U 4D 4U 4D 4LD 4U 4LU 4D 4RU 4U 4RU 16R 16U 12LU 16L 8LD 4L 4RD 8LD 8D 4R 2L 2RU 4RD" .. " " ..
+        "4L 8LD 2U 6LD 16D 8RD 4RU 12R 7RU 17R 8U 4RU 4U 12LU 12L 4U 4LU 4U 8L 4LU 16D 5RD 3LD 20L 12D" .. " " ..
+        "4LD 1RD 2LD 1RD 4L 8LD 4L 4RU 4R 4LU 4 4RU 4 4U 8R 12U 1LU 3L 4LD 4L 8RU 4 4LU 4RD 4RU 4L 4R 4RD" .. " " ..
+        "4D 6L",
+        "1 2RD 1LU 3RU 2LD 2U 3LU 3RU 2RD 3LD 1RD 2U 1LD 1D 2 2D 7 1LU 2R 1RD 1L 2LU 2L 1D 11L 2LU 2 1LU" .. " " ..
+        "3R 1D 7LD 4R 1U 3RD 1LU 3 4LU 4U 4LD 4 4LU 3L 1RD 2LU 2 2L 6 4RU 4LU 4 3L 1U 4RU 3LU 1LD 4D 2L" .. " " ..
+        "2RD 4RU 1D 2RD 1L 8RD 4U 2L 2RD 7LU 3LD 2R 4 1LD 3L 2R 1RD 3R 2L 1D 3 1R 1U 3 2R 1RU 5R 1RD 2R 3" .. " " ..
+        "1U 5R 1RU 1U 5 4R 12 8R 7L 1LD 4L 1 1D 1 1D 4 1R 1RU 5R 1RD 4R 1L 1LU 2L 4R 1 1D 2 1D 15 4L 4R" .. " " ..
+        "12L 4R 12L 8 8R 1LU 3L 2R 1RU 1R 3 1D 8R 8 8R 4L 1 7L 7R 1 1RD 3R 2 1U 1 4R 1LU 4L 1U 2 2L 2 4R" .. " " ..
+        "4L 4 4R 4 4L 4 8L 4 8L 4 3L 1 1R 1RD 2R 1 1U 1D 1 3R 2 1D 2 3L 1LD 1L 3R 4 1U 5 1D 5 1U 5 1D 9" .. " " ..
+        "1R 3RU 4 4L 4RU 52 8LU 4R 4L 8 4RU 4L 4R 4RD 3D",
+        "3 8LU 4 4L 4LD 4RD 4L 4R 4RD 4R 4LD 4R 4RD 2LU 2 4RU 8 4L 8R 8L 4 4RU 4RD 4D 4L 4 4RU 4RD 4R 4RU" .. " " ..
+        "8R 4L 3LU 1LD 4LU 4LD 4RU 4 4R 4LU 12R 4L 2LD 2RD 4 4U 8 8L 4RU 4RD 8L 3U 1LD 4U 8LD 4U 4R 2D" .. " " ..
+        "108U 97R 85D 74L 63R 52U 41L 2D 4RD 4LD 4 8R 4U 4L 4D 4U 8L 4RD 4LU 12L 2LU 2 3L 5R 4L 4LU 8R 8" .. " " ..
+        "8LD",
+        "1 2RD 1LU 3RU 2LD 2U 3LU 3RU 2RD 3LD 1RD 2U 1LD 1D 2 2D 7 1LU 2R 1RD 1L 2LU 2L 1D 11L 2LU 2 1LU" .. " " ..
+        "3R 1D 7LD 4R 1U 3RD 1LU 3 4LU 4U 4LD 4 4LU 3L 1RD 2LU 2 2L 6 4RU 4LU 4 3L 1U 1RU 7 12R 8 4RU 4LD" .. " " ..
+        "2RU 2R 4LD 4 4D 4R 1RD 2R 3 2LD 8 12LD 4R 4 8RU 3 11RDZ 18DZ 88Z 14LZ 92Z 30RZ 76Z 16RZ 90Z 62LZ" .. " " ..
+        "44Z 4U 2L 2RU 8 1R 3U 2 1LU 1RU 3U 38 3U 4R 4U 4L 30",
+        "3 8LU 4 4L 4LD 4RD 4L 4R 4RD 4R 4LD 4R 4RD 2LU 2 4RU 8 4L 8R 8L 4 4RU 4RD 4D 4L 4 4RU 4RD 4R 4RU" .. " " ..
+        "6R 2 4RU 4R 4RU 4L 6RU 2LU 4LD 4 4L 3R 1RU 4 4RD 4D 4RD 3D 1L 8U 4L 4LD 4 4LU 16RD 4U 8 4L 4LU" .. " " ..
+        "4RD 4U 3L 1RD 4 1LU 3RD 4U 4LD 2RD 50 1L 17 1U 12 1Z 18 1L 10 1R 47 1U 26 1R 2 1R 11 1Z 34 1R 6" .. " " ..
+        "1L 13 1R 16 1L 36 1U 2 1R 6 1Z 34 1R 24 1R 16 1U 42 1Z 34 1R 33 1L 3 1R 11 1L 28 1UL 5 1Z 44 4L" .. " " ..
+        "1 3LU 4R 4U 4L 4RU 1LD 3R 4RU 4U 4RD 4RU 4U 1D 3RU 4LD 8L 1RU 3 2RU 2L 4RD 8L 4R 8 4R 4 4L",
+        "3 8LU 4 8LD 4RD 4L 9R 3 4R 4LU 4RD 8LD 4R 4D 4RU 4 4U 4R 2U 1LU 1LD 4U 2RD 1Z 1RD 4RU 4LU 4U 4LD" .. " " ..
+        "4 4LD 4L 4 4RU 4LD 4 5L 3RU 4U 4D 4LU 4 12L 4U 3 5D 4LD 4U 4L 2RU 2 4R 2LU 1Z 1LU 4LD 4D 4L 4LD" .. " " ..
+        "4R 2U 2L 4RD 3 5R 4LU 4 1D 2RD 1RU 4R 4LU 4 5L 3R 1RU 3R 2 1U 1 5R 1RD 3R 2L 1LD 4R 1 1D 2 4L" .. " " ..
+        "1LU 3L 2R 1RD 1U 4R 2L 1LD 1L 4R 1RD 1R 6 8R 4L 2R 2L 6 1U 1 2R 2L 1RD 3R 2 1U 1 4R 1U 3 2R 1RD" .. " " ..
+        "1R 3 1R 1U 3 2R 1RU 1R 6 1D 4 1U 16 12L 2R 2RD 8 4D 8LD 4L 2RD 107L 74U 41R 8RD 4L 4R 11 15RDZ" .. " " ..
+        "17DZ 84Z 46LZ 60Z 3 8U 4 8RU 12R 1RU 3R 4RU 4LU 6RU 2L 4RD 20R 8L 4R 4L 4LU 8L 4RD 12LD 8R 8RU" .. " " ..
+        "4R 3LU 5L 4LU 4R 4RU 8LU 8LD 4R 4L 4RU 4LD 8L 8LD 1RD 11R 4LU 4R 4RU 4L 8R 4L 2RU 2R 8L 4LU 16R" .. " " ..
+        "8L 4LD 8R 4LD 4L 28 1R 4 1L 17 1U 29 1Z 32 1L 10 1R 40 1L 11 1U 28 1Z 34 2L 4RU 4U 4LU 4 8RU 4L" .. " " ..
+        "4R 4 4R 4 4RU 4R 8 4LU 8R 4 8LD 6D 28 28L 4 13R 25 4U 4RU 4 8R 4L 4U 2RU 2 4R 4LU 4RD 4 8L 1LU" .. " " ..
+        "7L 4R 4U 4LU 4 2L 2 4LD 1RU 3U 4 4D 2L 2 8R 4 4RU 4RD 4R 1RU 11 4RD 4D 4LU 2 1R 1L 8LU 2RD 2RU" .. " " ..
+        "3LU 1RD 4D 4L 2LU 2R 44 2U 26 4R 8LU 4L 4LD 4RD 4L 12R 4LD 4R 4RD 4 2RU",
 }
 local normalUpdate, normalTell = Update, BarrierTell
+local reported
 local drive, whiteAt
-local turns, waveFrames, gates, strokes = 0, 0, 0, 0
+local turns, waveFrames, strokes = 0, 0, 0
 local casts = {}
 local beforeVolley, pendingThrow
 local defended = {}
@@ -95,7 +105,6 @@ function BarrierTell(key,value)
         assert(math.abs(Player.x-beforeVolley.soulX)<0.01 and math.abs(Player.y-beforeVolley.soulY)<0.01)
         beforeVolley=nil
     end
-    if key:match("^gate%d+$") then gates=gates+1 end
     if key=="still" or key=="move" then strokes=strokes+1 end
     casts[key]=(casts[key] or 0)+1
     return normalTell(key,value)
@@ -115,7 +124,7 @@ local replay = coroutine.create(function()
         assert(phaseTwoHits==i and nextwaves[1]=="ASGORE_phase3_barrier")
         turns, waveFrames, drive = i, 0, replayInputs(recording)
         waitFor(i==#recorded and "ASGORESOULS" or "ACTIONSELECT")
-        assert(waveFrames > 700)
+        assert(waveFrames > 600)
         drive = nil
     end
     whiteAt = Time.frameCount
@@ -135,10 +144,13 @@ function Update()
         drive()
     end
     normalUpdate()
-    if whiteAt and GetRealGlobal("ow_phase_three_complete") then
-        assert(Time.frameCount - whiteAt > 20*60 and gates==39 and strokes==21)
+    -- After the absorption the fight continues into phase 3.5, which has its own test.
+    if whiteAt and not reported and (GetRealGlobal("ow_phase_three_complete")
+                                     or (phaseThreeAscended and GetCurrentState()=="ACTIONSELECT")) then
+        reported = true
+        assert(strokes==8, "expected 8 eye-flash strokes, got "..strokes)
         for side=1,4 do assert(defended[side], "missing trident block on side "..side) end
-        for key,count in pairs({brand=10,sweep=10,track=10,thrust=13,blocked=13,temper=10,vault=10,flash=10,orbit=1}) do
+        for key,count in pairs({pillar=9,rain=4,brand=6,sweep=6,track=7,thrust=10,blocked=10,temper=7,vault=7,flash=7}) do
             assert(casts[key]==count, "missing king attack: "..key)
         end
         print("seven barrier defenses and soul absorption completed without taking damage")
