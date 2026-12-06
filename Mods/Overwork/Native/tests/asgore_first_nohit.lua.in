@@ -17,15 +17,18 @@ local update, start = Update, EncounterStarting
 local wave, drive, previousState, age, tier, finished = nil, nil, nil, 0, 0, 0
 local opening, exhausted, finale = 0, 0, 0
 local keys = {"Left","Right","Up","Down","Confirm","Cancel","Menu"}
--- These two showers are drawn from the uninterrupted fight's random stream.
-local campaignRain = {
-    [2] = "1R 2U 42 25R 2 5R 49 5R 50 8RU 45LD 37LU 33L 47 9D 9RD 5LU 3L 73 9RU 1L 36 7LU 1U 54RU 3RD 1R 3 1R 1 12RU 1U 1RU 1U 1RU 1 4R 3 1R 2 2L 1 1R 5 1L 8 7RD 1D 1 5R 4 45LD 11LU 5L 47 5L 67 8LD 1 50RU 10R 102 5L 31 5L 103 56RD 2D 199",
-    [16] = "1 2U 28 16LD 17L 32 21L 18 9U 9D 7 11R 21RD 48RU 1U 5LU 4L 1 1L 4RD 1D 22RD 18LD 9LU 8RD 1D 7LD 2RD 4LD 1L 31 7R 11 9R 9L 9RU 5LD 46RU 8R 1L 1R 1 1R 1L 1R 1 4R 1LU 1U 1D 1 1R 1 5R 1L 53 6U 50 25L 60LD 3L 27 9LU 9RD 7R 20 2R 2L 54 5L 9RU 9R 9LD 54LU 4U 7 6D 69 40RD 48RU 9U 20RU 1U 3 9RU 1R 31 10LD 12D 7RD 2R 25 11L 8LU 10L 31LD 32D 18 7L 45 9RU 2U 29LU 1U 24 18R 9RU 8RD 33R 22 6U 101"
-}
 
 function EncounterStarting()
     math.randomseed(42)
     start()
+end
+
+-- A shower draws its drops from the random stream. In the campaign each one
+-- starts from the seed the practice tapes use, so the same tape fits.
+local dialogueEnding = EnemyDialogueEnding
+function EnemyDialogueEnding()
+    dialogueEnding()
+    if campaign and nextwaves and nextwaves[1] == "ASGORE_phase1_fireballs" then math.randomseed(42) end
 end
 
 local function routeName(name)
@@ -38,9 +41,6 @@ local function beginInput(w)
     local name = assert(w.scriptname:match("^ASGORE_phase1_(.+)$"))
     local key = routeName(name)
     if not campaign then assert(practice:gsub("_left$", "") == key and attackTier == tier) end
-    if campaign and name == "fireballs" then
-        return replayInputs(assert(campaignRain[enemies[1].landedHits], "unrecorded campaign shower"))
-    end
     local tapes = fire[key] or forge[key]
     if tapes then
         local tape = assert(tapes[attackTier], key .. " tier " .. attackTier)

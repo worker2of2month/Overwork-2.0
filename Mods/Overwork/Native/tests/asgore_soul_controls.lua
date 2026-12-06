@@ -386,8 +386,8 @@ function Update()
             assert(blocks==6 and misses==1, "green shield must block six attacks and miss one")
             assert(table.concat(guardSides,",")=="2,3,4,1,2,1,4")
             assert(#guardStarts==8,"missing the start or end of a stem attack")
-            -- Each wind-up lasts at least 15 frames, so the last two beats are 25 and 24.
-            for i, frames in ipairs({62,53,44,36,29,25,24}) do
+            -- Each wind-up lasts at least 20 frames, so the last three beats are 32, 30 and 29.
+            for i, frames in ipairs({62,53,44,36,32,30,29}) do
                 assert(guardStarts[i+1]-guardStarts[i]==frames,"unexpected stem tempo on beat "..i..": "..(guardStarts[i+1]-guardStarts[i]))
             end
             assert(#pods==3 and shotFirst and fans==10, "shoot one pod and let the others fire")

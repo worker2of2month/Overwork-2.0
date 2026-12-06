@@ -46,7 +46,26 @@ local function walkTo(x, y)
     until not Event.IsMoving("Asgore")
 end
 
+-- Once, at the first audience, Chara may rehearse the fight before it starts
+-- (Encounters/Training.lua). Talking to the king afterwards starts the battle.
+local function offerTraining()
+    local training = require "TrainingLessons"
+    if (audienceDeaths or 0) > 0 or GetAlMightyGlobal(training.askedKey) or GetAlMightyGlobal(training.doneKey) then
+        return false
+    end
+    SetAlMightyGlobal(training.askedKey, true)
+    local red, ru = "[color:ff0000]", GetLanguage() == "ru"
+    General.SetChoice({red .. (ru and "Потренироваться" or "Train first"), red .. (ru and "Сразу к нему" or "Face him")},
+                      red .. (ru and "Сначала прогнать всё в голове? Он не узнает." or "Run through it in my head first? He won't know."))
+    if lastChoice ~= 0 then return false end
+    Event.SetPage("Asgore", 2)
+    Player.CanMove(true)
+    General.SetBattle("Training", "fast", true)
+    return true
+end
+
 local function beginBattle()
+    if offerTraining() then return end
     Event.SetAnimHeader("Player", "CharaFlash")
     General.Wait(6)
     Event.SetAnimHeader("Player", "")
@@ -199,7 +218,8 @@ function EventPage1()
     General.Wait(35)
     speak(russian and {
         "Но я вижу теперь, что всё это значит гораздо больше.",
-        "Ты - пророчество, которое нам некогда обещали. Ты тот, кто освободит Подземелье от монстров.",
+        "Ты - пророчество, которое нам некогда обещали.",
+        "Ты тот, кто освободит Подземелье от монстров.",
         "Раньше я думал, что это я.",
         "Или что «освободить» означает свободу.",
         "Но теперь я вижу, что это означает истребление...",
@@ -209,7 +229,8 @@ function EventPage1()
         "Я прошу простить меня, Тори, за то, что я собираюсь сделать..."
     } or {
         "But now I see how much more this means.",
-        "You are the prophecy we were once promised. The one who will free the Underground of monsters.",
+        "You are the prophecy we were once promised.",
+        "The one who will free the Underground of monsters.",
         "I used to think that would be me.",
         "Or that to free someone meant giving them their freedom.",
         "But now I see it means extermination...",
@@ -217,7 +238,7 @@ function EventPage1()
         "I should have met you at the exit from Snowdin, as I did the other humans.",
         "But I was too caught up in my own misery... and in my regrets...",
         "Forgive me, Tori, for what I'm about to do..."
-    }, {"attentive", "stern", "wistful", "wistful", "shadowed",
+    }, {"attentive", "stern", "stern", "wistful", "wistful", "shadowed",
         "downcast", "stern", "downcast", "downcast"}, true)
     Event.SetAnimHeader("Asgore", "SternCloak")
     General.Wait(30)

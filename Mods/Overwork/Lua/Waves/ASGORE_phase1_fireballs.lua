@@ -118,7 +118,7 @@ function Update()
     if round < #dropPoints and elapsed >= nextDrop and not pointMarker and rainReady then
         round = round + 1
         local point = dropPoints[round]
-        pointMarker = warning(point.x, point.y, 26, 26, 0.375, {1, 0.35, 0.15})
+        pointMarker = warning(point.x, point.y, 26, 26, 0.375, {1, 0.35, 0.15}, 8)
         fallStart = elapsed + settings.pointWarning
         impactAt = fallStart + fallTime
         nextDrop = (settings.counterDelay and elapsed or nextDrop) + settings.dropInterval

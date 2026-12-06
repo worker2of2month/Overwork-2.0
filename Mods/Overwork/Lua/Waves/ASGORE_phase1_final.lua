@@ -10,7 +10,7 @@ P.arena(width, height)
 
 local lockAt, throwAt, pinAt = 1.65, 2.65, 3.28
 local tier = Encounter.attackTier or 5
-local quiet = (Encounter.campaignDifficulty or 3) >= 3
+local quiet = not require("Telegraphs").detailed
 local dropTimes = {8.4, 11.6, 14.8, 17.9, 20.6, 24.0, 27.1}
 if tier <= 2 then
     dropTimes = {8.4, 14.8, 20.6, 27.1}
@@ -196,7 +196,7 @@ local function markDrop()
     -- Lock the landing when the marker appears; leave its full frame on screen.
     local x = math.max(-width/2 + 13, math.min(width/2 - 13, Player.x))
     local y = math.max(-height/2 + 13, math.min(height/2 - 13, Player.y))
-    drop = {age = 0, marker = warning(x, y, 25, 25, 0.36, P.gold)}
+    drop = {age = 0, marker = warning(x, y, 25, 25, 0.36, P.gold, sparkCount)}
 end
 
 local function advanceDrop(dt)

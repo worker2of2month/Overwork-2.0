@@ -53,11 +53,11 @@ local ru = {
         taunt = "Каждый замах трезубца длится на 0,4 сек. дольше.\nВсю волну я получаю лишь треть урона от него."
     },
     rootDescriptions = {
-        mend = "Сразу восстановлю до 8 ОЗ. Смогу повторить\nпосле трёх атак противника.",
+        mend = "Сразу восстановлю до 24 ОЗ. Смогу повторить\nпосле двух атак противника.",
         extinguish = "Собью огонь сейчас. Иначе в начале следующей\nатаки ожог отнимет ещё 2 ОЗ.",
         rime = "На ход защищусь от новых ожогов.\nОгонь отнимет ОЗ, максимум уцелеет.",
         scorch = "Сожгу первый коснувшийся меня корень\nи все корни рядом. Удар пройдёт мимо.",
-        sap = "Если переживу следующую атаку, живица\nвосстановит мне до 12 ОЗ.",
+        sap = "Если переживу следующую атаку, живица\nвосстановит мне до 30 ОЗ.",
         breach = "На ход уберу среднюю полосу корней и расширю\nпроход в кольцах семян. Трезубец пройдёт как обычно.",
         anchor = "Один раз останусь на месте при возврате.\nТрезубец и корни ударят по старой метке.",
         chain = "Первое попадание за ход погасит снаряды на арене.\nЩит выдержит один раз.",
@@ -130,11 +130,11 @@ local en = {
         taunt = "Each trident windup takes 0.4 seconds longer.\nI'll take a third of its damage for the whole wave."
     },
     rootDescriptions = {
-        mend = "I'll restore up to 8 HP right away. I can cast it\nagain after three enemy attacks.",
+        mend = "I'll restore up to 24 HP right away. I can cast it\nagain after two enemy attacks.",
         extinguish = "I'll put the fire out. Otherwise the burn costs\n2 more HP when the next attack begins.",
         rime = "For one wave, flames can't ignite me or lower\nmy max HP. The impact will still hurt.",
         scorch = "The first root to touch me will catch fire.\nI'll pass through and burn away nearby roots.",
-        sap = "If I survive the next attack, the sap\nwill restore up to 12 HP.",
+        sap = "If I survive the next attack, the sap\nwill restore up to 30 HP.",
         breach = "For one wave I'll clear the middle root lane and\nwiden the gaps in seed rings. The trident still strikes.",
         anchor = "I'll resist the first recall this turn. The trident\nand roots will still strike the marked spot.",
         chain = "The first hit this turn will clear the projectiles\non screen. The shield works once.",

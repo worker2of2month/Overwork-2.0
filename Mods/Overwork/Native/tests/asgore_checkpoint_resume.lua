@@ -7,7 +7,8 @@ local restoredFrame
 
 local function checkRestoredState()
     assert(GetCurrentState() == "DEFENDING" and Wave[1].scriptname == "ASGORE_phase1_drag")
-    assert(attackTier == 1 and enemies[1].exhausted and enemies[1].landedHits == 20)
+    -- Hard opens phase 1.5 on tier 2.
+    assert(attackTier == 2 and enemies[1].exhausted and enemies[1].landedHits == 20)
     assert(Player.hp == 37 and Player.maxhp == 85 and Player.atk == 62 and Player.def == 44)
     assert(Player.weapon == (expectedWeapon or "Toy Knife") and Player.armor == "Faded Ribbon" and UI.hatebtn)
     assert(Inventory.ItemCount == 3 and Inventory.GetItem(1) == "Snowman Piece")
@@ -51,8 +52,9 @@ function Update()
     age = age + 1
     local confirm = false
     if state=="ACTIONSELECT" and enemies[1].phaseTwoActive then
-        assert(Inventory.ItemCount == 6 and Inventory.GetItem(1) == "Snowman Piece")
-        for slot = 2, 6 do assert(Inventory.GetItem(slot) == "HATE") end
+        -- Phase two fills the bag with HATE: seven beside the kept Snowman Piece.
+        assert(Inventory.ItemCount == 8 and Inventory.GetItem(1) == "Snowman Piece")
+        for slot = 2, 8 do assert(Inventory.GetItem(slot) == "HATE") end
         assert(sawFinale and sawOutro and UI.actbtn.alpha==0)
         assert(#enemies==2 and phaseTwoHits==0 and phaseTwoRound==1 and phaseTwoPattern=="roots")
         State("DONE")

@@ -164,7 +164,8 @@ function Update()
                         assert(tired[card], "wrong phase 1.5 card")
                         tiredSeen[card] = (tiredSeen[card] or 0) + 1
                         assert(tiredSeen[card] == cycle, "repeated a card before the cycle ended")
-                        assert(attackTier == (hit == 20 and 1 or 2 + cycle))
+                        -- Hard opens phase 1.5 on tier 2 and repeats a tier higher from the second lap.
+                        assert(attackTier == (hit == 20 and 2 or math.min(5, 2 + cycle + (cycle >= 2 and 1 or 0))))
                     end
                 else
                     assert(not tired[name], "phase 1.5 attack in the opening deck")
@@ -172,8 +173,8 @@ function Update()
                     assert(not firstDeck[name], "repeated a card before the deck was exhausted")
                     firstDeck[name], deckSize = true, deckSize + 1
                     local hits = monster.landedHits
-                    local tiers = {1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,5,5,5,5}
-                    assert(attackTier == (tiers[hits] or 1), "wrong first-phase difficulty on hit " .. hits)
+                    -- Hard opens on tier 2 and climbs a tier every three strikes.
+                    assert(attackTier == math.min(5, 2 + hits // 3), "wrong first-phase difficulty on hit " .. hits)
                     if hits == 19 then assert(timingAttack[name] ~= timingAttack[previousName], "same closing challenge twice") end
                     previousName = name
                 end

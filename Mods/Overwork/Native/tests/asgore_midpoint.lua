@@ -76,11 +76,13 @@ end
 
 local function resources()
     assert(phaseTwoHits==15 and phaseTwoRound==18 and phaseTwoSoulsActive)
-    assert(phaseTwoPattern=="echo" and Inventory.ItemCount==5)
-    assert(Player.hp==50 and Player.maxhp==77 and AsgoreMagicCharge()==85)
-    assert(AsgoreMagicOptions(1)[7].cooldown==3 and AsgoreMagicOptions(2)[8].cooldown==2)
+    -- The SOULs topped the bag back up to eight HATE. Heal took the whole bar
+    -- (150) and Mend (30) restored 24 HP with a two-turn cooldown.
+    assert(phaseTwoPattern=="echo" and Inventory.ItemCount==8)
+    assert(Player.hp==66 and Player.maxhp==77 and AsgoreMagicCharge()==30)
+    assert(AsgoreMagicOptions(1)[7].cooldown==3 and AsgoreMagicOptions(2)[8].cooldown==1)
     assert(AsgoreMagicOptions(2)[4].available, "the burn was lost")
-    for i=1,5 do assert(Inventory.GetItem(i)=="HATE") end
+    for i=1,8 do assert(Inventory.GetItem(i)=="HATE") end
 end
 
 local function writeMidpoint()
@@ -140,7 +142,7 @@ local function readMidpoint()
     end
     defend(15,true)
     waitFor("ACTIONSELECT")
-    assert(colors.cyan and colors.orange and phaseTwoHits==15 and Player.hp==48)
+    assert(colors.cyan and colors.orange and phaseTwoHits==15 and Player.hp==64)
     item()
     defend(15,true)
     waitFor("ACTIONSELECT")

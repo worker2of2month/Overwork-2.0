@@ -78,6 +78,18 @@ int main(int argc,char** argv) {
         changeAudioMod(argv[1]);
         enterMapMusic(false,"mus_gameover.ogg");
         run(L,"NewAudio.Play('StaticKeptAudio'); assert(NewAudio.isStopped('StaticKeptAudio') and Audio.IsPlaying)");
+        // The cyan SOUL's own sounds decode, play through the mixer and stay below clipping.
+        run(L,"NewAudio.StopAll(); Audio.Stop()");
+        for(const char* name:{"soul_cyan_on","soul_dash","soul_dash_clear"}) {
+            run(L,("Audio.PlaySound('"+std::string(name)+"',.6)").c_str());
+            auto mix=sample();
+            float peak=0;
+            for(float value:mix) peak=std::max(peak,std::abs(value));
+            check(!silent(mix),"a cyan SOUL sound was silent");
+            check(peak<1.f,"a cyan SOUL sound clipped in the mix");
+            std::cout<<name<<" peak "<<peak<<'\n';
+        }
+        std::cout<<"cyan SOUL sounds mixed\n";
     } catch(const std::exception& e) {
         std::cerr<<e.what()<<'\n';
         status=1;

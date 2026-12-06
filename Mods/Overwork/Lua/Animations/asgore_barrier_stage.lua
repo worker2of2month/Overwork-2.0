@@ -99,7 +99,9 @@ return function(floorY, kingX)
         eyeTints[id] = {tints[i][1] / 255, tints[i][2] / 255, tints[i][3] / 255}
     end
     local eyeSide, flashes, darkAt = 1, {}, nil
-    local darkIn, darkHold, darkOut = 0.06, 0.30, 0.22
+    local darkIn, darkHold, darkOut, darkDepth = 0.06, 0.30, 0.22, 205
+    -- Before a coloured swing he stays a near-black silhouette until he strikes.
+    local swingTells = {still = true, move = true}
     function stage.eyeFlash(kind, sound)
         local offset = headOffset()
         eyeSide = -eyeSide
@@ -111,6 +113,7 @@ return function(floorY, kingX)
         star.SetAnimation(eyeFrames, 0.045)
         flashes[#flashes + 1] = {sprite = star, at = Time.time}
         darkAt = Time.time
+        darkHold, darkDepth = swingTells[kind] and 0.46 or 0.30, swingTells[kind] and 232 or 205
         if sound then Audio.PlaySound(sound, 0.42) end
     end
     local function updateDarkness(now)
@@ -125,7 +128,7 @@ return function(floorY, kingX)
             king.sprite.color32 = {255, 255, 255}
             return
         end
-        local shade = math.floor(255 - 205 * f + 0.5)
+        local shade = math.floor(255 - darkDepth * f + 0.5)
         king.sprite.color32 = {shade, shade, math.min(255, shade + 10)}
     end
 

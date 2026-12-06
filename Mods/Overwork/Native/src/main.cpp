@@ -142,6 +142,9 @@ Options parse(int argc, char** argv) {
                 throw std::runtime_error("--phase must be 1, 1.5, 2 or 2.5");
             opts.debugBattle=true;
         } else if (arg == "--invincible" && opts.battle) opts.invincible=true;
+        // Tests: run an encounter script as the resumed story battle, so a
+        // defeat restarts the battle from its checkpoint.
+        else if (arg == "--resume-battle" && opts.encounter) opts.resumeBattle=true;
         else if (arg == "--frames" && i+1 < argc) {
             std::string_view count(argv[++i]);
             auto result = std::from_chars(count.data(), count.data()+count.size(), opts.frames);
@@ -303,7 +306,14 @@ fs::path sceneFile(const fs::path& mod,const Trip& trip) {
     if(!trip.shop && name.extension()==".lua") return folder/name;
     return folder/(name.u8string()+".lua");
 }
-enum class Navigation { playing, title, restoreSave, quit };
+// retryBattle: the story battle with Asgore was lost; start it again from its
+// checkpoint, exactly as Resume in the menu would, instead of the title screen.
+enum class Navigation { playing, title, restoreSave, quit, retryBattle };
+bool canRetryAsgore(const Options& opt) {
+    if(!(opt.castleBattle || opt.resumeBattle) || opt.debugBattle || opt.previewingAudience()) return false;
+    if(!opt.practicePhase.empty() || !opt.selectedWave.empty()) return false;
+    return asgoreContinuation()==AsgoreContinuation::battle;
+}
 int goToTitle(lua_State* L) {
     *static_cast<Navigation*>(lua_touserdata(L,lua_upvalueindex(1)))=Navigation::title;
     return lua_isyieldable(L)?stopOverworldEvent(L):0;
@@ -483,7 +493,7 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
                 finishOverworldDeath(L);
                 continue;
             }
-            if(!trip.shop && (nav==Navigation::quit || nav==Navigation::title)) {
+            if(!trip.shop && (nav==Navigation::quit || nav==Navigation::title || nav==Navigation::retryBattle)) {
                 exitedDuringBattle=true;
                 break;
             }
@@ -508,8 +518,10 @@ SceneResult run(const Options& opt, Navigation& nav, Traveler* traveler=nullptr)
         updateInput(L,opt.window);
         if((opt.encounter || opt.shop) && deathScreenActive(L)) {
             if(opt.encounter) stepEncounter(L,0);
-            if(stepDeathScreen(L,dt) && !finishBattleRevival(L))
-                nav=traveler && !opt.castleBattle?Navigation::restoreSave:Navigation::title;
+            if(stepDeathScreen(L,dt) && !finishBattleRevival(L)) {
+                if(canRetryAsgore(opt)) nav=Navigation::retryBattle;
+                else nav=traveler && !opt.castleBattle?Navigation::restoreSave:Navigation::title;
+            }
             finishDisplayFrame();
             if(opt.window)showScene(L,opt.mod,opt.defaults,opt.battle,opt.encounter,opt.shop);
             ++frames;
@@ -570,6 +582,10 @@ int application(int argc, char** argv) {
         if (options.window) {
             openDiscord(std::getenv("UTPR_DISCORD_APP_ID"));
             utpr::input::configureJoysticks();
+            // Developer aid: with UTPR_HIDDEN_WINDOW=1 the window renders off screen,
+            // for reviewing attacks with UTPR_CAPTURE_DIR without showing anything.
+            if(const char* hidden=std::getenv("UTPR_HIDDEN_WINDOW"); hidden && *hidden=='1')
+                SetConfigFlags(FLAG_WINDOW_HIDDEN);
             InitWindow(640,480,"UTPRmaster");
             if (!IsWindowReady()) throw std::runtime_error("cannot create game window");
             SetTargetFPS(60);
@@ -578,11 +594,23 @@ int application(int argc, char** argv) {
         applySettings(loadSettings());
         Navigation nav=Navigation::playing;
         bool menu=options.launcher;
-        bool openDebug=false;
+        bool openDebug=false, retry=false;
         std::string error;
+        int framesLeft=options.frames;
         while(true) {
             Options scene=options;
-            if(menu) {
+            if(retry) {
+                // As if Resume had been chosen: the checkpoint decides between
+                // the throne room scene and the battle itself.
+                retry=false;
+                scene.map=scene.resume=scene.resumeEpilogue=scene.enterEpilogue=false;
+                scene.battle=scene.encounter=scene.debugBattle=scene.castleBattle=scene.resumeBattle=false;
+                scene.selectedWave.clear(); scene.practicePhase.clear();
+                scene.audienceDeaths.reset();
+                scene.continueAsgore=true;
+                scene.frames=framesLeft;
+                std::cout << "retrying the battle from its checkpoint\n";
+            } else if(menu) {
                 applySettings(activeSettings());
                 SetWindowTitle("UTPRmaster");
                 auto choice=showLauncher(options.mod,options.defaults,error,openDebug);
@@ -622,11 +650,13 @@ int application(int argc, char** argv) {
             const bool isolatedPreview=scene.debugBattle && (scriptName=="Phase 2 - Ending.lua" || scriptName=="Phase 2 - Six Roots.lua" ||
                                                            scriptName=="Phase 3 - Barrier Preview.lua");
             auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || isolatedPreview || practiceAtBarrier)?suspendRealGlobals():std::function<void()>{};
+            int lastFrames=0;
             try {
                 auto audiencePlayer=scene.continueAsgore?continueAsgore(scene):std::nullopt;
                 if(menu && scene.map && !scene.resume && !scene.resumeEpilogue)
                     scene.mod=overworldModRoot(scene.defaults,overworldMapMod(scene.script.u8string().c_str()));
                 auto result=run(scene,nav,audiencePlayer?&*audiencePlayer:nullptr);
+                lastFrames=result.frames;
                 if(result.victory) {
                     if(scene.window) releaseTextures();
                     closeAudio();
@@ -649,6 +679,11 @@ int application(int argc, char** argv) {
             if(restoreGlobals) restoreGlobals();
             closeAudio();
             if(scene.window)releaseTextures();
+            if(nav==Navigation::retryBattle && (scene.window || framesLeft<0 || framesLeft>lastFrames)) {
+                if(framesLeft>=0) framesLeft-=lastFrames;
+                retry=true;
+                continue;
+            }
             if(nav==Navigation::quit || !scene.window || (!menu && nav!=Navigation::title))break;
             menu=true;
         }

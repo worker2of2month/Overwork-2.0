@@ -19,9 +19,9 @@ struct Item {
 };
 
 inline constexpr Item catalogue[] = {
-    {"HATE", 0, 0, 0, 20, nullptr,
-        "Heals 20 HP. Lowers max HP by 5.", "You let HATE in.",
-        "НЕНАВИСТЬ", "Лечит 20 ОЗ. Снижает максимум ОЗ на 5.", "Ты впускаешь в себя НЕНАВИСТЬ."},
+    {"HATE", 0, 0, 0, 45, nullptr,
+        "Heals 45 HP. Lowers max HP by 5.", "You let HATE in.",
+        "НЕНАВИСТЬ", "Лечит 45 ОЗ. Снижает максимум ОЗ на 5.", "Ты впускаешь в себя НЕНАВИСТЬ."},
     {"Testing Dog", 0, 0, 0, 0, "TestDog",
         "A dog that tests something.\rDon't ask me what, I don't know.", "This dog is testing something.\nI must leave it alone.",
         "Тестовый пёс", "Этот пёс что-то тестирует. Что именно? Без понятия.", "Пёс что-то тестирует.\nЛучше его не трогать."},

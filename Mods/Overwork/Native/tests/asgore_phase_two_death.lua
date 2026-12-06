@@ -11,13 +11,14 @@ function Update()
     local state = GetCurrentState()
     if not checkedBag and state == "ACTIONSELECT" then
         checkedBag = true
-        assert(Inventory.ItemCount == 6 and Inventory.GetItem(1) == "Snowman Piece")
-        for slot = 2, 6 do assert(Inventory.GetItem(slot) == "HATE") end
+        assert(Inventory.ItemCount == 8 and Inventory.GetItem(1) == "Snowman Piece")
+        for slot = 2, 8 do assert(Inventory.GetItem(slot) == "HATE") end
         Player.hp = 30
         local maximum = Player.maxhp
         Inventory.UseItem(2)
-        assert(Player.hp == 50 and Player.maxhp == maximum - 5)
-        assert(Inventory.ItemCount == 5 and Inventory.GetItem(1) == "Snowman Piece")
+        -- HATE heals 45 under the lowered maximum.
+        assert(Player.hp == math.min(75, maximum - 5) and Player.maxhp == maximum - 5)
+        assert(Inventory.ItemCount == 7 and Inventory.GetItem(1) == "Snowman Piece")
     end
     if state ~= previous then previous, age = state, 0 end
     age = age + 1

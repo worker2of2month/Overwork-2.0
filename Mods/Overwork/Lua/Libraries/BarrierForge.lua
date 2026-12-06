@@ -23,6 +23,7 @@ local function clamp(n, a, b) return math.max(a, math.min(b, n)) end
 return function(options)
     local forge = {colors = colors, steel = steel, white = white, art = art, forgeArt = forgeArt, emberArt = emberArt}
     local difficulty = options.difficulty or 3
+    local sparse = not require("Telegraphs").detailed -- the same guides on every difficulty
     local dashFx = require("SoulDashFeedback")()
     local lessons = require("SoulLessons")
     local objects, blades = {}, {}
@@ -35,6 +36,7 @@ return function(options)
     local ward, quenchedUntil = options.spell, -1
     local bait = options.bait
     local wait = coroutine.yield
+    local swing, strokeSide = require("ColoredSwing"), 1
     forge.wait, forge.difficulty, forge.breach = wait, difficulty, options.spell == "breach"
     function forge.now() return time end
     function forge.mode() return mode end
@@ -118,6 +120,8 @@ return function(options)
             rail = clamp(math.floor(Player.y / 42 + 0.5), -1, 1)
         elseif id == "blue" then
             jumpSpeed, parryUntil, parryReady, guardShot = 0, -1, 0, nil
+        elseif id == "cyan" then
+            Audio.PlaySound("soul_cyan_on", 0.55)
         elseif id == "orange" then
             heat = {value = -0.30, x = Player.x, y = Player.y, moving = false, embers = {}}
             for i = 1, 6 do
@@ -172,7 +176,7 @@ return function(options)
             forge.tell("brand", side)
             for j = -1, 1 do
                 local at = x + j * 13
-                if difficulty < 3 then forge.guide(at, 0, 2, 144, lead, white) end
+                if not sparse then forge.guide(at, 0, 2, 144, lead, white) end
                 local p = forge.shape(forgeArt .. "prong_glow0", at, 0, 148, 5, lead, 0.28, "trident", steel)
                 forge.paint(p, "prong", 148 / 32, 1, false, true)
                 p.p.sprite.rotation = 90
@@ -248,7 +252,7 @@ return function(options)
             for lane = -1, 1 do
                 if lane ~= safe then
                     local y = lane * 42
-                    if difficulty < 3 then forge.guide(0, y, 276, 2, lead, colors.purple) end
+                    if not sparse then forge.guide(0, y, 276, 2, lead, colors.purple) end
                     for side = -1, 1, 2 do
                         local tooth = forge.shape(forgeArt .. "prong_glow0", side * 144, y, 145, 12, lead, 0.63, "trident", steel,
                             function(o, t) o.p.MoveTo(side * (143 - 142 * math.min(t / 0.32, 1)), o.y) end)
@@ -271,7 +275,8 @@ return function(options)
         for i = 1, count do
             local side = order[(i - 1) % #order + 1]
             local tempo = count > 1 and (i - 1) / (count - 1) or 0
-            local lead = 0.90 - 0.60 * tempo + (bait and 0.40 or 0)
+            -- Even the last, fastest throw leaves 0.42 s to turn the shield.
+            local lead = 0.90 - 0.48 * tempo + (bait and 0.40 or 0)
             local push = 0.34 - 0.20 * tempo
             local recoil = 0.32 - 0.16 * tempo
             local rest = 0.21 - 0.14 * tempo
@@ -377,10 +382,23 @@ return function(options)
         forge.tell("red")
         local lead = forge.windup(0.70, 1, "fire")
         forge.tell("rain")
+        local interval = ({0.66, 0.58, 0.52})[difficulty]
+        -- Gold ticks on the top rim mark where the next row leaves its opening.
+        local function markGap(r, life)
+            if r > rows then return end
+            local gap = gaps[(r - 1) % #gaps + 1]
+            local half = forge.breach and 42 or 14
+            for _, side in ipairs({-1, 1}) do
+                local tick = forge.guide(-126 + 28 * gap + side * half, 66, 3, 10, life, colors.yellow)
+                tick.previewAlpha, tick.liveAlpha = 0.9, 0.9
+            end
+        end
+        markGap(1, lead)
         wait(lead)
         forge.cast("release", 0, 1)
         local speed = ({150, 175, 200})[difficulty]
         for r = 1, rows do
+            markGap(r + 1, interval)
             local gap = gaps[(r - 1) % #gaps + 1]
             for column = 0, 9 do
                 if math.abs(column - gap) > (forge.breach and 1 or 0) then
@@ -392,18 +410,22 @@ return function(options)
                 end
             end
             Audio.PlaySound("bwoar", 0.18)
-            wait(({0.66, 0.58, 0.52})[difficulty])
+            wait(interval)
         end
         wait(0.9)
     end
 
-    -- As in phase one, his eye flashes cyan (stand still) or orange (keep moving),
-    -- then a stroke fills the whole box. It only lights the rim instead of the box.
+    -- As in phase one: the king sinks into a dark silhouette, his eye flashes
+    -- cyan (stand still) or orange (keep moving), he lifts the trident and his
+    -- swing sweeps a crescent of that colour over the whole box.
     function forge.stroke(still)
+        local kind = still and "still" or "move"
         local teal, amber = {79, 225, 249}, {255, 161, 53}
+        local side = strokeSide
+        strokeSide = -strokeSide
         local stroke = forge.place("px", 0, 0, 0.52, 0.10, nil, "trident")
         stroke.p.sprite.Scale(276, 144)
-        stroke.p.SetVar("barrierStroke", still and "still" or "move")
+        stroke.p.SetVar("barrierStroke", kind)
         stroke.previewAlpha, stroke.liveAlpha = 0, 0
         for _, edge in ipairs({{0, 70.5, 276, 3}, {0, -70.5, 276, 3}, {-136.5, 0, 3, 144}, {136.5, 0, 3, 144}}) do
             local rim = forge.place("px", edge[1], edge[2], 0.52, 0.10)
@@ -411,7 +433,16 @@ return function(options)
             rim.p.sprite.color32 = still and teal or amber
             rim.previewAlpha, rim.liveAlpha = 0, 1
         end
-        forge.tell(still and "still" or "move")
+        -- The swing lands in the frame the stroke goes live.
+        local strike = forge.place("empty", 0, 0, 0.52, 0.2, function(o)
+            if o.struck then return end
+            o.struck = true
+            forge.cast("release", 0, side)
+            swing.strike(kind, side, 0.30)
+        end)
+        strike.previewAlpha, strike.liveAlpha = 0, 0
+        forge.cast("windup", 0.52, side)
+        forge.tell(kind)
         Audio.PlaySound("eyeflash", 0.45)
         wait(0.65)
     end
@@ -619,6 +650,7 @@ return function(options)
         forge.setMode(nil)
         for _, o in ipairs(objects) do if o.p.isactive then o.p.Remove() end end
         objects = {}
+        swing.clear()
     end
     return forge
 end

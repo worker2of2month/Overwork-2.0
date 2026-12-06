@@ -1,7 +1,7 @@
 local P = require "TiredPatterns"
 local Flames = require "RicochetFlames"
 local warningSign = require "FireWarningSign"
-local quiet = (Encounter.campaignDifficulty or 3) >= 3
+local quiet = not require("Telegraphs").detailed
 P.arena(212, 144)
 local spear, carried, notches, legs, sparks
 local tier = P.tier

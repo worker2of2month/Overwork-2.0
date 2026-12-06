@@ -10,7 +10,7 @@ local embers = {strikes .. "ember0", strikes .. "ember1", strikes .. "ember2"}
 return function(warningStyle)
     local volley, shots = {}, {}
     local burner = warningStyle == "burner"
-    local quiet = Encounter and (Encounter.campaignDifficulty or 3) >= 3
+    local quiet = not require("Telegraphs").detailed
 
     function volley.aim(x, y, angle, speed, warning)
         local mark, ray

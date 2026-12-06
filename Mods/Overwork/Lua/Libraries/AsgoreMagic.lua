@@ -1,6 +1,10 @@
 local baseSpells = {"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}
 local rootSpells = {"breach", "anchor", "chain", "extinguish", "rime", "scorch", "sap", "mend"}
-local rootCosts = {breach = 35, anchor = 25, chain = 110, rime = 40, scorch = 45, sap = 35, mend = 25}
+-- Six Roots refills HATE three times faster, so its own spells stay cheap
+-- while the first page costs half as much again (Heal takes the whole bar).
+local rootCosts = {breach = 25, anchor = 15, chain = 75, rime = 30, scorch = 30, sap = 30, mend = 30}
+local phaseTwoBaseCosts = {cleanse = 90, counter = 45, armor = 55, endure = 30, taunt = 30, extinguish = 25, heal = 150}
+local mendHeal, mendCooldown, sapHeal = 24, 2, 30
 local cooldownKeys = {heal = "healCooldown", mend = "mendCooldown"}
 
 return function(initialMaxHP)
@@ -17,6 +21,9 @@ return function(initialMaxHP)
         magic.capacity, magic.phaseGain = 150, 30
         magic.pages[2] = rootSpells
         for id, cost in pairs(rootCosts) do magic.costs[id] = cost end
+        if magic.strongWards then
+            for id, cost in pairs(phaseTwoBaseCosts) do magic.costs[id] = cost end
+        end
     end
 
     function magic.cooldown(id)
@@ -49,8 +56,8 @@ return function(initialMaxHP)
         magic.castThisTurn = true
         magic.charge = magic.charge - magic.costs[id]
         if id == "mend" then
-            Player.Heal(math.min(8, Player.maxhp - Player.hp))
-            magic.mendCooldown = 3
+            Player.Heal(math.min(mendHeal, Player.maxhp - Player.hp))
+            magic.mendCooldown = mendCooldown
         elseif rootCosts[id] then
             magic.rootSpell = id
         elseif id == "cleanse" then
@@ -105,7 +112,7 @@ return function(initialMaxHP)
         local counter = completed and magic.counter
         if completed then
             if magic.rootSpell == "sap" and Player.hp > 0 and Player.hp < Player.maxhp then
-                Player.Heal(math.min(12, Player.maxhp - Player.hp))
+                Player.Heal(math.min(magic.strongWards and sapHeal or 12, Player.maxhp - Player.hp))
             end
             magic.healCooldown = math.max(0, magic.healCooldown - 1)
             magic.mendCooldown = math.max(0, magic.mendCooldown - 1)

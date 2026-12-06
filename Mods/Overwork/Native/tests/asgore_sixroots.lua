@@ -813,6 +813,8 @@ local replay = coroutine.create(function()
             local baseSpells, rootSpells = AsgoreMagicOptions(1), AsgoreMagicOptions(2)
             local spell
             if hit == winningHits and baseSpells[3].available then spell = "armor"
+            -- Armor cuts every hit to a third for six turns: keep it up whenever it lapses.
+            elseif baseSpells[3].available then spell = "armor"
             -- Fire and roots wear down max HP, and Heal is the spell that restores it.
             elseif (Player.hp <= Player.maxhp / 2 or Player.maxhp <= 80) and baseSpells[7].available then spell = "heal"
             elseif Player.hp <= Player.maxhp - 8 and rootSpells[8].available then spell = "mend"

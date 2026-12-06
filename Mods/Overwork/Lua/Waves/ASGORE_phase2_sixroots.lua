@@ -19,12 +19,21 @@ local round = Encounter.phaseTwoRound
 local extraSpearWarning = taunted and 0.40 or 0
 local maxTier = Encounter.campaignMaxTier or 5
 local difficulty = Encounter.campaignDifficulty or 3
+-- See Libraries/Telegraphs.lua: the same warnings on every difficulty.
+local sparseWarnings = not require("Telegraphs").detailed
 local balance = ({
     {hedgeSpeed = 0.80, extraGap = 27, damageScale = 0.60},
     {hedgeSpeed = 0.90, extraGap = 18, damageScale = 0.80},
     {hedgeSpeed = 1.00, extraGap = 0,  damageScale = 1.15}
 })[difficulty]
-local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and math.ceil(round / 4) or Encounter.attackTier or 1)
+-- The duets harden every three rounds on Normal and Hard; Hard starts a tier up,
+-- as in the first phase. Easy keeps a tier for four rounds.
+local function roundTier(r)
+    if difficulty == 1 then return math.ceil(r / 4) end
+    if difficulty == 2 then return 1 + math.floor(r / 3) end
+    return 1 + math.ceil(r / 3)
+end
+local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and roundTier(round) or Encounter.attackTier or 1)
 local reprise = (round or 1) > 10
 -- Phase 2.5 runs its attack clock slower. Warnings, flights and gaps stretch
 -- together, so each duet keeps its shape at a calmer speed. The actors'
@@ -107,6 +116,26 @@ end
 local spearBeats = {}
 local function spearBeat(at, action, style, seconds)
     spearBeats[#spearBeats+1] = {at=at, action=action, style=style, seconds=(seconds or 0) / tempo}
+end
+
+-- The first phase's coloured swing (Libraries/ColoredSwing.lua). The king
+-- darkens and his eye flashes the colour; after lead he strikes and the
+-- crescent stays over the box for hold. The caller places the collision.
+local coloredSwing = require "ColoredSwing"
+local swingSide = 1
+local function swing(kind, lead, hold)
+    local side = swingSide
+    swingSide = -swingSide
+    Encounter.Call("PhaseTwoCue", {kind == "move" and "silhouetteMove" or "silhouetteStill", (lead + hold) / tempo})
+    Encounter.Call("PhaseTwoSpear", {"windup", lead / tempo, "drive"})
+    spearBeat(clock + lead, "release", "drive")
+    local strike = place("empty", 0, 0, lead, math.max(hold, 0.2), function(o)
+        if o.struck then return end
+        o.struck = true
+        coloredSwing.strike(kind, side, hold / tempo)
+    end)
+    strike.previewAlpha, strike.liveAlpha = 0, 0
+    Audio.PlaySound("eyeflash", 0.42)
 end
 local function spearWindup(delay, style)
     delay = delay + extraSpearWarning
@@ -598,7 +627,7 @@ local function emberFan(side)
     local x,y=side*126,58
     local aim=math.atan(Player.y-y,Player.x-x)
     cue("fist",0.75)
-    if difficulty >= 3 then
+    if sparseWarnings then
         fireEntry(x, y, 0.75)
         -- Faint embers on the outer and centre rays show the spread without the full fan.
         for i=-2,2,2 do
@@ -630,8 +659,8 @@ end
 
 local function scatterFire(o)
     for dir = -1, 1, 2 do
-        -- A short translucent flash at the landing point before the sparks fly.
-        local ember = shot("strikes/ember0", o.x + dir*10, -65, dir*125, 31, 0.12, 1.42, "fire")
+        -- A translucent flash at the landing point before the sparks fly.
+        local ember = shot("strikes/ember0", o.x + dir*10, -65, dir*125, 31, 0.30, 1.42, "fire")
         ember.p.sprite.SetAnimation(fireFrames, 0.12)
     end
     Audio.PlaySound("blink", 0.23)
@@ -654,7 +683,7 @@ local function hangingFire(lanes)
             group[#group + 1] = p
         end
         groups[i] = group
-        if difficulty >= 3 then
+        if sparseWarnings then
             group.warning = fireEntry(x, 65, math.huge)
         else
             line(x, false, (4 - i) * 0.53 + 1.05 + (i - 1) * 0.42)
@@ -683,9 +712,11 @@ end
 
 local withSouls = Encounter.phaseTwoSoulsActive == true
 local attacks = withSouls and require("PhaseTwoDuets") or require("PhaseTwoOpening")
-local damage = {trident = 16, root = 10, recovery = 0.85}
+-- Recovery after a hit stays close to the first phase's, so a careless
+-- dodge through a crowded duet costs more than one hit.
+local damage = {trident = 18, root = 12, recovery = 0.65}
 if Encounter.phaseTwoFinalDefense or not withSouls then
-    damage = {trident = 18, root = 16, recovery = 0.54}
+    damage = {trident = 18, root = 16, recovery = 0.48}
 end
 local moves = {
     maxTier = maxTier,
@@ -696,7 +727,7 @@ local moves = {
     ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = pattern == "bloom" and fireBloom or bloom, returning = returning, bud = bud,
     mark = saveMark, recall = recall, footprint = footprint, retrace = retrace, vents = vents, fire = hangingFire,
     scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan,
-    tempo = tempo
+    swing = swing, tempo = tempo
 }
 local kingFirst = Encounter.phaseTwoTarget == "flower"
 local secondLap = Encounter.phaseTwoRepeat
@@ -910,6 +941,7 @@ end
 
 function EndingWave()
     Encounter.phaseTwoClearSoulWave = nil
+    coloredSwing.clear()
     finishLesson()
     if souls then souls.cleanup() end
     if blueAttack then

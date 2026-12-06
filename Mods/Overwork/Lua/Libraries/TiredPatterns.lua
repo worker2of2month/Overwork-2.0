@@ -77,15 +77,17 @@ function M.clear()
 end
 
 -- Begin each round once. Crossing a cue still fires it on a slow frame.
+-- The duration may be a function of the round, read after begin(round).
 function M.play(rounds, duration, begin, tick)
-    local round, elapsed = 0, duration
+    local round, elapsed, limit = 0, 0, 0
     return function()
-        if elapsed >= duration then
+        if elapsed >= limit then
             M.clear()
             round = round + 1
             if round > rounds then EndWave(); return end
             elapsed = 0
             begin(round)
+            limit = type(duration) == "function" and duration(round) or duration
         end
         local previous = elapsed
         elapsed = elapsed + Time.dt

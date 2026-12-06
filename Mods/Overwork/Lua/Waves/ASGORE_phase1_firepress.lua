@@ -3,6 +3,7 @@ local crossfire = require("ForgeVolley")()
 P.arena(216, 152)
 
 local difficulty = Encounter.campaignDifficulty or 3
+local sparse = not require("Telegraphs").detailed -- see Libraries/Telegraphs.lua
 local halfGap = 34 - 2 * P.tier
 local windup = 1.24 - 0.08 * P.tier
 local close = 0.72 - 0.05 * P.tier
@@ -33,7 +34,7 @@ local function begin(round)
     -- On harder settings the closed jaws travel together, carrying the safe slot across.
     shift = P.tier >= 3 and -sign * (16 + 6 * (P.tier - 3)) or 0
     jaws = {}
-    local guideSpan = difficulty == 3 and 36 or span
+    local guideSpan = sparse and 36 or span
     for _, side in ipairs({-1, 1}) do
         local edge = center + side * halfGap
         -- Both jaw textures fill the original 216 x 152 rectangular hitbox.
@@ -97,7 +98,7 @@ local function tick(round, t, previous)
         -- Follow the gap with a pair of arrows at the rim, clear of the soul.
         local rim = (i == 1 and -1 or 1) * (span / 2 - 9)
         arrow.MoveTo(vertical and rim or center + travel, vertical and center + travel or rim)
-        arrow.sprite.alpha = (difficulty >= 3 and 0.45 or 1) *
+        arrow.sprite.alpha = (sparse and 0.45 or 1) *
             P.ease((t - windup) / close) * (1 - P.ease((t - windup - close - hold) / 0.12))
     end
 end

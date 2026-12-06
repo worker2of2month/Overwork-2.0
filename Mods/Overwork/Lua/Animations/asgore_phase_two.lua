@@ -157,9 +157,48 @@ return function(saveCheckpoint)
         flower.Scale(scale,scale)
         flower.MoveToAbs(x,y)
     end
+    -- Before a coloured swing the king sinks into a silhouette and a star
+    -- flashes in his eye, as in the first phase (Libraries/ColoredSwing.lua).
+    local bodyTint={255,255,255}
+    local darkAt,darkFor
+    local eyeFlashes={}
+    local eyeFrames={"asgore_phase1/attack/normal_eyeflash1","asgore_phase1/attack/normal_eyeflash2",
+        "asgore_phase1/attack/normal_eyeflash3","asgore_phase1/attack/normal_eyeflash3",
+        "asgore_phase1/attack/normal_eyeflash4","asgore_phase1/attack/normal_eyeflash5","empty"}
+    local eyeTints={still={0.25,1.0,1.0},move={1.0,0.65,0.0}}
+    local eyeSide=1
+    local function flashEye(kind)
+        eyeSide=-eyeSide
+        local star=CreateSprite(eyeFrames[1],"Top")
+        star.Scale(1.5,1.5)
+        star.color=eyeTints[kind] or eyeTints.still
+        star.MoveTo(173+(eyeSide<0 and 176 or 188),232+171)
+        star.loopmode="ONESHOTEMPTY"
+        star.SetAnimation(eyeFrames,0.045)
+        eyeFlashes[#eyeFlashes+1]={sprite=star,at=Time.time}
+    end
+    local function applyDarkness(now)
+        for i=#eyeFlashes,1,-1 do
+            local flash=eyeFlashes[i]
+            if now-flash.at>0.5 then
+                if flash.sprite.isactive then flash.sprite.Remove() end
+                table.remove(eyeFlashes,i)
+            end
+        end
+        local f=0
+        if darkAt then
+            local t=now-darkAt
+            if t<0.06 then f=t/0.06 elseif t<darkFor then f=1 else f=1-(t-darkFor)/0.22 end
+            if f<=0 then darkAt,f=nil,0 end
+        end
+        local keep=1-0.9*f
+        body.color32={math.floor(bodyTint[1]*keep+0.5),math.floor(bodyTint[2]*keep+0.5),
+                      math.min(255,math.floor(bodyTint[3]*keep+0.5)+math.floor(10*f))}
+    end
     local function tint(active)
         local light,shadow={255,255,255},{146,130,158}
-        body.color32=active=="flower" and shadow or light
+        bodyTint=active=="flower" and shadow or light
+        body.color32=bodyTint
         flower.color32=active=="king" and shadow or light
         faceLayer.color32=flower.color32
     end
@@ -338,6 +377,9 @@ return function(saveCheckpoint)
             tint(nil)
         elseif action=="king" or action=="flower" then
             tint(action)
+        elseif action=="silhouetteStill" or action=="silhouetteMove" then
+            darkAt,darkFor=now,math.max(0.3,(seconds or 0.8)-0.1)
+            flashEye(action=="silhouetteMove" and "move" or "still")
         elseif action=="fist" then
             tint("king")
             cast,castAt,castDuration=action,now,math.max(0.14,math.min(0.42,(seconds or 2)*0.22))
@@ -816,6 +858,7 @@ return function(saveCheckpoint)
             if body.spritename~=celName then body.Set(celName) end
             -- The wide drive cels pad the standing character by 56 source pixels on the left.
             body.MoveTo(bluePose and 61 or 173,232)
+            applyDarkness(now)
             updateFlower(now)
         end
     end

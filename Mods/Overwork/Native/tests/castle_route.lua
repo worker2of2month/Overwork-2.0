@@ -1,4 +1,6 @@
 local runtime = getmetatable(_ENV).__index
+-- This route checks the audience itself; the training offer has its own test.
+SetAlMightyGlobal("Overwork.Training.Asked", true)
 
 local function driveChest()
     local restored = GetRealGlobal("ChestTest.Prepared")

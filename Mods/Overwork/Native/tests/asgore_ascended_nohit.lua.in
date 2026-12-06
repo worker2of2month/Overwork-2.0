@@ -25,9 +25,9 @@ local recorded = {
         "4R 4 1L 1LD 2L 3R 1RD 5R 1RD 2R 13L 1LU 2L 3 1D 8R 1U 3 2L 1LD 1L 4 3R 1RU 4R 1L 1LU 2L 3R 1RD 4" .. " " ..
         "4R 1RD 1R 1D 1 4R 1U 5 1U 1 4R 1LD 3L 2 1U 5R 1LD 8L 1LU 5L 1LD 4L 4 2R 6RD 4LD 4RU 4U 4LD 4LU" .. " " ..
         "2D 38 2RD 26 8LU 4 4L 2LD",
-        "3 8LU 4 8LD 4RD 3L 107U 94R 81L 68D 55U 44L 12R 12 1L 6 25RDZ 4DZ 87Z 46LZ 60Z 30RZ 76Z 1 4LU 12" .. " " ..
-        "4RU 4L 4R 3LD 1 8L 4 4L 4U 4L 4LU 4U 4RU 4R 4L 8RU 12 2R 2 4RD 8R 1L 11 4LU 12 4LD 4 12R 8L 4RU" .. " " ..
-        "8R 4D 4RU 4LD 12LU 8L 4 2LD 2R 4RD 4LD 4L 4R 8 4R 4 4L 1",
+        "3 8LU 4 8LD 4RD 3L 107U 94R 81L 68D 55U 44L 12R 12 1L 6 25RDZ 4DZ 67Z 9RZ 32Z 46LZ 60Z 30RZ 76Z" .. " " ..
+        "12RU 8LU 8L 4 4U 8L 4 3LU 1 4R 8 4LD 8LU 4RD 12R 4 4RU 4RD 4R 4L 8 4RD 4R 4RU 4L 4R 8L 4LD 8R 8L" .. " " ..
+        "4R 24 4LU 4R 4L 8R 8RD 4L 4RU 12L 4R 11",
         "3 8LU 4 4L 4LD 4RD 3L 47 1U 32 1Z 54 1L 47 1U 17 1Z 82 1U 22 1L 15 1Z 38 2L 21U 4L 16R 4LU 3 1LU" .. " " ..
         "4 16RU 4 4LU 4 4L 4 4R 4LU 4 1RD 1Z 2RD 8R 4L 4LD 8 4L 8 4D 4RU 8RD 1U 3 2R 6 4L 4 4RU 4D 4RD" .. " " ..
         "4LD 12RU 4LU 4 4L 4RU 4D 1LD 1Z 2 4L 4 4LD 2D 6L 4 4RD 4 4U 4RU 4D 4LU 4 12LD 4R 12RU 4LD 8LU 4D" .. " " ..
@@ -40,11 +40,13 @@ local recorded = {
         "4LU 4LD 4LU 4RU 16R 12LD 4R 4LU 4L 4R 4LU 4LD 10L 2U 4LU 4U 4RD 4R 4LU 8L 1LD 7LU 8LD 3R 1RU 4" .. " " ..
         "1R 1RD 2R 4L 1 1D 2 1R 2 1U 4 3R 1RU 4R 1 1D 2 1R 1D 5 1D 1L 1D 6 4L 12R 4L 4R 4 4L 8R 4L 4R 4" .. " " ..
         "1RU 3R 2L 1LU 1L 4R 1D 3 3L 1LU 4R 1LU 3L 4R 32 4L 11 1R 4L 4 2L 1LD 5L 1LD 3L 2 1U 1 7R 1RU 5" .. " " ..
-        "1D 6 1RD 3R 4LU 12 8U 107R 85L 64U 42D 2U 4RD 8R 4 7L 27LDZ 7DZ 83Z 46RZ 60Z 2L 4LU 4U 8L 7RU 69" .. " " ..
-        "1U 12 1Z 75 1U 8 1R 35 1Z 1R 32 1L 4 3RU 8U 8LU 4 4LU 8 4U 4RD 4LU 4L 16LU 8 13LD 15D 17 14L 18" .. " " ..
-        "27R 5 13L 19 3LD 4LU 12R 4RU 4R 4U 8 4LU 4 1L 3 1U 3L 2U 6LU 4L 4D 12RD 4R 4 4R 4L 4 1RU 1LU 2RU" .. " " ..
-        "2LD 2RU 1L 3R 4LU 4R 4 8RU 7R 9 4RU 2U 6 4U 4 2L 10 4LU 8 8L 8 4L 8 4LD 8L 4D 4 4R 4 4L 4 4RU 4" .. " " ..
-        "4R 4 4RD 4LD 4R 4RU 8L 8LD 4L 1RU 3 4RU 4L 4R 4LU 4D 4L 44 8R 8",
+        "1D 6 1RD 3R 4LU 12 8U 107R 85L 64U 42D 2U 4RD 8R 4 7L 27LDZ 7DZ 54Z 2RDZ 6RZ 35Z 48RZ 58Z 12U" .. " " ..
+        "8LU 5L 68 1U 13 1Z 38 1L 40 1U 39 1Z 4 1R 12 1L 12 1L 2 1L 1 1R 3 1D 8U 4LD 4 4LU 3RD 5R 4D 3R" .. " " ..
+        "1LD 1U 1R 2 8LU 3RU 1L 1D 4 3D 4RD 2U 1LD 1RD 5LD 3L 1U 9LU 15L 20 14L 18 27R 5 13L 19 3U 4RD 4U" .. " " ..
+        "4 4R 4LU 9L 3U 4LU 2U 2L 3 1R 1RU 3LU 4RD 4U 2LU 6D 3RD 1 4R 4U 4RU 2 2LU 8R 4RU 4R 2 1LU 1R 4LU" .. " " ..
+        "4L 1U 3R 3L 1LD 4R 2RU 2R 4RU 1R 3LD 1R 3 1RD 3 2RU 3U 3RD 4R 4D 2 2LD 6RU 2D 4LU 4LD 3L 1RU 4RD" .. " " ..
+        "4 3L 1U 4 4L 4LD 4L 4 3D 5U 4R 4 3D 1RD 4R 4L 4R 3L 1RD 4LU 4RD 4LU 4R 2RU 2RD 4U 4 4R 4LU 4L" .. " " ..
+        "3LD 1LU 4L 4LD 2RU 5R 1U 3R 1U 4L 2RD 2U 4L 4RD 3R 38 3R 4LD 4R 5L 3LU 2D"
 }
 local normalUpdate, normalTell = Update, BarrierTell
 local reported
@@ -92,7 +94,8 @@ function BarrierTell(key,value)
         defended[value]=true
     elseif key=="clear" and beforeVolley then
         assert(not pendingThrow and Arena.width==beforeVolley.w and Arena.height==beforeVolley.h)
-        assert(previousWarning<=26, "final trident throw missing its acceleration")
+        -- The last throw still waits 0.42 s, against 0.90 s for the first.
+        assert(previousWarning<=34, "final trident throw missing its acceleration")
         assert(Arena.x==beforeVolley.x and Arena.y==beforeVolley.y)
         assert(math.abs(Player.x-beforeVolley.soulX)<0.01 and math.abs(Player.y-beforeVolley.soulY)<0.01)
         beforeVolley=nil

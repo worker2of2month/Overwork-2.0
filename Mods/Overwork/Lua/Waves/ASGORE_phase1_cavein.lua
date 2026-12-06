@@ -6,26 +6,42 @@ P.arena(216, 144)
 local rocks, dust, side, checkedPass
 local fires = {}
 local tier = P.tier
-local quiet = (Encounter.campaignDifficulty or 3) >= 3
+local quiet = not require("Telegraphs").detailed
 local sweepAt = ({2.40, 2.40, 2.23, 2.14, 2.06})[tier]
 local duration = ({0.96, 0.96, 0.86, 0.80, 0.72})[tier]
 local rest = ({1.02, 1.02, 0.95, 0.90, 0.84})[tier]
 local sweeps = ({1, 2, 2, 3, 3})[tier]
-local endSweep = sweepAt + (sweeps - 1) * (duration + rest) + duration
 
 local windup, downstroke, hold, recovery = 0.60, 0.09, 0.12, 0.25
 local throwSpeed = ({400, 440, 480, 530, 580})[tier]
-local lockLead = ({windup, windup, windup, 0.48, 0.36})[tier]
+-- A column throw never lands with a fire front. From tier 3 it pins the heart
+-- between fronts: the column appears where the heart stands, follows it only
+-- briefly and the shaft has left the box before the next front starts.
+local lockLead = ({windup, windup, windup, 0.55, 0.50})[tier]
+local pinScale, pinRest = 0.80, 0.45
+local function pinned(pass) return tier >= 3 and pass > 0 end
+local launches = {}
+do
+    local at = sweepAt
+    for pass = 0, sweeps - 1 do
+        if pass > 0 then at = at + duration + rest + (pinned(pass) and pinRest or 0) end
+        launches[pass] = at
+    end
+end
+local endSweep = launches[sweeps - 1] + duration
+-- Replays and tests read the schedule instead of copying it.
+caveinTimeline = {launches = launches, duration = duration, rest = rest, pinRest = pinRest,
+                  windup = windup, roundLength = endSweep + 0.48}
 local guide, sign, shot, shotAt, shotDirection, shotVertical
 
-local function strike(t, prev, impact, direction, pass)
+-- The opening throw aims at the heart; throws with a front aim between rocks.
+local function strike(t, prev, impact, direction, vertical, atHeart)
     local age = t - impact
     if age < -windup then return end
     if age >= hold + recovery then
         if prev - impact < hold + recovery then Encounter.Call("SetAsgorePlantedTrident") end
         return
     end
-    local vertical = pass ~= nil and (tier == 5 or (tier >= 3 and pass > 0))
     if vertical and prev < impact - lockLead then
         -- Follow the soul briefly, then leave the column fixed through release.
         guide.MoveTo(Player.x, 0)
@@ -33,11 +49,12 @@ local function strike(t, prev, impact, direction, pass)
     end
     if prev < impact - windup then
         if vertical then
-            guide.sprite.Scale(Arena.currentheight / 200, 0.48)
+            -- The head spans 41 of the sprite's 94 rows; mark it with a little margin.
+            guide.sprite.Scale(Arena.currentheight / 200, pinScale * 0.5)
             guide.sprite.rotation = 90
         else
             local y = math.max(-58, math.min(58, Player.y))
-            if pass ~= nil then
+            if not atHeart then
                 local outerY = math.min(rocks[1].y, rocks[2].y)
                 if Player.y >= rocks[3].y then outerY = math.max(rocks[1].y, rocks[2].y) end
                 y = (outerY + rocks[3].y) / 2
@@ -66,7 +83,7 @@ local function strike(t, prev, impact, direction, pass)
         shotAt, shotDirection, shotVertical = impact, direction, vertical
         if vertical then
             shot = P.trident(guide.x, -direction * (Arena.currentheight / 2 + 2))
-            shot.sprite.Scale(0.94, 0.94)
+            shot.sprite.Scale(pinScale, pinScale)
             shot.sprite.rotation = 90 * direction
         else
             shot = P.trident(-direction * (Arena.currentwidth / 2 + 2), guide.y)
@@ -113,6 +130,7 @@ local function begin(round)
     sign = P.piece(quiet and "warning/warning_exclamation" or P.art .. "throw_entry", 0, 0)
     if quiet then warningSign(sign.sprite, 0.34) end
     guide.sprite.alpha, sign.sprite.alpha = 0, 0
+    caveinTimeline.rocks, caveinTimeline.side = rocks, side
 end
 
 -- Falling rocks shed a fan toward the far rim. Between fronts the shorter
@@ -146,6 +164,7 @@ local function shelterRock(x, y, direction)
 end
 
 local function tick(round, t, prev)
+    caveinTimeline.t, caveinTimeline.round = t, round
     for _, fleck in ipairs(dust) do
         local rock = rocks[fleck.rock]
         fleck.p.sprite.alpha = t < rock.at and 0.68 or 0
@@ -180,9 +199,13 @@ local function tick(round, t, prev)
         end
     end
     -- Flip the preview as the previous front exits, so cover is readable during the rest.
-    local pass = math.max(0, math.min(sweeps - 1, math.floor((t - sweepAt + rest) / (duration + rest))))
+    local pass = 0
+    for k = 1, sweeps - 1 do
+        if t >= launches[k - 1] + duration then pass = k end
+    end
     local direction = pass % 2 == 1 and -side or side
-    local launch = sweepAt + pass * (duration + rest)
+    local launch = launches[pass]
+    local exit = pass > 0 and launches[pass - 1] + duration
     if pass > 0 and prev < launch - rest and t >= launch - rest then
         shedChips(rocks[1 + (pass - 1) % 2], true)
     end
@@ -213,10 +236,12 @@ local function tick(round, t, prev)
         p.sprite.alpha = sweep and (shelterRock(front, y, direction) and 0 or 1) or
             (t >= launch - 0.85 and 0.58 or 0)
     end
-    if t >= launch - windup then
-        strike(t, prev, launch, direction, pass)
+    if pinned(pass) then
+        if t < launch then strike(t, prev, exit + windup, direction, true) end
+    elseif t >= launch - windup then
+        strike(t, prev, launch, direction, false)
     else
-        strike(t, prev, rocks[1].at, -side)
+        strike(t, prev, rocks[1].at, -side, false, true)
     end
     if shot then
         local edge = (shotVertical and Arena.currentheight or Arena.currentwidth) / 2

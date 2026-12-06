@@ -257,6 +257,9 @@ if(BUILD_TESTING)
     add_test(NAME asgore_soul_lessons COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_soul_lessons.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 6000)
     set_tests_properties(asgore_soul_lessons PROPERTIES PASS_REGULAR_EXPRESSION "Chara explained the orange and cyan SOULs once")
+    add_test(NAME asgore_training COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_training.lua"
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 40000)
+    set_tests_properties(asgore_training PROPERTIES PASS_REGULAR_EXPRESSION "training taught 10 lessons and every SOUL")
     add_test(NAME asgore_blue_parry COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_blue_parry.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 4500)
     set_tests_properties(asgore_blue_parry PROPERTIES PASS_REGULAR_EXPRESSION "verified blue parry, recoil, missed input and both cleanups")
@@ -335,6 +338,8 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_debug_vulnerable PROPERTIES PASS_REGULAR_EXPRESSION "verified debug phase[ \t]+1.5[ \t]+false")
     add_test(NAME asgore_checkpoint COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_checkpoint.cmake)
+    add_test(NAME asgore_death_retry COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+        "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_death_retry.cmake)
     add_test(NAME asgore_saved_spell COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_saved_spell.cmake)
     add_test(NAME asgore_counter_turns COMMAND ${CMAKE_COMMAND} -DCOUNTER_TURNS=ON -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
@@ -601,6 +606,11 @@ if(BUILD_TESTING)
             -DMAP_FILE=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets/test4.map -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}
             "-DGAME_ROOT=${utpr_game_root}" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/npc/mk_replay.cmake)
         set_tests_properties(mk_bridge PROPERTIES SKIP_REGULAR_EXPRESSION "Install the overworld assets")
+    endif()
+    if(EXISTS "${utpr_game_root}/../ow-assets/throne_room.map")
+        add_test(NAME training_offer COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
+            "-DGAME_DEFAULT=${utpr_game_root}/Default" "-DASSETS=$<TARGET_FILE_DIR:UTPRmaster>/ow-assets"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/training_offer.cmake)
     endif()
     if(EXISTS "${utpr_game_root}/../ow-assets/last_corridor.map")
         add_test(NAME castle_audience_and_retry COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>

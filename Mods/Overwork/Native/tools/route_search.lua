@@ -24,6 +24,9 @@ local keysOrder = {"L", "R", "U", "D", "Z"}
 local keyNames = {L="Left", R="Right", U="Up", D="Down", Z="Confirm"}
 local nativeEnd = EndWave
 local startingHP = Player.hp
+-- First-fight waves move the box relative to where it stands, so every attempt
+-- has to start from the same box as a fresh defense.
+local homeArena = {x = Arena.x, y = Arena.y, width = Arena.width, height = Arena.height}
 -- Replays test dodging only; Chara's explanations would pause the attack.
 require("SoulLessons").skipAll()
 
@@ -127,6 +130,9 @@ local function startWave()
     Player.Hurt(0, 0)
     Player.hp = startingHP
     if phaseOne then
+        -- A defense starts with the heart in the middle; first-fight waves do not move it there.
+        Arena.MoveToAndResize(homeArena.x, homeArena.y, homeArena.width, homeArena.height, false, true)
+        Player.MoveTo(0, 0, true)
         -- The first-fight replays reseed 42 just before each practice wave (seed 1 for tridentswing).
         math.randomseed(cfg.attack == "tridentswing" and 1 or 42)
         Encounter = {attackTier = cfg.tier, campaignDifficulty = cfg.difficulty or 3,
@@ -145,6 +151,9 @@ local function startWave()
         dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase2_sixroots.lua")
     end
     waveUpdate, waveCleanup = Update, EndingWave
+    -- A practice wave in the encounter has already advanced once when the replay
+    -- reads its first input; match that, or heart-aimed shots land a frame apart.
+    if phaseOne then waveUpdate() end
     local hit = OnHit
     OnHit = function(p)
         for _, item in ipairs(tracked) do
@@ -473,6 +482,23 @@ local function policy()
             return keys
         end
     end
+    -- cfg.guide(frame) may return a point to drift towards while dodging,
+    -- for waves whose safe spot the bot cannot read from the field alone.
+    local tx, ty = nil, nil
+    if cfg.guide then tx, ty = cfg.guide(frameCounter) end
+    if tx then
+        local bestScore, keys = -math.huge, ""
+        for x = -1, 1 do
+            for y = -1, 1 do
+                local step = Player.speed * 0.25
+                local nx, ny = Player.x + x * step, Player.y + y * step
+                local score = scoreMove(x, y, obstacles) + noise()
+                    - math.sqrt((nx - tx) ^ 2 + (ny - (ty or Player.y)) ^ 2) * (cfg.guideWeight or 4)
+                if score > bestScore then bestScore, keys = score, keysFor(x, y) end
+            end
+        end
+        return keys
+    end
     local mode = soul
     if barrier then mode = BarrierMode end
     if barrier and not mode then
@@ -609,6 +635,21 @@ function Harness()
     if Player.hp < startingHP or Player.isHurting then
         fail(frameCounter)
         return
+    end
+    -- cfg.margin: a route that grazes a live hazard by fewer pixels than this
+    -- counts as hit. The encounter checks contact a frame apart from battle
+    -- mode, so a tight graze recorded here can land in the real fight.
+    if cfg.margin then
+        observe()
+        for _, b in ipairs(field()) do
+            if b.live then
+                local _, distance = clearance(Player.x, Player.y, 0, {b})
+                if distance < cfg.margin * cfg.margin then
+                    fail(frameCounter)
+                    return
+                end
+            end
+        end
     end
     if done then
         local route = compress(trial)

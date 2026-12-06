@@ -30,7 +30,7 @@ function Update()
         current = wave
         assert(wave.scriptname == name)
         local create = wave.CreateProjectile
-        local ringMarker = campaignDifficulty >= 3 and "warning/warning_exclamation" or "asgore_phase2/strikes/ember0"
+        local ringMarker = "asgore_phase2/strikes/ember0" -- every difficulty shows the ember (Libraries/Telegraphs.lua)
         wave.CreateProjectile = function(image, x, y, ...)
             local p = create(image, x, y, ...)
             if image == "asgore_phase1/attack/forge/wheel_axle" or (name == "ASGORE_phase1_starburst" and image == "asgore_phase1/attack/forge/volley_cinder0") then

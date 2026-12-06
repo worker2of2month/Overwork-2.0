@@ -13,8 +13,9 @@ local makeVolley = require "ForgeVolley"
 local volleys = {}
 local samples = {}
 local function sampleStyle(difficulty, style)
-    local burner = style == 2 and difficulty <= 2
-    local quiet = difficulty >= 3
+    -- Every difficulty shows the same warning (Libraries/Telegraphs.lua).
+    local burner = style == 2
+    local quiet = false
     local volley = makeVolley(style == 2 and "burner" or nil)
     volleys[#volleys + 1] = volley
     for _, angle in ipairs({0, 90, 180, -90, 53, 107, -71, -124}) do

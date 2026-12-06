@@ -2,6 +2,7 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, choose, finish = Update, EnemyDialogueEnding, DefenseEnding
 local tier, frames = 1, 0
 local leaveCoverAt = {4.2, 5.55, 5.1, 5.54, 5.18}
+local caveTridents
 local minX, maxX, minY, maxY, baseY, startX, lastX
 local observed = {}
 local volleys
@@ -80,6 +81,20 @@ function Update()
                 return p
             end
         end
+        if wave.scriptname == "ASGORE_phase1_cavein" then
+            caveTridents = {}
+            local create = wave.CreateProjectile
+            wave.CreateProjectile = function(image, ...)
+                local p = create(image, ...)
+                if image == "asgore_phase1/attack/trident_attack" then caveTridents[#caveTridents + 1] = p end
+                return p
+            end
+            -- Leave cover on purpose only after the shelter checks of the first round.
+            local plan = wave.caveinTimeline
+            local L, d = plan.launches, plan.duration
+            leaveCoverAt[tier] = tier >= 4 and L[1] + d + plan.windup - (tier == 4 and 0.55 or 0.50) + 0.05
+                or (L[#L] + d + 0.2)
+        end
         if wave.scriptname == "ASGORE_phase1_drag" then
             previousX, previousY = Arena.currentx, Arena.currenty
             dragDirection, crossed = nil, {right = {}, left = {}, up = {}, down = {}}
@@ -112,11 +127,14 @@ function Update()
                 assert(kind, "a warning dealt damage")
                 if kind == "front" then
                     assert(Time.wave >= leaveCoverAt[tier], "fire passed through solid cover")
-                    if tier >= 4 and Time.wave < leaveCoverAt[tier] + 0.81 then observed.reusedCoverHit = true end
+                    if tier >= 4 and Time.wave < leaveCoverAt[tier] + 2 then observed.reusedCoverHit = true end
                 end
-                if wave.scriptname == "ASGORE_phase1_cavein" and tier == 5 and kind == "trident"
-                    and Time.wave >= 2.06 and Time.wave < 2.71 then
-                    observed.hitInCover = true
+                if wave.scriptname == "ASGORE_phase1_cavein" and kind == "trident" then
+                    local plan = wave.caveinTimeline
+                    local L, d = plan.launches, plan.duration
+                    if L[1] and Time.wave >= L[0] + d and Time.wave < L[1] then observed.pinHit = true end
+                    assert(not (tier >= 4 and Time.wave >= leaveCoverAt[tier] and Time.wave < L[2]),
+                           "a sidestep after the column locked still took the throw")
                 end
                 observed[kind] = true
             end
@@ -168,21 +186,39 @@ function Update()
         end
     end
     if wave.scriptname == "ASGORE_phase1_cavein" then
-        if tier == 1 and Time.wave < 1 then
+        local plan = wave.caveinTimeline
+        local L, d = plan.launches, plan.duration
+        local t = Time.wave
+        if t < plan.roundLength then
+            -- No column throw is still in the box while a front sweeps.
+            for pass = 1, #L do
+                if tier >= 3 and t >= L[pass] and t < L[pass] + d then
+                    for _, p in ipairs(caveTridents) do
+                        assert(not p.isactive, "a column throw overlapped a fire front")
+                    end
+                end
+            end
+        end
+        if tier == 1 and t < 1 then
             -- Wait in the opening throw's marked lane, close to the incoming tip.
             Player.MoveTo(70, 0)
         elseif tier >= 4 then
-            -- Leave the middle rock after the first front crosses us but before it exits.
-            -- Use the intact right rock for the return, then try the spent middle rock again.
-            if Time.wave >= (tier == 4 and 2.86 or 2.71) and Time.wave < leaveCoverAt[tier] then
+            -- Leave the middle rock after the first front crosses us but before it exits,
+            -- so the first column pins us behind the right rock. Sidestep the second
+            -- column once it locks and return to the spent middle rock for the last front.
+            local crossed = L[0] + d * 187 / 240 + 0.05
+            if t >= crossed and t < leaveCoverAt[tier] then
                 Player.MoveTo(25, 0)
             else
                 Player.MoveTo(70, 38)
             end
-        elseif tier >= 2 and Time.wave >= 3.5 and Time.wave < leaveCoverAt[tier] then
+        elseif tier == 3 and t >= L[0] + d - 0.05 and t < leaveCoverAt[tier] then
+            -- Settle on the far side of the middle rock before the column appears and stand still.
+            Player.MoveTo(-60, 38)
+        elseif tier == 2 and t >= 3.5 and t < leaveCoverAt[tier] then
             Player.MoveTo(-60, 38) -- The same rock still protects from the other side.
         else
-            Player.MoveTo(70, Time.wave < leaveCoverAt[tier] and 38 or 62)
+            Player.MoveTo(70, t < leaveCoverAt[tier] and 38 or 62)
         end
     end
     -- Keep the test soul alive while it samples collisions over five consecutive tiers.
@@ -219,7 +255,7 @@ function DefenseEnding()
         end
     elseif possible_attacks[1] == "ASGORE_phase1_cavein" then
         if tier == 1 then assert(observed.trident, "the trident failed to hit the soul inside the arena") end
-        if tier == 5 then assert(observed.hitInCover, "the column missed a soul standing still in shelter") end
+        if tier >= 3 then assert(observed.pinHit, "the column between fronts missed a soul standing still") end
         assert(not observed.fire, "a spent shelter left a damaging ember")
         assert(observed.front, "the wave failed to hit an exposed soul")
         if tier >= 4 then assert(observed.reusedCoverHit, "the spent rock blocked the third sweep") end

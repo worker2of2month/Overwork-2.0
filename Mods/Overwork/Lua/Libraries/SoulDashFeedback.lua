@@ -15,7 +15,7 @@ return function()
     function feedback.start()
         untilNext, crossed=spacing,false
         stamp(Player.absx,Player.absy)
-        Audio.PlaySound("soul_dash",0.65)
+        Audio.PlaySound("soul_dash",0.60)
     end
 
     function feedback.trace(x,y)
@@ -31,7 +31,7 @@ return function()
     function feedback.passFire()
         if crossed then return end
         crossed=true
-        Audio.PlaySound("soul_dash_clear",0.52)
+        Audio.PlaySound("soul_dash_clear",0.50)
     end
 
     function feedback.update(dt)

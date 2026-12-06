@@ -2,7 +2,7 @@ local dealDamage = require "AsgoreDamage"
 local warningSign = require "FireWarningSign"
 local laneHint = require "LaneHint"
 local function spawnHint(image, x, y) return CreateProjectile(image, x, y, "ArenaClipped") end
-local quiet = (Encounter.campaignDifficulty or 3) >= 3
+local quiet = not require("Telegraphs").detailed
 local tier = Encounter.attackTier or 5
 -- Tier 5 adds a fifth pulse and a slower sweep; its shelter and sparks stay at least as tight as tier 4.
 local settings = ({

@@ -6,6 +6,8 @@ local art = "asgore_phase2/strikes/"
 local embers = {art .. "ember0", art .. "ember1", art .. "ember2"}
 local petals = {art .. "seed0", art .. "seed1", art .. "seed2"}
 local gold, leaf = {255, 213, 106}, {174, 245, 196}
+-- See Libraries/Telegraphs.lua: the same warnings on every difficulty.
+local sparse = not require("Telegraphs").detailed
 -- The outer petals and delayed coals layer onto the same first shot. On
 -- higher settings the player has to move again after clearing the first gap.
 local profiles = {
@@ -46,7 +48,7 @@ local function curtain(a, gap, vertical, dir)
     local function bank(sign, openingAt, delay)
         local edgeLane = openingAt + sign * halfGap
         local at = -dir * (edge - 10)
-        if a.difficulty < 3 then
+        if not sparse then
             local tooth = marker(a, vertical and edgeLane or at, vertical and at or edgeLane,
                                  vertical and 3 or 11, vertical and 11 or 3, gold, delay)
             tooth.start = tooth.start + delay - lead
@@ -91,7 +93,7 @@ local function seedFan(a, side, y, tilt)
             local dx, dy = math.cos(angle), math.sin(angle)
             -- Hard keeps a shorter leaf so the inner gap is still readable.
             if i == 1 then
-                marker(a, x + dx * 25, y + dy * 25, a.difficulty < 3 and 16 or 8, 1, leaf, lead, math.deg(angle))
+                marker(a, x + dx * 25, y + dy * 25, sparse and 8 or 16, 1, leaf, lead, math.deg(angle))
             end
             local o = projectile(a, petals, x + 12 * dx, y + 12 * dy, lead, 295 / speed, linear, "root")
             o.vx, o.vy = speed * dx, speed * dy
@@ -118,8 +120,8 @@ local function ricochet(a, dir, rise)
         local rim = 65 * rise
         local bounceX = x + vx * (rim - y) / vy
         -- Every difficulty shows the launch pitch; hard hides only the rebound points.
-        marker(a, x + dir * 16, y + 16 * vy / speed, a.difficulty < 3 and 23 or 12, 2, gold, lead, math.deg(math.atan(vy, vx)))
-        if a.difficulty < 3 and math.abs(bounceX) < 133 then
+        marker(a, x + dir * 16, y + 16 * vy / speed, sparse and 12 or 23, 2, gold, lead, math.deg(math.atan(vy, vx)))
+        if not sparse and math.abs(bounceX) < 133 then
             marker(a, bounceX, rim, 9, 3, gold, lead + (rim - y) / vy)
         end
         local spark = projectile(a, embers, x, y, lead, 280 / speed, function(o, t)
@@ -142,22 +144,22 @@ local function bell(a, x, y, exitAngle)
         local dx, dy = math.cos(angle), math.sin(angle)
         local o = projectile(a, embers, x + 18 * dx, y + 18 * dy, lead, 185 / speed, linear, "fire")
         o.vx, o.vy = dx * speed, dy * speed
-        if a.difficulty >= 3 then o.previewAlpha = 0.58 end
+        if sparse then o.previewAlpha = 0.58 end
         if profile.echoStep and i % profile.echoStep == 0 then
             local echo = projectile(a, embers, x + 18 * dx, y + 18 * dy, echoLead, 185 / speed, linear, "fire")
             echo.vx, echo.vy = dx * speed, dy * speed
             echo.previewAt = echo.start - 0.70
-            if a.difficulty >= 3 then echo.previewAlpha = 0.42 end
+            if sparse then echo.previewAlpha = 0.42 end
         end
         if i == 0 or i == segments then
             o.p.sprite.color32 = gold
-            if a.difficulty < 3 then
+            if not sparse then
                 local tip = marker(a, x + 38 * dx, y + 38 * dy, 30, 2, gold, lead, math.deg(angle))
                 if i == 0 then tip.expire = function() Audio.PlaySound("hammerhit", 0.32) end end
             end
         end
     end
-    if a.difficulty < 3 then Audio.PlaySound("Warning", 0.33) end
+    if not sparse then Audio.PlaySound("Warning", 0.33) end
 end
 
 local function king(a) a.cue("king", 2.6) end
@@ -328,22 +330,10 @@ function opening.bloom(a, kingFirst, repeatTurn)
     end
 end
 
--- The cold ash settles against each plate. Once every seam shuts, walking
--- shakes the ash loose until the blue floor fades.
+-- The king's cyan swing from the first phase: he sinks into a silhouette, his
+-- eye flashes cyan and his strike sweeps the whole box. A heart that moves
+-- while the crescent is over the box is hit.
 local function settlingPlates(a, lead, hold)
-    local ash = {102, 207, 238}
-    for row = -1, 1 do
-        for col = -2, 2 do
-            local seam = a.place("px", col * 55, row * 48 - 19, 0, lead + hold,
-                function(o, t)
-                    local settled = math.min(1, t / lead)
-                    o.p.MoveTo(o.x, o.y + 24 * (1 - settled)^2)
-                    o.p.sprite.Scale(12 + 39 * settled, t >= lead and 3 or 1)
-                    o.p.sprite.alpha = t >= lead and 0.76 or 0.26 + 0.4 * settled
-                end)
-            seam.p.sprite.color32 = ash
-        end
-    end
     local stillTime, stopped = 0, false
     local plate = a.place("px", 0, 0, lead, hold, function()
         if Player.isMoving then
@@ -354,12 +344,11 @@ local function settlingPlates(a, lead, hold)
         end
     end, "root")
     plate.p.sprite.Scale(276, 144)
-    plate.p.sprite.color32 = ash
     plate.p.SetVar("barrierStroke", "still")
-    plate.previewAt, plate.liveAlpha = plate.start, 0.16
-    Audio.PlaySound("Warning", 0.29)
+    -- The crescent shows the strike; the box itself stays clear.
+    plate.previewAt, plate.liveAlpha = plate.start, 0
+    a.swing("still", lead, hold)
     a.wait(lead)
-    Audio.PlaySound("hammerhit", 0.39)
     a.wait(hold + 0.12)
     return stopped
 end

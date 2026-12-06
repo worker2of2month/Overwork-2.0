@@ -54,6 +54,12 @@ local setBattleButtons
 local phaseTwoInMenu, phaseTwoCounted = false, false
 local phaseTwoCounter = false
 local soulThreshold = 15
+-- Training (Encounters/Training.lua): see the training section before EncounterStarting.
+local training = trainingRun == true
+local trainingData = training and require "Libraries/TrainingLessons"
+local trainingStep, trainingBag, trainingClosing, trainingSkipHint = 0, nil, false, nil
+local finishTraining
+local phaseTwoHateGrant, midpointHateGrant = 7, 3
 local phaseTwoSoulStartRound
 local hitGoal = 25
 -- The barrier fight: seven defenses before the absorption, then five in phase 3.5.
@@ -148,6 +154,14 @@ local firepress = "ASGORE_phase1_firepress"
 local passingWall = "ASGORE_phase1_vise"
 tiredAttack[firepress] = true
 practice_attacks[#practice_attacks + 1] = firepress
+
+-- How quickly the attacks harden over the fight, by difficulty. The training
+-- teaches the basics, so Hard opens a tier up and climbs every three strikes.
+local attackRamp = {
+    {start = 1, step = 3, tiredOpening = 1, tiredLap = 0},
+    {start = 1, step = 2.5, tiredOpening = 1, tiredLap = 0},
+    {start = 2, step = 3, tiredOpening = 2, tiredLap = 1}
+}
 
 local function shuffleDeck()
     deck = {}
@@ -461,13 +475,20 @@ local function saveSecondPhase()
     return true
 end
 
+local function grantHate(count)
+    for _ = 1, count do
+        if not Inventory.AddItem("HATE") then break end
+    end
+end
+
 local function beginSecondPhase(resume, hits, round)
     phaseTwoHits, phaseTwoRound = hits or 0, round or 1
     phaseTwoFinalDefense = false
     phaseTwoSoulsActive = phaseTwoHits >= soulThreshold
     phaseTwoSoulStartRound = phaseTwoSoulsActive and phaseTwoRound or nil
     magic.enterPhaseTwo()
-    local hateToAdd = 5
+    -- Fill the bag with HATE (eight slots in all); the SOULs bring three more.
+    local hateToAdd = phaseTwoHateGrant + (phaseTwoSoulsActive and midpointHateGrant or 0)
     local loadingMidpoint = phaseTwoSoulsActive and resumeAsgoreCheckpoint
     if loadingMidpoint then
         hateToAdd = 0
@@ -477,9 +498,7 @@ local function beginSecondPhase(resume, hits, round)
             if Inventory.GetItem(slot) == "HATE" then hateToAdd = hateToAdd - 1 end
         end
     end
-    for _ = 1, hateToAdd do
-        if not Inventory.AddItem("HATE") then break end
-    end
+    grantHate(hateToAdd)
     if closedPose then closedPose.Remove(); closedPose=nil end
     SetAsgorePlantedTrident(nil)
     HideAsgore()
@@ -502,6 +521,7 @@ local phaseTwoSoulKeys = {
 local function unlockSouls()
     if phaseTwoSoulsActive or phaseTwoHits < soulThreshold then return end
     phaseTwoSoulsActive, phaseTwoSoulStartRound = true, phaseTwoRound
+    grantHate(midpointHateGrant) -- Saved with the midpoint, so a retry keeps them.
     saveSecondPhase()
     phaseTwo.midpoint()
 end
@@ -612,12 +632,13 @@ function PhaseTwoDefenseImpact(target)
     phaseTwo.impact(target)
 end
 
+-- The training plays phase 2.5 duets without the actors' scene.
 function PhaseTwoSpear(stage, seconds, style)
-    phaseTwo.spear(stage,seconds,style)
+    if phaseTwo then phaseTwo.spear(stage,seconds,style) end
 end
 
 function PhaseTwoCue(action, seconds)
-    phaseTwo.cue(action,seconds)
+    if phaseTwo then phaseTwo.cue(action,seconds) end
 end
 
 function Update()
@@ -647,6 +668,12 @@ function Update()
     updateBurn()
     updateStatusBar()
     updateChargeBar(magic.charge)
+    if training and not trainingClosing then
+        if GetCurrentState() == "ACTIONSELECT" and Input.Menu == 1 then finishTraining(false) end
+        -- Lessons hurt, but never enough to break the heart: no hit takes more than 33.
+        if Player.maxhp < 40 then Player.SetMaxHPShift(40, 0, true, false, false) end
+        if Player.hp > 0 and Player.hp <= 34 then Player.hp = Player.maxhp end
+    end
     local selected = language()
     if selected ~= currentLanguage then
         currentLanguage = selected
@@ -766,8 +793,78 @@ local function applyCampaignDifficulty()
     enemies[1].Call("SetFirstBattleDifficulty", {difficulty})
 end
 
+-- Training (Encounters/Training.lua): Chara walks the player through each kind
+-- of attack, then through every SOUL, outside the story. Nothing it uses or
+-- loses stays: the bag is restored, and HP refills between lessons.
+local function trainingWords()
+    return trainingData.text[language()] or trainingData.text.en
+end
+
+local function showTrainingHint()
+    local lesson = trainingData.lessons[trainingStep + 1]
+    if not lesson then return end
+    -- Shown at once, so each lesson can be read at the player's own pace.
+    showStatus({"[instant][color:ff0000]" .. lesson.ru, "[instant][color:ff0000]" .. lesson.en})
+end
+
+function finishTraining(completed)
+    if trainingSkipHint then trainingSkipHint.Remove(); trainingSkipHint = nil end
+    Inventory.SetInventory(trainingBag)
+    if completed then SetAlMightyGlobal(trainingData.doneKey, true) end
+    trainingClosing = true
+    local words = trainingWords()
+    BattleDialog({"[color:ff0000]" .. (completed and words.closing or words.ended)})
+end
+
+local function beginTraining()
+    revive = true -- Chara does not let the heart break here.
+    magic.charge = magic.capacity
+    revealBattlePose()
+    setBattleButtons()
+    NewAudio.PlayMusic("src", "anticipation_post_genocide", true, NewAudio.GetVolume("src"))
+    -- A small grey line under the buttons, like the intro's skip hint.
+    trainingSkipHint = CreateText("[font:uidialog][novoice][instant]" .. trainingWords().skip, {16, 462}, 540, "Top")
+    trainingSkipHint.HideBubble()
+    trainingSkipHint.progressmode = "none"
+    trainingSkipHint.Scale(0.5, 0.5)
+    trainingSkipHint.color32 = {210, 210, 210}
+    showTrainingHint()
+end
+
+local function startTrainingDefense()
+    local lesson = trainingData.lessons[trainingStep + 1]
+    if lesson.wave then
+        prepareWave(lesson.wave, lesson.tier)
+        return
+    end
+    -- A phase 2.5 duet on its first tier. Its SOUL explains itself when it appears.
+    phaseTwoPattern, phaseTwoTarget, phaseTwoRound = lesson.duet, "king", 1
+    phaseTwoRepeat, phaseTwoSoulsActive, phaseTwoSpell = false, true, nil
+    phaseTwoFinalDefense, phaseTwoStagger = false, false
+    nextwaves = {"ASGORE_phase2_sixroots"}
+    wavetimer = math.huge
+    asgoreTauntedWave = magic.startPhase("ASGORE_phase2_sixroots")
+    HideAsgore()
+end
+
+local function afterTrainingDefense(completed)
+    phaseTwoPattern, phaseTwoSoulsActive = nil, nil
+    if completed then trainingStep = trainingStep + 1 end
+    if Player.maxhp < 60 then Player.SetMaxHPShift(initialMaxHP, 0, true, false, false) end
+    Player.hp = Player.maxhp
+    if trainingStep >= #trainingData.lessons then
+        finishTraining(true)
+    else
+        showTrainingHint()
+    end
+end
+
 function EncounterStarting()
     applyCampaignDifficulty()
+    if training then
+        trainingBag = {}
+        for slot = 1, Inventory.ItemCount do trainingBag[slot] = Inventory.GetItem(slot) end
+    end
     enemies[1].unkillable = true
     enemies[1].Call("BindToArena", {false, true})
     -- The 318px hitbox is wider than the visible face. Leave room for the 237px balloon.
@@ -857,6 +954,13 @@ function EncounterStarting()
     HideAsgore()
     closedPose = CreateSprite("asgore_phase1/closed_cloak", "BelowArena")
     closedPose.MoveTo(asgoreFeet.x, asgoreFeet.y)
+    if training then
+        UI.background.Set("asgore_phase2/hall")
+        UI.background.Scale(2, 2)
+        UI.background.alpha = 1
+        beginTraining()
+        return
+    end
     if practicePhase == "2-ending" then
         beginSecondPhase(true, hitGoal, hitGoal+1)
         return
@@ -974,7 +1078,7 @@ function FinishFloweyLine()
 end
 
 function EnemyDialogueStarting()
-    if phaseThreeBattle then
+    if phaseThreeBattle or training then
         enemies[1].currentdialogue = {}
         return
     end
@@ -1058,8 +1162,13 @@ function EnemyDialogueEnding()
         counterResolved = false
         if enemies[1].landedHits < phases.finaleAt then
             chooseAfterCounter()
+            if training then showTrainingHint() end
             return
         end
+    end
+    if training then
+        startTrainingDefense()
+        return
     end
     if enemies[1].landedHits == phases.finaleAt then
         if not finalScene then
@@ -1101,22 +1210,30 @@ function EnemyDialogueEnding()
         name = drawAttack(hits)
     end
     lastAttack = name
+    local ramp = attackRamp[campaignDifficulty] or attackRamp[3]
     if tiredDeck then
         local tier = 2 + tiredCycle
         if tiredAttack[name] then
             seenTired[name] = (seenTired[name] or 0) + 1
-            tier = openingTiredPhase and 1 or (2 + seenTired[name])
+            tier = openingTiredPhase and ramp.tiredOpening or (2 + seenTired[name])
+            -- From the second lap of the deck, Hard repeats each attack a tier higher.
+            if not openingTiredPhase and tiredCycle >= 2 then tier = tier + ramp.tiredLap end
         end
         -- Both fire formations take turns in the same slot and share its difficulty.
         if name == passingWall and seenTired[name] % 2 == 1 then name = firepress end
         prepareWave(name, tier)
     else
-        prepareWave(name, math.max(1, math.ceil(hits / 3)))
+        prepareWave(name, ramp.start + math.floor(hits / ramp.step))
     end
 end
 
 function EnteringState(newState, oldState)
     magicMenu.enteringState(newState, oldState)
+    if trainingClosing and oldState == "DIALOGRESULT" and newState ~= oldState and newState ~= "PAUSE" then
+        trainingClosing = false
+        State("DONE")
+        return
+    end
     if spellMessage and oldState == "DIALOGRESULT" and newState ~= oldState and newState ~= "PAUSE" then
         spellMessage = false
         if newState == "ENEMYDIALOGUE" then
@@ -1211,6 +1328,7 @@ function DefenseEnding() --This built-in function fires after the defense round 
     elseif not finalActive and GetCurrentState() == "ACTIONSELECT" then
         refreshActionMenu()
     end
+    if training then afterTrainingDefense(#Wave > 0) end
 end
 
 function HandleSpare()

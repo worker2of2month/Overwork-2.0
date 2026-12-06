@@ -204,7 +204,13 @@ local function defend(spell, testHit, expectCounter, protectedDamage, maxLoss)
         if dodgeX and not phaseTwoTeleporting then Player.MoveTo(dodgeX,35,true) end
         frame()
     end
-    if round==1 then assert(lanes[-48] and lanes[48] and not lanes[0], "breach left middle lane live") end
+    if round==1 then
+        -- Two lanes either side of the aim, at the tier's spacing, and none in the middle.
+        local spacing
+        for x in pairs(lanes) do spacing = math.abs(x) end
+        assert(spacing and spacing > 0 and lanes[-spacing] and lanes[spacing] and not lanes[0],
+               "breach left middle lane live")
+    end
     if ring then ringOpenings[spell=="breach" and "breach" or "plain"]=largestAngularGap(seeds) end
     local reward = 30 + (expectCounter and 45 or 0)
     local expectedCharge = math.min(150, afterContacts + reward)
@@ -275,7 +281,7 @@ local replay = coroutine.create(function()
     cast(6); defend("scorch","root",false,0)
     hp=Player.hp
     cast(7); defend("sap")
-    assert(Player.hp==math.min(Player.maxhp,hp+12),"sap did not heal after the defense")
+    assert(Player.hp==math.min(Player.maxhp,hp+30),"sap did not heal after the defense")
 
     Player.hp = Player.maxhp
     hp = Player.hp
@@ -295,15 +301,17 @@ local replay = coroutine.create(function()
     local maxHP = Player.maxhp
     Player.hp = maxHP
     local charge = AsgoreMagicCharge()
-    assert(mend().id == "mend" and mend().cost == 25 and not mend().available)
+    assert(mend().id == "mend" and mend().cost == 30 and not mend().available)
     assert(not UseAsgoreMagic("mend") and AsgoreMagicCharge() == charge)
-    Player.hp = maxHP - 15
+    -- Mend restores up to 24 HP and is ready again after two defenses.
+    Player.hp = maxHP - 30
     cast(8)
-    assert(Player.hp == maxHP - 7 and Player.maxhp == maxHP and mend().cooldown == 3)
+    assert(Player.hp == maxHP - 6 and Player.maxhp == maxHP and mend().cooldown == 2)
     -- Spend charge while Mend cools down so that both the last counter and
     -- the following defense can pay their full reward without hitting the cap.
-    local wards = {[1]={5, "rime"}, [0]={3, "chain"}}
-    for remaining = 2, 0, -1 do
+    -- The turn's cast went to Mend, so the first cooldown turn casts nothing.
+    local wards = {[0]={3, "chain"}}
+    for remaining = 1, 0, -1 do
         local ward = wards[remaining]
         if ward then cast(ward[1]) end
         defend(ward and ward[2])
@@ -320,6 +328,8 @@ local replay = coroutine.create(function()
     print(("ring gap for %s: %.0f to %.0f degrees"):format(
           phaseTwoRingTarget or "flower",math.deg(ringOpenings.plain),math.deg(ringOpenings.breach)))
     defend(nil)
+    -- Keep the closing rewards below the 150 cap so the finale's 30 still shows.
+    cast(3); defend("chain")
     phaseTwoHits, deliberateHits = 23, 23
     cast(2,1); defend(nil,false,true) -- Manual hit 24, then the counter ends the duet.
     print("phase two HATE, counter and three shield charges verified")

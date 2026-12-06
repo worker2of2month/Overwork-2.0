@@ -6,7 +6,7 @@ local emberFrames = {ember .. "0", ember .. "1", ember .. "2"}
 
 return function()
     local rings, active = {}, {}
-    local quietWarning = (Encounter.campaignDifficulty or 3) >= 3
+    local quietWarning = not require("Telegraphs").detailed
 
     local function remove(ring)
         if ring.marker and ring.marker.isactive then ring.marker.Remove() end
@@ -43,6 +43,19 @@ return function()
             ring.marker.sprite.SetAnimation(emberFrames, 0.12)
             ring.marker.sprite.Scale(0.75, 0.75)
             Audio.PlaySound("trident_pickup", 0.30)
+        end
+        -- Two gold spokes under the marker frame the ring's opening, so its side
+        -- is known before the ring drops into the box.
+        for _, edge in ipairs({gapAngle - halfGap, gapAngle + halfGap}) do
+            local spoke = CreateSprite("px", "ArenaClipped")
+            spoke.SetParent(ring.marker.sprite)
+            spoke.SetAnchor(0.5, 0.5)
+            spoke.SetPivot(0, 0.5)
+            spoke.MoveTo(0, 0)
+            spoke.Scale(16, 2)
+            spoke.rotation = edge
+            spoke.color = {1, 0.76, 0.26}
+            spoke.alpha = 0.9
         end
         active[#active + 1] = ring
     end

@@ -4,13 +4,17 @@ P.arena(216, 152)
 
 local tier = P.tier
 local difficulty = Encounter.campaignDifficulty or 3
+local sparse = not require("Telegraphs").detailed -- see Libraries/Telegraphs.lua
 local rays = 5 + math.ceil(tier / 2)
 local speed = 130 + 10 * tier
 local fuse = tier == 5 and 0.92 or 1.40 - 0.07 * tier
 local echoAt = fuse + 0.70
 local echoFuse = fuse - 0.05
--- Tier 5 follows the echo with a fresh shell aimed where the soul has gone.
-local chaseAt = tier == 5 and echoAt + 0.70 or nil
+-- Tier 5 closes its last round with a fresh shell aimed where the soul has gone.
+-- It lands once the echo's shards have crossed the box and gives more time to read.
+local chaseAt = tier == 5 and echoAt + 0.95 or nil
+local chaseFuse = fuse + 0.15
+local rounds = 2 + math.ceil(tier / 2)
 local art = P.art .. "starburst_"
 local shellFrames = {P.art .. "volley_cinder0", P.art .. "volley_cinder1"}
 local flashFrames = {art .. "flash0", art .. "flash1", art .. "flash2"}
@@ -26,18 +30,18 @@ local function launchBurst(x, y, axis, launchX, lead)
     burst.shell = P.piece(shellFrames[1], launchX, 76)
     burst.shell.sprite.SetAnimation(shellFrames, 0.075)
     burst.flash = P.piece(flashFrames[1], x, y)
-    burst.flash.sprite.alpha = difficulty == 3 and 0.65 or 0
-    if difficulty == 3 then burst.flash.sprite.Scale(0.55, 0.55) end
+    burst.flash.sprite.alpha = sparse and 0.65 or 0
+    if sparse then burst.flash.sprite.Scale(0.55, 0.55) end
     for i = 1, rays do
         local angle = axis + (i - 1) * 2 * math.pi / rays
         local dx, dy = math.cos(angle), math.sin(angle)
         local spark = {dx = dx, dy = dy}
         -- Hard keeps short, faint ray stubs so the gaps can still be read.
-        local reach = difficulty <= 2 and 34 or 18
+        local reach = sparse and 18 or 34
         spark.guide = P.bar(x + (reach / 2 + 7) * dx, y + (reach / 2 + 7) * dy, reach, 1, P.gold)
         spark.guide.sprite.rotation = math.deg(angle)
-        spark.guide.sprite.alpha = difficulty <= 2 and 0.65 or 0.3
-        if difficulty <= 2 then
+        spark.guide.sprite.alpha = sparse and 0.3 or 0.65
+        if not sparse then
             spark.tip = P.piece(shardFrames[2], x + 42 * dx, y + 42 * dy)
             spark.tip.sprite.Scale(0.55, 0.55)
         end
@@ -105,10 +109,16 @@ local function tick(round, t, previous)
         -- The echo bisects the previous gaps, even if the player has moved.
         bursts[2] = launchBurst(first.x, first.y, first.axis + math.pi / rays, -first.launchX, echoFuse)
     end
-    if chaseAt and t >= chaseAt and previous < chaseAt then
-        local x = clamp(Player.x * 0.6, 54)
-        local y = clamp(Player.y * 0.5 + (Player.y >= 0 and -18 or 18), 34)
-        bursts[3] = launchBurst(x, y, math.atan(Player.y - y, Player.x - x), bursts[1].launchX, echoFuse)
+    if chaseAt and round == rounds and t >= chaseAt and previous < chaseAt then
+        -- The chase lands 56 px from the heart, towards the middle of the box: its
+        -- first ray points at the heart, and the rays are far enough apart there
+        -- to step between them.
+        local dx, dy = -Player.x, -Player.y
+        local length = math.sqrt(dx * dx + dy * dy)
+        if length < 1 then dx, dy, length = 0, 1, 1 end
+        local x = clamp(Player.x + 56 * dx / length, 90)
+        local y = clamp(Player.y + 56 * dy / length, 52)
+        bursts[3] = launchBurst(x, y, math.atan(Player.y - y, Player.x - x), bursts[1].launchX, chaseFuse)
     end
     updateBurst(bursts[1], t)
     if bursts[2] then updateBurst(bursts[2], t - echoAt) end
@@ -116,7 +126,7 @@ local function tick(round, t, previous)
     rings.update()
 end
 
-local play = P.play(2 + math.ceil(tier / 2), (chaseAt or echoAt) + echoFuse + 194 / speed, begin, tick)
+local play = P.play(rounds, (chaseAt and chaseAt + chaseFuse or echoAt + echoFuse) + 194 / speed, begin, tick)
 local entry = 0
 function Update()
     entry = entry + Time.dt

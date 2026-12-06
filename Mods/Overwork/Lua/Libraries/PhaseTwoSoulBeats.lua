@@ -110,7 +110,8 @@ function M.new(a)
             startHeat(introductory)
         end
         Encounter.Call("PhaseTwoSoulCue", id)
-        Audio.PlaySound("blink", 0.35)
+        -- The cyan SOUL has its own cold bell; the others keep the shared blink.
+        if id == "cyan" then Audio.PlaySound("soul_cyan_on", 0.55) else Audio.PlaySound("blink", 0.35) end
         -- On the first meeting Chara stops the fight here and explains the SOUL.
         if a.explain then a.explain(id) end
         if dash then dash.held = held("Confirm") end
@@ -306,8 +307,8 @@ function M.new(a)
     local function guardStrike(side,beat)
         local dx, dy = axis[side][1], axis[side][2]
         if melee then melee.remove() end
-        -- At least a quarter second to read the side from the growing vine.
-        local lead,travel,recovery=math.max(beat[1],15)/60,beat[2]/60,beat[3]/60
+        -- At least a third of a second to read the side from the growing vine.
+        local lead,travel,recovery=math.max(beat[1],20)/60,beat[2]/60,beat[3]/60
         a.cue("shieldFlower",side)
         melee=require("PhaseTwoGuardStrike")(side,lead,travel,recovery)
         local strike=melee
@@ -372,7 +373,7 @@ function M.new(a)
             local angle = heading + i * 0.32
             -- The fan flashes translucently at the pod first, showing its rays.
             local s = piece(burning and fireArt[1] or seedArt[1], x + 14 * math.cos(angle), y + 14 * math.sin(angle),
-                            0.15, 1.28, linear, burning and "fire" or "root")
+                            0.32, 1.28, linear, burning and "fire" or "root")
             if burning then
                 s.p.sprite.SetAnimation(fireArt, 0.11)
                 s.p.sprite.rotation = math.deg(angle) - 90

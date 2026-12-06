@@ -2,7 +2,7 @@ local P = require "TiredPatterns"
 P.arena(224, 152)
 
 local tier = P.tier
-local showLane = (Encounter.campaignDifficulty or 3) <= 2
+local showLane = require("Telegraphs").detailed
 local windup = ({1.03, 0.82, 0.74, 0.67, 0.60})[tier]
 local volleyCount = ({2, 3, 4, 4, 5})[tier]
 local burn = ({0.68, 0.75, 0.82, 0.88, 0.92})[tier]

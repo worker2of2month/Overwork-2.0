@@ -18,7 +18,7 @@ local patterns = {
       rows = 30, rowInterval = 5, rainSpeed = 2.95, rainSway = 10 }
 }
 local tier = Encounter.attackTier or 5
-local quiet = (Encounter.campaignDifficulty or 3) >= 3
+local quiet = not require("Telegraphs").detailed
 local original = tier >= 4
 local pattern = patterns[tier]
 Encounter.wavetimer = math.huge

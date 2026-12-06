@@ -5,7 +5,7 @@ local laneHint = require "LaneHint"
 P.arena(216, 152)
 
 local tier = P.tier
-local detailedWarnings = (Encounter.campaignDifficulty or 3) <= 2
+local detailedWarnings = require("Telegraphs").detailed
 local spokes = ({2, 2, 3, 3, 4})[tier]
 local speed = 1.17 + 0.14 * tier
 local reach = ({156, 156, 168, 168, 180})[tier]

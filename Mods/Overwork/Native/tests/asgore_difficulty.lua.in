@@ -65,12 +65,13 @@ local function checkHedgeSpeed(state)
         if phaseTwoProbe > 0 then
             if phaseTwoProbe == 1 then
                 -- Two furnace curtains, one petal fan, and one bank of bouncing coals.
-                local assisted = @difficulty@ <= 2
+                -- Libraries/Telegraphs.lua shows the full warnings on every difficulty.
+                local assisted = true
                 local bank = math.ceil((cap + 2) / 2) + 1
                 local curtainBanks = @attackLevel@ == 3 and 6 or 4
                 assert(petals == ({2, 5, 9})[@attackLevel@], "incorrect number of petals in the opening fan")
                 assert(fan == (assisted and 2 or 0) and teeth == (assisted and curtainBanks or 0)
-                    and trajectories == (assisted and bank or 0) and bounces == (@attackLevel@ < 3 and bank or 0)
+                    and trajectories == (assisted and bank or 0) and bounces == bank
                     and brightCoals == curtainBanks,
                     ("difficulty %d: fan %d, teeth %d, paths %d, rebounds %d, bright coals %d"):format(
                         @difficulty@, fan, teeth, trajectories, bounces, brightCoals))

@@ -24,7 +24,7 @@ enum class Screen { home, difficulty, debug, mods, encounters, attacks, attackGr
 enum class Action { direct, startCampaign, resumeBattle, debug, resumeSave, newGame, browse, settings, quit, back, selectMod, selectBattle,
                     language, volume, musicVolume, soundVolume, voiceVolume, fullscreen, scale, wasd, screenShake, showFps, muteUnfocused, spelling, resumeGame, title, attacks, selectAttack,
                     phases, selectPhase, audience, afterBattle, resumeAfterBattle, invincibility, resetReal, resetAlMighty, eraseSave,
-                    attackGroup, debugDifficulty };
+                    attackGroup, debugDifficulty, training };
 bool sessionInvincibility=false;
 int audienceDeaths=0;
 // Applies to every launch from the debug menu; the campaign keeps its own choice.
@@ -209,9 +209,12 @@ class Menu {
             const bool canResume=fs::is_regular_file(initial) && continuation!=AsgoreContinuation::none;
             const bool midpoint=continuation==AsgoreContinuation::battle && checkpoint && checkpoint->progress;
             if(!fs::is_regular_file(initial) && !encounters.empty()) initial=encounters.front();
+            // Chara's training: every kind of attack and every SOUL, outside the story.
+            const fs::path training=mod/"Lua/Encounters/Training.lua";
             rows={{Action::settings,uiText("Settings","Настройки"),""},
                   {Action::resumeBattle,uiText("Resume","Продолжить"),midpoint?uiText("Phase 2.5","Фаза 2.5"):"",canResume,initial},
                   {Action::direct,uiText("New Game","Новая игра"),"",!encounters.empty(),initial},
+                  {Action::training,uiText("Training","Тренировка"),"",fs::is_regular_file(training),training},
                   {Action::debug,uiText("Debug","Отладка"),""},
                   {Action::quit,alternateLabels?"BYEE":uiText("Quit","Выход"),""}};
             break;
@@ -625,6 +628,8 @@ public:
                     return pendingCampaign;
                 case Action::resumeBattle:
                     return {LaunchAction::continueAsgore,selectedRow.path};
+                case Action::training:
+                    return {LaunchAction::battle,selectedRow.path};
                 case Action::debug:switchTo(Screen::debug);break;
                 case Action::selectBattle:return {LaunchAction::debugBattle,selectedRow.path};
                 case Action::selectAttack:return {LaunchAction::debugBattle,selectedRow.path,selectedRow.wave,{},
