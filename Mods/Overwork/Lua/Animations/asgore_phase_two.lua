@@ -24,15 +24,15 @@ local faceOffsets = {
 }
 local words = {
     ru = {
-        "Человек.[w:8] Довольно. Ты ведь видишь, что ещё один удар сделает со мной.",
-        "Видит, король. Он на это и рассчитывает.",
-        "Я знаю.[w:8] Но мне нужно было спросить.",
+        "Человек, хватит.[w:8] Ещё один удар, и я уже не поднимусь.",
+        "Он знает, король. Он за этим и пришёл.",
+        "Знаю.[w:8] И всё же прошу.",
         saved="СОХРАНЕНО", ready="ВТОРАЯ ФАЗА"
     },
     en = {
-        "Human.[w:8] Enough. You can see what one more blow would do to me.",
-        "They can see it, King. They're counting on it.",
-        "I know.[w:8] I still had to ask.",
+        "Human, enough.[w:8] One more blow, and I won't get back up.",
+        "They know, King. That's what they came for.",
+        "I know.[w:8] I'm asking anyway.",
         saved="FILE SAVED", ready="PHASE TWO"
     }
 }

@@ -8,7 +8,8 @@ require("Libraries/SoulLessons").skipAll()
 local update, transition, createSprite = Update, EnteringState, CreateSprite
 local dodge, impact = PhaseTwoDodge, PhaseTwoDefenseImpact
 local route = phaseTwoTestTarget or "mixed"
-local winningHits = 25
+-- Without a saved difficulty the fight runs on Hard, whose phase two takes 30 strikes.
+local winningHits = 30
 local baseDeck = {"roots","ring","echo","hedge","switchback","bloom","afterimage","iris","volley","vents","fuse","scythes","weave"}
 local soulDeck = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave"}
 local soulStart
@@ -20,8 +21,10 @@ function PhaseTwoSoulCue(color)
         activeSoul = nil
     else
         if not phaseTwoSoulsActive then
-            assert((phaseTwoRound==5 and color=="cyan") or (phaseTwoRound==8 and color=="blue"),
-                   "unexpected SOUL outside of the two introductory attacks")
+            -- Phase 2.0 lends one SOUL in six duets of its first lap.
+            local opening = {[2]="orange", [4]="purple", [5]="cyan", [6]="yellow", [8]="blue", [9]="green"}
+            assert(opening[phaseTwoRound]==color,
+                   ("unexpected %s SOUL in phase 2.0 round %d"):format(color, phaseTwoRound))
         end
         activeSoul = color
         local seen = soulsByRound[phaseTwoRound] or {}
@@ -36,8 +39,10 @@ local function makeDodgePlayer()
     local player = {}
     local projectiles, directionX, directionY
     local trackingSpear, pressedParry
-    local mustMove = false
     local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.55}
+    -- The orange SOUL slides; its steering is simulated on the SOUL's own physics.
+    local slideMath = require("Libraries/SoulSlide")
+    local lastX, lastY
 
     function player.reset()
         projectiles, directionX, directionY = {}, 0, 0
@@ -72,10 +77,7 @@ local function makeDodgePlayer()
                 local centerY = y + offsetX * sine + offsetY * cosine
                 local extentX = (math.abs(width*cosine) + math.abs(height*sine)) / 2
                 local extentY = (math.abs(width*sine) + math.abs(height*cosine)) / 2
-                local tint = sprite.color32
-                -- Orange fire spares a heart that keeps moving.
-                local spared = mustMove and tint[1]==255 and tint[2]==157 and tint[3]==55
-                local visible = not spared and sprite.alpha > 0.08 and (item.layer ~= "ArenaClipped" or
+                local visible = sprite.alpha > 0.08 and (item.layer ~= "ArenaClipped" or
                     (math.abs(centerX) < Arena.width/2 + extentX and
                      math.abs(centerY) < Arena.height/2 + extentY))
                 if visible and not item.name:find("memory",1,true) then
@@ -91,6 +93,33 @@ local function makeDodgePlayer()
             end
         end
         return result
+    end
+
+    -- Penalty for standing at x, y after t seconds among the obstacles.
+    local function danger(x, y, t, obstacles)
+        local penalty, nearest = 0, 1000
+        for _, bullet in ipairs(obstacles) do
+            local rx, ry = x - bullet.x - bullet.vx*t, y - bullet.y - bullet.vy*t
+            local dx = math.max(0, math.abs(rx*bullet.cosine + ry*bullet.sine) - bullet.width)
+            local dy = math.max(0, math.abs(ry*bullet.cosine - rx*bullet.sine) - bullet.height)
+            local distance = dx*dx + dy*dy
+            nearest = math.min(nearest, distance)
+            penalty = penalty + bullet.weight*math.max(0,280-distance)*(1.3-t)
+        end
+        return penalty, nearest
+    end
+    local function scoreSlide(ix, iy, obstacles, vx, vy)
+        local x, y, score, step = Player.x, Player.y, 0, 0
+        for _, t in ipairs(horizons) do
+            while step < math.floor(t*60+0.5) do
+                x, y, vx, vy = slideMath.step(x, y, vx, vy, ix, iy, 1/60)
+                step = step + 1
+            end
+            local penalty, nearest = danger(x, y, t, obstacles)
+            score = score - penalty + math.min(500,nearest)*0.025
+        end
+        if ix==directionX and iy==directionY then score=score+1.5 end
+        return score
     end
 
     local function scoreDirection(vx, vy, obstacles)
@@ -117,12 +146,6 @@ local function makeDodgePlayer()
         end
         if vx==directionX and vy==directionY then score=score+1.5 end
         if vx==0 and vy==0 then score=score+0.05 end
-        if mustMove then
-            local maxX, maxY = Arena.width/2 - 9, Arena.height/2 - 9
-            local blockedX = vx==0 or (math.abs(Player.x) >= maxX - 1 and vx*Player.x > 0)
-            local blockedY = vy==0 or (math.abs(Player.y) >= maxY - 1 and vy*Player.y > 0)
-            if blockedX and blockedY then score=score-400 end
-        end
         return score
     end
 
@@ -138,11 +161,10 @@ local function makeDodgePlayer()
             end
         end
         if activeSoul=="cyan" then
-            -- Dash once through each closing ring and into each cyan front as it arrives.
+            -- Dash once through each closing ring and into each pale front as it arrives.
             for _, item in ipairs(projectiles) do
                 local p=item.bullet
-                local c=p.isactive and p.sprite.color32
-                if c and c[1]==66 and c[2]==236 and c[3]==255 and p.sprite.alpha>0.95 and not item.dashed then
+                if p.isactive and p.GetVar("soulRule")=="cyan" and p.GetVar("danger") and not item.dashed then
                     if item.name=="asgore_phase2/strikes/seed0" then
                         Input[Player.x>0 and "Left" or "Right"]=2
                         Input.Confirm=1
@@ -165,8 +187,24 @@ local function makeDodgePlayer()
             if lit and not pressedParry then Input.Confirm=1 end
             pressedParry=lit
         end
-        -- The orange SOUL burns a heart that stops: steer as usual, but never stand still.
-        mustMove = activeSoul=="orange"
+        local slideVX, slideVY = 0, 0
+        if lastX then slideVX, slideVY = (Player.x-lastX)*60, (Player.y-lastY)*60 end
+        lastX, lastY = Player.x, Player.y
+        if activeSoul=="orange" then
+            if Time.frameCount % 3 == 0 then
+                local obstacles = visibleObstacles()
+                local best = -math.huge
+                for x=-1,1 do
+                    for y=-1,1 do
+                        local score = scoreSlide(x, y, obstacles, slideVX, slideVY)
+                        if score > best then best, directionX, directionY = score, x, y end
+                    end
+                end
+            end
+            if directionX < 0 then Input.Left=2 elseif directionX > 0 then Input.Right=2 end
+            if directionY < 0 then Input.Down=2 elseif directionY > 0 then Input.Up=2 end
+            return
+        end
         if activeSoul=="purple" then
             local nearest, blocked, lanes=math.huge,{},{}
             for _, item in ipairs(projectiles) do
@@ -550,20 +588,23 @@ local function recordWave()
     if not activeWave then return end
     assert(#currentProjectiles > 0, "no attack projectiles in " .. pattern)
     assert(not activeSoul, "soul controls outlived their attack")
+    -- Hedge, switchback and volley hand the heart a second colour for their closing.
     local expectedSouls = {
-        roots={"cyan"}, ring={"orange"}, echo={"cyan","orange"}, hedge={"purple"},
-        bloom={"yellow"}, volley={"green"}, vents={"orange"}, scythes={"blue"}, weave={"purple"},
+        roots={"cyan"}, ring={"orange"}, echo={"cyan","orange"}, hedge={"purple","orange"},
+        bloom={"yellow"}, volley={"green","yellow"}, vents={"orange"}, scythes={"blue"}, weave={"purple"},
         finale={"green","orange","cyan","blue"}
     }
     expectedSouls.switchback,expectedSouls.iris,expectedSouls.fuse,expectedSouls.afterimage =
-        {"purple"},{"cyan"},{"yellow"},{"cyan","orange"}
+        {"purple","cyan"},{"cyan"},{"yellow"},{"cyan","orange"}
+    -- Phase 2.0 lends one SOUL in six duets of its first lap.
+    local openingSouls = {[2]="orange", [4]="purple", [5]="cyan", [6]="yellow", [8]="blue", [9]="green"}
     if geometry.souls then
         for _, color in ipairs(assert(expectedSouls[pattern])) do
             assert(soulsByRound[lastRound] and soulsByRound[lastRound][color], pattern.." never called its "..color.." soul")
         end
-    elseif lastRound==5 or lastRound==8 then
-        local expected=lastRound==5 and "cyan" or "blue"
-        assert(soulsByRound[lastRound] and soulsByRound[lastRound][expected])
+    elseif openingSouls[lastRound] then
+        local expected=openingSouls[lastRound]
+        assert(soulsByRound[lastRound] and soulsByRound[lastRound][expected], pattern.." never lent its "..expected.." soul")
     else
         assert(not soulsByRound[lastRound], pattern.." called an unexpected introductory SOUL")
     end
@@ -807,6 +848,7 @@ local replay = coroutine.create(function()
         waitFor("ACTIONSELECT")
         assert(phaseTwoHits == 0 and defenses == 2 and Inventory.ItemCount == itemCount - 1)
     end
+    assert(PhaseTwoHitGoal() == winningHits, "phase two should run on Hard")
     for hit = 1, winningHits do
         local target = route=="flowey" and 2 or 1
         if route=="mixed" then
@@ -867,7 +909,7 @@ local replay = coroutine.create(function()
     for _ in pairs(openingCels) do count=count+1 end
     assert(count>=48,"Asgore stopped breathing while the opening caption was held")
     while GetCurrentState() ~= "DONE" do
-        assert(Time.frameCount < 48000, "ending did not finish")
+        assert(Time.frameCount < 58000, "ending did not finish")
         assert(GetCurrentState() ~= "DEFENDING" and GetCurrentState() ~= "ACTIONSELECT", "extra turn after the finishing blow")
         Input.Confirm = Time.frameCount % 2
         tick()
@@ -967,7 +1009,7 @@ function EnteringState(next, old)
     local extraDefenses = route == "mixed" and 2 or (route=="asgore" and 1 or 0)
     local expectedDefenses = winningHits + extraDefenses
     assert(defenses == expectedDefenses, "missed defense or extra defense at the ending")
-    local expectedAsgore = route == "asgore" and winningHits or (route == "flowey" and 0 or 13)
+    local expectedAsgore = route == "asgore" and winningHits or (route == "flowey" and 0 or math.ceil(winningHits / 2))
     assert(contacts[1] == expectedAsgore and contacts[2] == winningHits-expectedAsgore)
     assert(blocked == contacts[1] and buried == contacts[2], "a counted defense never returned to idle")
     local variants = 0

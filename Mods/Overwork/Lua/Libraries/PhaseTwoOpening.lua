@@ -1,5 +1,7 @@
 -- The first part of Six Roots is fought as the red SOUL. The king reuses the
 -- furnace, bellows and bell from his solo fight; the flower cuts across their lanes.
+-- On the first lap most duets lend the heart one SOUL at the point marked
+-- a.soulLesson (see the table in Waves/ASGORE_phase2_sixroots.lua).
 local opening = {}
 local pi = math.pi
 local art = "asgore_phase2/strikes/"
@@ -221,6 +223,7 @@ function opening.ring(a, kingFirst, repeatTurn)
     king(a)
     a.spears({aimX(a)}, false, 1, 0.92)
     a.wait(1.45)
+    if a.soulLesson then a.soulLesson() end
     -- The ringing bank goes quiet before the second bell answers across the field.
     flower(a)
     a.halo(dir * 82, 20, 19, dir > 0 and pi or 0, dir * 0.15, 44, 2.6)
@@ -296,6 +299,7 @@ function opening.hedge(a, kingFirst, repeatTurn)
     -- Sweep the lane the SOUL has just left, behind the final briar wall.
     a.spears({-21}, true, dir, 1.18)
     a.wait(1.75)
+    if a.soulLesson then a.soulLesson() end
     -- From the far bank, the ignition and the thorns trade places.
     if not kingFirst then
         flower(a)
@@ -326,6 +330,7 @@ function opening.bloom(a, kingFirst, repeatTurn)
         if bank % 2 == 0 then a.spears({aimX(a)}, false, 1, 0.94)
         else a.spears({-y}, true, dir, 0.94) end
         a.wait(2.05)
+        if bank == 2 and a.soulLesson then a.soulLesson() end
         dir = -dir
     end
 end
@@ -431,6 +436,7 @@ function opening.volley(a, kingFirst, repeatTurn)
             ricochet(a, dir, 1)
         end
         a.wait(i == 4 and 2.98 or i == 2 and 2.03 or 1.66)
+        if i == 2 and a.soulLesson then a.soulLesson() end
         dir = -dir
     end
 end

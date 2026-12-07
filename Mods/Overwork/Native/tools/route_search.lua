@@ -311,6 +311,36 @@ local function steer(obstacles, ignoreRule, forbidStill)
     return keysFor(direction[1], direction[2])
 end
 
+-- The orange SOUL slides (Libraries/SoulSlide.lua): try each held
+-- direction on the same physics and keep the one that stays clearest.
+local slideMath = require("SoulSlide")
+local heartVX, heartVY = 0, 0
+local slideHorizons = {3, 6, 11, 18, 27, 36, 48}
+local function orangePolicy(obstacles)
+    if frameCounter % 3 == 0 or rnd() < temperature * 0.15 then
+        local best, bx, by = -math.huge, 0, 0
+        for ix = -1, 1 do
+            for iy = -1, 1 do
+                local x, y, vx, vy = Player.x, Player.y, heartVX, heartVY
+                local score, step = 0, 0
+                for _, frames in ipairs(slideHorizons) do
+                    while step < frames do
+                        x, y, vx, vy = slideMath.step(x, y, vx, vy, ix, iy, 1 / 60)
+                        step = step + 1
+                    end
+                    local penalty, nearest = clearance(x, y, frames / 60, obstacles)
+                    score = score - penalty + math.min(500, nearest) * 0.025
+                end
+                score = score + noise()
+                if ix == direction[1] and iy == direction[2] then score = score + 4 end
+                if score > best then best, bx, by = score, ix, iy end
+            end
+        end
+        direction = {bx, by}
+    end
+    return keysFor(direction[1], direction[2])
+end
+
 local function cyanPolicy(obstacles)
     dashCooldown = math.max(0, dashCooldown - 1)
     local keys = steer(obstacles, nil, false)
@@ -506,6 +536,7 @@ local function policy()
         if keys then return keys end
     end
     if mode == "cyan" then return cyanPolicy(obstacles) end
+    if mode == "orange" then return orangePolicy(obstacles) end
     if mode == "orange" or flash == "move" then return steer(obstacles, "orange", true) end
     if mode == "green" then
         local side = guardSide or BarrierFacing
@@ -631,7 +662,9 @@ function Harness()
     end
     trial[frameCounter] = keys
     apply(keys)
+    local fromX, fromY = Player.x, Player.y
     waveUpdate()
+    heartVX, heartVY = (Player.x - fromX) * 60, (Player.y - fromY) * 60
     if Player.hp < startingHP or Player.isHurting then
         fail(frameCounter)
         return

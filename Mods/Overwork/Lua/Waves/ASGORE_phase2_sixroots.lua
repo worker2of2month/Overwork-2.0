@@ -234,8 +234,12 @@ local function slopingHedge(o, t)
     o.p.MoveTo(o.x + t * o.vx, o.y + rise)
 end
 
+-- Set once the SOULs exist: the colour the heart has now, if any.
+local soulColor = function() end
 local function hedgeRow(dir, gap, delay, vertical, drift)
     local opening = (breach and 34 or 21) - (tier - 1) + balance.extraGap
+    -- A sliding heart cannot stop in the opening, so it gets a wider one.
+    if soulColor() == "orange" then opening = opening + 10 end
     local speed = (143 + 6 * (tier - 1)) * balance.hedgeSpeed
     if pattern == "finale" then speed = speed * 1.40 end
     local edge = vertical and 68 or 134
@@ -283,7 +287,7 @@ local function aimBud(side, warning)
     local x, y = 131*side, (ty > 0 and -1 or 1) * (side == -1 and 58 or 26)
     local mark = place(path.."knot", tx, ty, 0, warning)
     mark.p.sprite.color32, mark.pulse = pale, true
-    bud(x, y, warning)
+    local core, seeds = bud(x, y, warning), {}
     local aim = math.atan(ty - y, tx - x)
     local speed = 150 + 6 * (tier - 1)
     local count = breach and 1 or 3
@@ -291,8 +295,9 @@ local function aimBud(side, warning)
     for i = 1, count do
         local angle = aim + (i - (count + 1) / 2) * spread
         local dx, dy = math.cos(angle), math.sin(angle)
-        seed(x, y, speed * dx, speed * dy, warning + (i-1)*0.13, 2.05)
+        seeds[i] = seed(x, y, speed * dx, speed * dy, warning + (i-1)*0.13, 2.05)
     end
+    offerPod(core, seeds)
     return mark
 end
 
@@ -599,7 +604,7 @@ local function returning(x, y, heading)
     local count = breach and 3 or 5
     local spacing = breach and 0.52 or 0.39 - 0.02 * (tier - 1)
     local reach = 180 + 7 * (tier - 1)
-    bud(x, y, 0.83)
+    local core, rays = bud(x, y, 0.83), {}
     for i = 1, count do
         local a = heading + (i - (count + 1) / 2) * spacing
         local dx, dy = math.cos(a), math.sin(a)
@@ -612,7 +617,9 @@ local function returning(x, y, heading)
         end
         o.p.sprite.SetAnimation(seedArt, 0.11)
         o.p.ppcollision = true
+        rays[i] = o
     end
+    offerPod(core, rays)
     Audio.PlaySound("toss", 0.30)
 end
 
@@ -731,9 +738,16 @@ local moves = {
 }
 local kingFirst = Encounter.phaseTwoTarget == "flower"
 local secondLap = Encounter.phaseTwoRepeat
-local cyanLesson = not withSouls and round == 5 and pattern == "switchback"
-local blueLesson = not withSouls and round == 8 and pattern == "iris"
-local souls = (withSouls or cyanLesson) and require("PhaseTwoSoulBeats").new(moves)
+-- Phase 2.0 lends the heart one SOUL in most duets of its first lap, at the
+-- point the duet marks with a.soulLesson. Phase 2.5 then combines them.
+local openingSouls = {
+    [2] = {"ring", "bravery"}, [4] = {"hedge", "perseverance"}, [5] = {"switchback", "patience"},
+    [6] = {"bloom", "justice"}, [8] = {"iris", "blue"}, [9] = {"volley", "kindness"}
+}
+local openingSoul = not withSouls and round and openingSouls[round]
+if openingSoul and openingSoul[1] ~= pattern then openingSoul = nil end
+local souls = (withSouls or (openingSoul and openingSoul[2] ~= "blue"))
+              and require("PhaseTwoSoulBeats").new(moves)
 local blueAttack
 local lessons = require("SoulLessons")
 local lesson
@@ -762,6 +776,8 @@ end
 if souls then
     offerPod = souls.offerPod
     moves.dashFront, moves.brands, moves.soulColor = souls.front, souls.brands, souls.active
+    moves.take = souls.take
+    soulColor = souls.active
 end
 
 function moves.blueTrident(introductory)
@@ -782,10 +798,10 @@ function moves.blueTrident(introductory)
     Encounter.Call("PhaseTwoSoulCue", "clear")
 end
 
-if cyanLesson then
-    moves.soulLesson = function() moves.soul("patience", true) end
-elseif blueLesson then
+if openingSoul and openingSoul[2] == "blue" then
     moves.soulLesson = function() moves.blueTrident(true) end
+elseif openingSoul then
+    moves.soulLesson = function() moves.soul(openingSoul[2], true) end
 end
 
 local attack = coroutine.create(function()
@@ -885,18 +901,6 @@ local function strike(danger)
         -- Roots cost max HP like the first phase's trident. Breach halves both losses.
         Encounter.Call("AddAsgoreHate", {recovery, spearHit and "trident" or "root", amount / full})
     end
-end
-
--- An orange heart that stops too long scorches itself. The scorch arrives as an
--- ordinary fire hit, so Rime, Chain Break and the shields treat it like one.
-function moves.overheat()
-    if recallCover or Player.isHurting or Player.debugInvincible then return end
-    local p = CreateProjectile("px", Player.x, Player.y)
-    p.sprite.alpha = 0
-    p.SetVar("danger", "fire")
-    p.SetVar("heat", true)
-    OnHit(p)
-    if p.isactive then p.Remove() end
 end
 
 function OnHit(projectile)

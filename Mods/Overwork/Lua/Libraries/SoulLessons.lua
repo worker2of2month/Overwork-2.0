@@ -5,12 +5,12 @@ local lessons = {}
 
 local lines = {
     cyan = {
-        "Голубая душа даёт рывок.\nНажми Z со стрелкой - и проскочишь\nсквозь всё голубое.",
-        "The cyan SOUL lends you a dash.\nPress Z with an arrow to slip\nthrough anything cyan."
+        "Голубая душа даёт рывок.\nНажми Z со стрелкой - и проскочишь\nсквозь бледные шипы.",
+        "The cyan SOUL lends you a dash.\nPress Z with an arrow to slip\nthrough the pale thorns."
     },
     orange = {
-        "Оранжевая душа не даёт стоять.\nПока двигаешься, оранжевый огонь\nтебя не тронет. Встанешь - обожжёт.",
-        "The orange SOUL won't let you stop.\nKeep moving and orange fire can't\ntouch you. Stand still and you burn."
+        "Оранжевая душа не стоит на месте.\nОна скользит. Стрелки её ведут,\nно остановиться не выйдет.",
+        "The orange SOUL never stands still.\nIt slides. The arrows steer it,\nbut you can't stop."
     },
     purple = {
         "Фиолетовая душа держит тебя\nна нитях. Вверх и вниз -\nперескочить на соседнюю.",
@@ -21,8 +21,8 @@ local lines = {
         "The green SOUL shields you,\nbut holds you in place.\nTurn the shield with the arrows."
     },
     yellow = {
-        "Жёлтая душа стреляет, пока\nдержишь Z. Сбей бутон -\nи он закроет тебя от удара.",
-        "The yellow SOUL fires while\nyou hold Z. Shoot a bud and\nit will block one hit for you."
+        "Жёлтая душа стреляет, пока\nдержишь Z. Сбей бутон,\nпока он не раскрылся.",
+        "The yellow SOUL fires while\nyou hold Z. Shoot a bud\nbefore it opens."
     },
     yellow_barrier = {
         "Жёлтая душа стреляет, пока\nдержишь Z. Бей в раскалённый\nклинок: остальные отразят выстрел.",

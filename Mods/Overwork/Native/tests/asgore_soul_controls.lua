@@ -5,7 +5,8 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 require("Libraries/SoulLessons").skipAll()
 local update, signal, sound = Update, PhaseTwoSoulCue, Audio.PlaySound
 local patterns = {"roots", "ring", "hedge", "volley", "bloom", "echo", "echo", "ring", "weave", "iris", "ring"}
-local colors = {{"cyan"}, {"orange"}, {"purple"}, {"green"}, {"yellow"},
+-- Hedge and volley hand the heart a second colour for their closing strikes.
+local colors = {{"cyan"}, {"orange"}, {"purple","orange"}, {"green","yellow"}, {"yellow"},
                 {"cyan","orange"}, {"orange","cyan"}, {"orange"}, {"purple"}, {"cyan"}, {"orange"}}
 local round, wave, active, entered, released, originalTint = 0
 local colorStep, walls, bursts, lastDash, testedRecharge, outsideHit, realHit
@@ -28,11 +29,12 @@ function PhaseTwoCue(action, arg)
 end
 local rings, seeds, diagonal = {}, {}, false
 local trail, crossedBurst, sawFadingTrail
-local embers, brands, orangeWalls = {}, 0, {}
-local hitFrame, heatHits, heatFrames, brandHits, lastHP = -1, {}, {}, 0, nil
+-- The orange SOUL slides: the trail of sparks it leaves, the king's brand
+-- sparks, fire walls per round, and what the slide did under test.
+local embers, sparks, gates, emberFrame, emberBatch = {}, 0, {}, -1, 0
+local slideLast, steered, wallMinX, leftWall
+local hitFrame = -1
 local keys = {"Up", "Down", "Left", "Right", "Confirm"}
-
-local function isOrangeFront(p) return p.GetVar("soulRule")=="orange" end
 -- In phase 2.5 a cyan, orange or yellow SOUL outlasts its episode and colours
 -- the duet's closing strikes. The wave signals "soulHold" when the episode ends.
 local holding
@@ -42,9 +44,6 @@ local function endEpisode()
     -- The relay's handoff spark is also a plain pixel; keep only the fronts.
     for i=#walls,1,-1 do
         if walls[i].p.GetVar("soulRule")~="cyan" then table.remove(walls,i) end
-    end
-    for i=#orangeWalls,1,-1 do
-        if orangeWalls[i].p.GetVar("soulRule")~="orange" then table.remove(orangeWalls,i) end
     end
     if active=="cyan" then
         if round==1 then
@@ -57,24 +56,11 @@ local function endEpisode()
         elseif round==6 or round==7 then
             assert(#walls==1 and walls[1].safe and not walls[1].hurt, "relay dash did not cross the cyan front")
         end
-    elseif active=="orange" then
-        assert(#orangeWalls>=1, "the orange SOUL drew no front")
-        if round==2 then
-            assert(heatHits[2]==1, "a still heart must scorch exactly once before it starts moving")
-            local delay=heatFrames[2]
-            assert(delay>=40 and delay<=52, "the still heart scorched after "..tostring(delay).." frames")
-            local crossed=false
-            for _,front in ipairs(orangeWalls) do
-                assert(not front.hurt, "the orange front burned a moving heart")
-                crossed=crossed or front.safe
-            end
-            assert(crossed, "no orange front crossed the moving heart")
-        elseif round==6 or round==7 or round==8 then
-            assert(not heatHits[round] and brandHits==0, "a heart that keeps moving was burned")
-            for _,front in ipairs(orangeWalls) do assert(not front.hurt, "the orange front burned a moving heart") end
-        elseif round==11 then
-            assert((heatHits[11] or 0)>=1, "a heart pressed against the wall counts as standing still")
-        end
+    elseif active=="orange" and round~=3 then
+        -- Hedge's second colour has no episode; the others draw a fire wall.
+        assert((gates[round] or 0)>=1, "the orange SOUL drew no fire wall")
+        if round==2 then assert(steered, "holding Up did not turn the slide upwards") end
+        if round==11 then assert(leftWall, "the heart pushed into the wall did not slide on along it") end
     end
 end
 
@@ -105,7 +91,7 @@ function PhaseTwoSoulCue(id)
             walls, rings, seeds, bursts, lastDash = {}, {}, {}, 0, nil
             trail, crossedBurst, sawFadingTrail = {}, {}, false
         elseif id=="orange" then
-            orangeWalls, embers, lastHP = {}, {}, Player.hp
+            embers, slideLast = {}, nil
             -- Start the orange episodes from the middle of the box.
             Player.MoveTo(0, 0, true)
         end
@@ -116,7 +102,7 @@ function PhaseTwoSoulCue(id)
         if active=="cyan" then
             for _,mark in ipairs(trail) do assert(not mark.isactive,"dash trail survived the cyan SOUL") end
         elseif active=="orange" then
-            for _,ember in ipairs(embers) do assert(not ember.isactive,"heat embers survived the orange SOUL") end
+            for _,ember in ipairs(embers) do assert(not ember.isactive,"the slide's trail survived the orange SOUL") end
         end
         if active=="green" then
             assert(Arena.width==276 and Arena.height==144 and Arena.y==80,"green square survived its section")
@@ -181,19 +167,8 @@ local function watch(nextWave)
     realHit=hit
     wave.OnHit = function(p)
         if not active or holding or not p.GetVar("danger") or Player.isHurting then return end
-        if p.GetVar("heat") then
-            -- The orange SOUL's scorch arrives as a fire hit on the heart itself.
-            assert(active=="orange", "a SOUL other than orange overheated")
-            local hp=Player.hp
-            hit(p)
-            if Player.hp<hp then
-                heatHits[round]=(heatHits[round] or 0)+1
-                heatFrames[round]=heatFrames[round] or math.floor((Time.time-entered)*60+0.5)
-            end
-            return
-        end
-        -- The heat tests stand still on purpose; keep the king's brands out of them.
-        if active=="orange" and not isOrangeFront(p) and (round==2 or round==11) then return end
+        -- The slide and the bud fans are not dodged here; the route tests do that.
+        if active=="orange" or active=="yellow" then return end
         local hp = Player.hp
         hitFrame = Time.frameCount
         hit(p)
@@ -208,17 +183,6 @@ local function watch(nextWave)
                     if Player.hp==hp then wall.safe,passed.cyan=true,true else wall.hurt,hurt.cyan=true,true end
                 end
             end
-        elseif active=="orange" then
-            assert(p.GetVar("danger")=="fire", "only fire belongs to the orange SOUL")
-            if isOrangeFront(p) then
-                for _,front in ipairs(orangeWalls) do
-                    if front.p==p then
-                        if Player.hp==hp then front.safe,passed.orange=true,true else front.hurt,hurt.orange=true,true end
-                    end
-                end
-            elseif Player.hp<hp then
-                brandHits=brandHits+1
-            end
         elseif active=="green" and Player.hp<hp then
             assert(p.GetVar("danger")=="root" and p.GetVar("shieldSide")==4,
                    "the exposed heart should be hit by the lower stem")
@@ -232,15 +196,19 @@ local function watch(nextWave)
         if active=="green" then assert(name=="px","the green attack drew a detached weapon or seed") end
         assert(name~="asgore_phase1/attack/forge/lane_arrow0","a SOUL drew a direction arrow")
         if name=="ut-heart" then
-            assert((round==5 and active=="yellow") or ((round==6 or round==7) and active),
-                   "unexpected helper heart")
+            assert((round==6 or round==7) and active, "unexpected helper heart")
             hearts[round]=(hearts[round] or 0)+1
         elseif name=="px" then
             if active=="purple" then purpleBars=purpleBars+1 end
         end
         if active=="cyan" and name=="px" then walls[#walls+1]={p=p, x=p.x, y=p.y} end
-        if active=="orange" and name=="px" then orangeWalls[#orangeWalls+1]={p=p, x=p.x, y=p.y} end
-        if active=="orange" and name=="asgore_phase2/strikes/ember0" then brands=brands+1 end
+        if active=="orange" and name=="asgore_phase2/strikes/ember0" then
+            -- A fire wall lays its embers on one frame; a brand has a single core.
+            if emberFrame~=Time.frameCount then emberFrame, emberBatch = Time.frameCount, 0 end
+            emberBatch=emberBatch+1
+            if emberBatch==10 then gates[round]=(gates[round] or 0)+1 end
+        end
+        if active=="orange" and name=="asgore_phase2/strikes/ember1" then sparks=sparks+1 end
         if active=="cyan" and name:match("/seed0$") then
             local ring=rings[#rings]
             if not ring or ring.born~=Time.time then
@@ -323,20 +291,39 @@ local loop={"Right","Up","Left","Down"}
 local function driveOrange()
     local frames=math.floor((Time.time-entered)*60+0.5)
     if round==2 then
-        -- Stand still until the heat burns once, then keep circling.
-        if heatHits[2] then
-            Input[loop[math.floor(frames/30)%4+1]]=2
-            local ember=embers[1]
-            if ember then assert(ember.isactive) end
-        else
-            local ember=embers[1]
-            if frames>30 and ember then assert(ember.alpha>0.2, "the embers did not gather around a still heart") end
-        end
+        -- Let go and the slide carries on; then steer it up; then circle.
+        if frames>=45 and frames<85 then Input.Up=2
+        elseif frames>=85 then Input[loop[math.floor(frames/30)%4+1]]=2 end
     elseif round==11 then
         Input.Left=2
     else
         Input[loop[math.floor(frames/30)%4+1]]=2
     end
+end
+
+-- Every frame of an orange episode: the heart moves, at a slide speed away
+-- from the walls, and turns towards the held arrow.
+local function watchSlide()
+    local frames=math.floor((Time.time-entered)*60+0.5)
+    if slideLast then
+        local dx,dy=Player.x-slideLast[1],Player.y-slideLast[2]
+        local moved=math.sqrt(dx*dx+dy*dy)
+        assert(moved>0.01,"the orange SOUL stood still in "..phaseTwoPattern)
+        local inside=function(x,y) return math.abs(x)<118 and math.abs(y)<52 end
+        if inside(Player.x,Player.y) and inside(slideLast[1],slideLast[2]) then
+            assert(moved*60>=74 and moved*60<=141,("slide speed %.0f outside its range"):format(moved*60))
+        end
+        -- A quarter turn takes about 21 frames; check before it reaches the ceiling.
+        if round==2 and frames>=70 and not steered then
+            assert(dy>0,"holding Up did not turn the slide upwards")
+            steered=true
+        end
+        if round==11 then
+            wallMinX=math.min(wallMinX or 0,Player.x)
+            if wallMinX<=-120 and math.abs(dy)*60>=40 then leftWall=true end
+        end
+    end
+    slideLast={Player.x,Player.y}
 end
 
 local function drive()
@@ -345,6 +332,7 @@ local function drive()
         driveCyan()
     elseif active=="orange" then
         driveOrange()
+        watchSlide()
     elseif active=="purple" then
         if age<0.7 then Input.Up=2; Input.Right=2
         elseif age>0.85 and age<1.6 then Input.Down=2 end
@@ -380,7 +368,7 @@ function Update()
     if GetCurrentState()=="ACTIONSELECT" then
         round=round+1
         if not patterns[round] then
-            assert(passed.cyan and hurt.cyan and passed.orange and outsideHit and diagonal)
+            assert(passed.cyan and hurt.cyan and steered and leftWall and outsideHit and diagonal)
             assert(not active and released, "ending an active dash did not release its controls")
             assert(steps[3]==2 and steps[9]==2, "purple failed to switch threads in both layouts")
             assert(blocks==6 and misses==1, "green shield must block six attacks and miss one")
@@ -390,10 +378,12 @@ function Update()
             for i, frames in ipairs({62,53,44,36,32,30,29}) do
                 assert(guardStarts[i+1]-guardStarts[i]==frames,"unexpected stem tempo on beat "..i..": "..(guardStarts[i+1]-guardStarts[i]))
             end
-            assert(#pods==3 and shotFirst and fans==10, "shoot one pod and let the others fire")
-            assert(hearts[5]==1 and hearts[6]==2 and hearts[7]==2,
-                   "only the earned shield and the two handoff hearts should appear")
-            assert(brands>0, "the king never branded the orange heart's floor")
+            -- Hard's return lap: five buds and a second one beside the 2nd and 4th.
+            -- Shoot the first; each of the other six fires a fan of five embers.
+            assert(#pods==7 and shotFirst and fans==30, ("shoot one pod and let the others fire: %d pods, %d embers"):format(#pods, fans))
+            assert(hearts[5]==nil and hearts[6]==2 and hearts[7]==2,
+                   "only the two handoff hearts should appear; a shot bud gives no shield")
+            assert(sparks>0, "the king never branded the sliding heart's floor")
             assert(purpleBars==10,"expected four and five threads, and the rail lance's lane in the hedge")
             assert(#shieldSprites==4 and #stems==7,"missing shield or stem")
             print("verified five SOUL controls and restored movement")
@@ -413,7 +403,10 @@ function Update()
         if released then
             Input.Up=2
             if Time.frameCount-released>=6 then
-                assert(Player.y>0 and Player.y<44, "normal movement did not resume")
+                -- An orange heart keeps sliding through the closing strikes.
+                if not (holding and active=="orange") then
+                    assert(Player.y>0 and Player.y<44, "normal movement did not resume")
+                end
                 State("ACTIONSELECT")
             end
         end

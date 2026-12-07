@@ -4,7 +4,7 @@
 --
 -- SOUL disciplines (the same rules Chara explains in SoulLessons):
 --   cyan    Z with an arrow dashes through anything marked dashFront
---   orange  orange fronts spare a moving heart; a heart that rests too long scorches
+--   orange  the heart slides and cannot stop (Libraries/SoulSlide.lua)
 --   purple  the heart rides three rails; Up and Down change rail
 --   green   the heart is held in a small box and turns a shield with the arrows
 --   yellow  holding Z shoots; only the white-hot blade breaks
@@ -16,6 +16,10 @@ local firewalls = {art .. "firewall_0", art .. "firewall_1", art .. "firewall_2"
 local colors = {cyan = {87, 229, 253}, orange = {255, 150, 46}, purple = {203, 110, 255},
     green = {93, 238, 126}, yellow = {255, 226, 73}, blue = {37, 89, 255}}
 local steel, white = {170, 188, 220}, {255, 247, 193}
+-- Fronts that only a dash crosses. Attacks are never tinted cyan or orange:
+-- in the king's strokes those colours mean "stand still" and "keep moving".
+local ghost = {236, 230, 255}
+local SoulSlide = require("SoulSlide")
 
 local function held(key) return (Input[key] or 0) > 0 end
 local function clamp(n, a, b) return math.max(a, math.min(b, n)) end
@@ -29,10 +33,9 @@ return function(options)
     local objects, blades = {}, {}
     local time = 0
     local mode, guard, rail, facing, jumpSpeed, parryUntil, parryReady, guardShot
-    local volley, beforeVolley, heat, lesson
+    local volley, beforeVolley, slider, lesson
     local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
     local oldColor = Player.sprite.color
-    local heatLimit = ({0.85, 0.62, 0.46})[difficulty]
     local ward, quenchedUntil = options.spell, -1
     local bait = options.bait
     local wait = coroutine.yield
@@ -92,8 +95,8 @@ return function(options)
             dashFx.clear()
             dashEnd = 0
         elseif mode == "orange" then
-            for _, ember in ipairs(heat.embers) do ember.Remove() end
-            heat = nil
+            slider.clear()
+            slider = nil
         elseif mode == "green" then
             guard.remove()
             volley.remove()
@@ -105,7 +108,7 @@ return function(options)
             guard, volley, beforeVolley = nil, nil, nil
         end
         mode = id
-        Player.SetControlOverride(id == "purple" or id == "green" or id == "blue")
+        Player.SetControlOverride(id == "purple" or id == "green" or id == "blue" or id == "orange")
         Player.sprite.color = oldColor
         if id then Player.sprite.color32 = colors[id] end
         forge.tell(id or "clear")
@@ -123,14 +126,7 @@ return function(options)
         elseif id == "cyan" then
             Audio.PlaySound("soul_cyan_on", 0.55)
         elseif id == "orange" then
-            heat = {value = -0.30, x = Player.x, y = Player.y, moving = false, embers = {}}
-            for i = 1, 6 do
-                local ember = CreateSprite(emberArt[1], "ArenaClipped")
-                ember.SetAnimation(emberArt, 0.10)
-                ember.Scale(0.55, 0.55)
-                ember.alpha = 0
-                heat.embers[i] = ember
-            end
+            slider = SoulSlide.new(emberArt[1])
         end
         -- Chara stops the fight the first time this SOUL appears.
         local lessonId = id == "yellow" and "yellow_barrier" or id
@@ -138,7 +134,8 @@ return function(options)
             lesson = lessons.show(lessonId, id == "purple" or id == "green" or id == "blue")
             Encounter.phaseTwoLesson = true
             wait(0)
-            if heat then heat.value, heat.x, heat.y = -0.30, Player.x, Player.y end
+            -- After the explanation the slide starts along the arrows held then.
+            if slider then slider.launch() end
         end
     end
 
@@ -166,7 +163,7 @@ return function(options)
     ---------------------------------------------------------------------------
     -- SOUL attacks. Each takes a strike count and runs inside the wave coroutine.
 
-    -- Cyan: teeth through the floor under the heart, then a cyan front to dash through.
+    -- Cyan: teeth through the floor under the heart, then a pale front to dash through.
     function forge.coldSteel(count)
         forge.setMode("cyan")
         for i = 1, count do
@@ -183,9 +180,9 @@ return function(options)
             end
             local dir = x > 0 and 1 or -1
             dashDefault = -dir
-            local front = forge.shape("px", -dir * 136, 0, 6, 144, lead + 0.12, 0.96, "trident", colors.cyan, forge.linear)
+            local front = forge.shape("px", -dir * 136, 0, 6, 144, lead + 0.12, 0.96, "trident", ghost, forge.linear)
             front.vx, front.vy = dir * 284, 0
-            front.liveAlpha = 0.92
+            front.liveAlpha = 0.62
             front.p.SetVar("dashFront", true)
             wait(lead)
             forge.cast("release", 0, side)
@@ -212,20 +209,33 @@ return function(options)
         Audio.PlaySound("Warning", 0.22)
     end
 
-    -- Orange: incandescent fronts spare a moving heart; brands punish a careless path.
+    -- Orange: the heart slides and cannot stop. Each fire wall leaves one
+    -- opening on the far side from the heart, its edges marked in gold, and
+    -- the slide has to be in it when the wall arrives. Brands punish a
+    -- careless path.
     function forge.bellows(count, brands)
         forge.setMode("orange")
         local rules = ({{count = 2, lead = 0.66, gap = 0.48}, {count = 2, lead = 0.58, gap = 0.42},
                         {count = 3, lead = 0.50, gap = 0.36}})[difficulty]
+        local half = (({64, 52, 44})[difficulty] + (forge.breach and 16 or 0)) / 2
+        local strips = {forgeArt .. "firewall_strip0", forgeArt .. "firewall_strip1", forgeArt .. "firewall_strip2"}
         for i = 1, count do
             local dir = i % 2 == 1 and 1 or -1
             local lead = forge.windup(0.55, dir)
-            local wall = forge.shape(forgeArt .. "firewall_strip0", -dir * 137, 0, 9, 144, lead, 1.52, "fire", white, forge.linear)
-            wall.p.sprite.SetAnimation({forgeArt .. "firewall_strip0", forgeArt .. "firewall_strip1", forgeArt .. "firewall_strip2"}, 0.08)
-            forge.paint(wall, "firewall_0", 1, 3)
-            wall.fireFrame = 1
-            wall.vx, wall.vy = dir * 188, 0
-            wall.p.SetVar("orangeFront", true)
+            local center = (Player.y > 0 and -1 or 1) * math.min(32, 72 - half - 6)
+            for _, part in ipairs({{-72, center - half}, {center + half, 72}}) do
+                local h = part[2] - part[1]
+                local wall = forge.shape(strips[1], -dir * 137, (part[1] + part[2]) / 2, 9, h, lead, 1.52, "fire", white, forge.linear)
+                wall.p.sprite.SetAnimation(strips, 0.08)
+                forge.paint(wall, "firewall_0", 1, h / 48)
+                wall.fireFrame = 1
+                wall.vx, wall.vy = dir * 188, 0
+            end
+            for side = -1, 1, 2 do
+                local tick = forge.shape("px", -dir * 137, center + side * (half + 1), 11, 2, lead, 1.52, nil,
+                                         {255, 213, 106}, forge.linear)
+                tick.vx, tick.vy = dir * 188, 0
+            end
             forge.tell("sweep", dir)
             wait(lead)
             forge.cast("release", 0, dir)
@@ -467,43 +477,6 @@ return function(options)
     end
 
     local strike
-    local function updateHeat(dt)
-        local moved = math.abs(Player.x - heat.x) > 0.01 or math.abs(Player.y - heat.y) > 0.01
-        heat.x, heat.y, heat.moving = Player.x, Player.y, moved
-        if moved then
-            if heat.value > 0 then heat.value = math.max(0, heat.value - 2 * dt) end
-        else
-            heat.value = heat.value + dt
-        end
-        local f = clamp(heat.value / heatLimit, 0, 1)
-        if f >= 0.5 and not heat.warned then
-            heat.warned = true
-            Audio.PlaySound("Warning", 0.20)
-        elseif f < 0.25 then
-            heat.warned = false
-        end
-        local o, w = colors.orange, {255, 244, 214}
-        Player.sprite.color32 = {o[1] + (w[1] - o[1]) * f, o[2] + (w[2] - o[2]) * f, o[3] + (w[3] - o[3]) * f}
-        local radius = 19 - 11 * f
-        for i, ember in ipairs(heat.embers) do
-            local angle = i * math.pi / 3 + time * 2.4
-            ember.MoveToAbs(Player.absx + radius * math.cos(angle), Player.absy + radius * math.sin(angle))
-            ember.alpha = 0.9 * f
-        end
-        if heat.value >= heatLimit then
-            heat.value = 0
-            if not Player.isHurting and not Player.debugInvincible then
-                -- The scorch is an ordinary fire hit, so the wards and replay hooks treat it like one.
-                local p = CreateProjectile("px", Player.x, Player.y, "ArenaClipped")
-                p.sprite.alpha = 0
-                p.SetVar("danger", "fire")
-                p.SetVar("heat", true)
-                local hit = OnHit or forge.onHit
-                hit(p)
-                if p.isactive then p.Remove() end
-            end
-        end
-    end
 
     local function updateControls(dt)
         local dx = (held("Right") and 1 or 0) - (held("Left") and 1 or 0)
@@ -537,7 +510,7 @@ return function(options)
                 dashFx.trace(fromX, fromY)
             end
         elseif mode == "orange" then
-            updateHeat(dt)
+            slider.update(dt)
         elseif mode == "yellow" then
             if held("Confirm") and time >= fireReady then fireShot(); fireReady = time + 0.17 end
         elseif mode == "blue" then
@@ -607,7 +580,6 @@ return function(options)
             dashFx.passFire()
             return
         end
-        if p.GetVar("orangeFront") and heat and heat.moving then return end
         if p.GetVar("parryable") and time < parryUntil then p.Remove(); return end
         if danger == "fire" and time < quenchedUntil then return end
         if ward == "scorch" and danger == "fire" then

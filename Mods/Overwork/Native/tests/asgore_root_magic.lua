@@ -219,7 +219,7 @@ local function defend(spell, testHit, expectCounter, protectedDamage, maxLoss)
     if expectCounter then
         assert(GetCurrentState()=="ASGORECOUNTER" and phaseTwoTarget==phaseTwoRingTarget)
         deliberateHits=deliberateHits+1
-        if deliberateHits == 25 then
+        if deliberateHits == PhaseTwoHitGoal() then
             waitFor("DEFENDING")
             assert(phaseTwoFinalDefense and phaseTwoPattern == "finale")
             Wave[1].OnHit = function() end
@@ -234,7 +234,7 @@ local function defend(spell, testHit, expectCounter, protectedDamage, maxLoss)
         assert(GetCurrentState()=="ACTIONSELECT")
     end
     assert(phaseTwoHits==deliberateHits, "wrong number of manual and counter strikes")
-    assert(phaseTwoRound==round+(deliberateHits == 25 and 2 or 1))
+    assert(phaseTwoRound==round+(deliberateHits == PhaseTwoHitGoal() and 2 or 1))
 end
 
 local replay = coroutine.create(function()
@@ -330,8 +330,9 @@ local replay = coroutine.create(function()
     defend(nil)
     -- Keep the closing rewards below the 150 cap so the finale's 30 still shows.
     cast(3); defend("chain")
-    phaseTwoHits, deliberateHits = 23, 23
-    cast(2,1); defend(nil,false,true) -- Manual hit 24, then the counter ends the duet.
+    phaseTwoHits = PhaseTwoHitGoal() - 2
+    deliberateHits = phaseTwoHits
+    cast(2,1); defend(nil,false,true) -- The next-to-last manual hit, then the counter ends the duet.
     print("phase two HATE, counter and three shield charges verified")
     State("DONE")
 end)

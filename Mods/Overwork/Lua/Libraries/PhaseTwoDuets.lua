@@ -1,8 +1,9 @@
 -- The same terrain changes hands twice: the partner opens, a SOUL changes how
 -- that space can be used, then the pair attack the player's route through it.
 -- A cyan, orange or yellow SOUL stays on for that closing attack: one more
--- front to dash through, brands that chase a heart that must keep moving, or
--- flower buds the heart can shoot before they open.
+-- front to dash through, brands that chase the sliding heart, or flower buds
+-- the heart can shoot before they open. Duets whose SOUL reshapes the box hand
+-- the heart a second colour for the closing instead.
 local duets = {}
 local pi = math.pi
 local function aimX(a) return a.clamp(Player.x, -122, 122) end
@@ -177,8 +178,10 @@ function duets.hedge(a, kingFirst, reprise)
     a.hedgeRow(-side,-23,0.88,false,12)
     a.wait(2.72)
     a.soul("perseverance")
-    -- The hedges pivot about the planted hinge. The incoming pair shares
-    -- one opening; the warning for the blade starts after they meet.
+    -- Off the threads the heart turns orange and slides. The hedges pivot
+    -- about the planted hinge; the incoming pair shares one opening, and the
+    -- warning for the blade starts after they meet.
+    a.take("orange")
     a.cue("flower",2.7)
     local gap=side*42
     a.hedgeRow(side,gap,0.88,true)
@@ -297,8 +300,9 @@ function duets.volley(a, kingFirst, reprise)
     a.diagonal(-side)
     a.wait(2.20)
     a.soul("kindness")
-    -- The four shield directions recur in pairs on ordinary red controls:
-    -- move off the warned row, then take shelter between the upright teeth.
+    -- The heart leaves the shield yellow: shoot the flower's buds before they
+    -- fire, while the king cuts the rows.
+    a.take("yellow")
     a.cue("king",2.5)
     local y=aimY(a)
     a.spears({y},true,side,0.96)
@@ -449,12 +453,18 @@ function duets.switchback(a, kingFirst, reprise)
         a.cue("king",2)
         a.spears({exit-dir*42},false,1,1.04)
         a.wait(1.66)
-        if leg==2 then a.soul("perseverance") end
+        if leg==2 then
+            a.soul("perseverance")
+            -- Off the threads the heart turns cyan for the last bend.
+            a.take("cyan")
+        end
         dir=-dir
     end
     a.cue("flower",2.6)
     a.hedgeRow(dir,dir*22,0.83,false,dir*14)
-    a.wait(2.52)
+    -- A pale front climbs through the last bank: dash it inside the opening.
+    a.wait(0.30)
+    a.wait(math.max(2.22,a.dashFront(dir,true,0.95)+0.14))
 end
 
 function duets.iris(a, kingFirst, reprise)

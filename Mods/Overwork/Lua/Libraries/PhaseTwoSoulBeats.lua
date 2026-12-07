@@ -2,8 +2,12 @@ local M = {}
 local art = "asgore_phase2/strikes/"
 local colors = {
     cyan = {66, 236, 255}, orange = {255, 157, 55}, purple = {211, 105, 255},
-    green = {86, 240, 119}, yellow = {255, 230, 70}
+    green = {86, 240, 119}, yellow = {255, 230, 70},
+    -- Walls that only a dash crosses. Attacks are never tinted cyan or orange:
+    -- in the king's swings those colours mean "stand still" and "keep moving".
+    ghost = {236, 230, 255}
 }
+local ghostAlpha = 0.62
 local axis = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}
 -- Windup, lunge and recovery in frames at 60 Hz.
 local guardScore = {{38,14,10},{35,12,6},{29,10,5},{23,9,4},
@@ -12,13 +16,15 @@ local function held(key) return (Input[key] or 0) > 0 end
 local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
 
--- Seconds that a still orange SOUL may rest before it scorches, and the
--- pace of the king's brands that land wherever the heart is standing.
+-- The pace of the king's brands that land wherever the heart is, and the
+-- opening and crossing time of the fire wall the sliding heart steers through.
 local orangeProfile = {
-    {heat = 0.85, brands = 4, brandLead = 0.74, brandGap = 0.48},
-    {heat = 0.62, brands = 5, brandLead = 0.62, brandGap = 0.41},
-    {heat = 0.46, brands = 6, brandLead = 0.52, brandGap = 0.35}
+    {brands = 4, brandLead = 0.74, brandGap = 0.48, gap = 64, flight = 1.90},
+    {brands = 5, brandLead = 0.62, brandGap = 0.41, gap = 52, flight = 1.70},
+    {brands = 6, brandLead = 0.52, brandGap = 0.35, gap = 44, flight = 1.50}
 }
+-- The orange SOUL slides (Libraries/SoulSlide.lua).
+local SoulSlide = require("SoulSlide")
 -- Warning before a cyan front starts to travel. Only a dash crosses it.
 local cyanLead = {1.08, 0.96, 0.84}
 -- Seconds a cyan front takes to cross the box, across and along it.
@@ -32,11 +38,11 @@ function M.new(a)
     local self = {}
     local difficulty = a.difficulty
     local guardCount = ({4, 5, 7})[difficulty]
-    local budFuse = ({1.62, 1.38, 1.12})[difficulty]
+    local budFuse = ({1.45, 1.22, 1.02})[difficulty]
     local orangeRules = orangeProfile[difficulty]
     local pieces, pods = {}, {}
-    local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer, blessing
-    local dash, heat
+    local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer
+    local dash, slider
     local oldField, melee
     local dashFx=require("SoulDashFeedback")()
 
@@ -58,17 +64,17 @@ function M.new(a)
         o.p.sprite.color32 = colors[id]
         return o
     end
-    local function clearHeat()
-        if not heat then return end
-        for _, ember in ipairs(heat.embers) do ember.Remove() end
-        heat = nil
+    local function clearSlide()
+        if not slider then return end
+        slider.clear()
+        slider = nil
     end
     local function clear()
         if not color then return end
-        if color == "green" or color == "purple" or dash then Player.SetControlOverride(false) end
+        if color == "green" or color == "purple" or dash or slider then Player.SetControlOverride(false) end
         dash = nil
         dashFx.clear()
-        clearHeat()
+        clearSlide()
         for _, o in ipairs(pieces) do
             if o.p.isactive then o.p.Remove() end
         end
@@ -82,40 +88,36 @@ function M.new(a)
             oldField=nil
         end
         Player.sprite.color = oldTint
-        color, guard, blessing = nil, nil, nil
+        color, guard = nil, nil
         Encounter.Call("PhaseTwoSoulCue", "clear")
     end
     self.cleanup = clear
 
-    local function startHeat(introductory)
-        -- Embers gather around a heart that stops; they burn it when they meet.
-        heat = {value = -0.30, x = Player.x, y = Player.y, moving = false, embers = {},
-                limit = orangeRules.heat + (introductory and 0.30 or 0), warned = false}
-        for i = 1, 6 do
-            local ember = CreateSprite(fireArt[1], "ArenaClipped")
-            ember.SetAnimation(fireArt, 0.10)
-            ember.Scale(0.55, 0.55)
-            ember.alpha = 0
-            heat.embers[i] = ember
-        end
+    local function startSlide()
+        Player.SetControlOverride(true)
+        slider = SoulSlide.new(fireArt[1])
     end
 
-    local function begin(id, introductory)
+    local function begin(id, introductory, quiet)
         clear()
         oldTint, color = Player.sprite.color, id
         Player.sprite.color32 = colors[id]
         if id=="cyan" then
             dash = {left=0, cooldown=0, held=held("Confirm"), active=false, defaultX=Player.x>0 and -1 or 1, defaultY=0}
         elseif id=="orange" then
-            startHeat(introductory)
+            startSlide()
+        elseif id=="yellow" then
+            shotTimer = 0
         end
         Encounter.Call("PhaseTwoSoulCue", id)
         -- The cyan SOUL has its own cold bell; the others keep the shared blink.
         if id == "cyan" then Audio.PlaySound("soul_cyan_on", 0.55) else Audio.PlaySound("blink", 0.35) end
         -- On the first meeting Chara stops the fight here and explains the SOUL.
-        if a.explain then a.explain(id) end
+        -- A colour handed over mid-duet leaves that to the SOUL's own episode.
+        if a.explain and not quiet then a.explain(id) end
         if dash then dash.held = held("Confirm") end
-        if heat then heat.value, heat.x, heat.y = -0.30, Player.x, Player.y end
+        -- After Chara's explanation the slide starts along the arrows held then.
+        if slider then slider.launch() end
     end
 
     -- Cyan fronts span the whole box. Wait for the front and dash through it;
@@ -129,13 +131,16 @@ function M.new(a)
         local x, y = vertical and 0 or start, vertical and start or 0
         local wall = piece("px", x, y, lead, flight, linear, "root")
         wall.p.sprite.Scale(vertical and 276 or 4, vertical and 4 or 144)
-        wall.p.sprite.color32 = colors.cyan
+        wall.p.sprite.color32 = colors.ghost
+        wall.liveAlpha = ghostAlpha
         wall.p.SetVar("soulRule", "cyan")
         wall.vx, wall.vy = vertical and 0 or velocity, vertical and velocity or 0
         for at = -span + 4, span, 10 do
             local thorn = piece(art .. "briar2", vertical and at or x, vertical and y or at, lead, flight, linear)
             thorn.p.sprite.rotation = vertical and (direction > 0 and 0 or 180) or (direction > 0 and 270 or 90)
-            thorn.p.sprite.color32 = colors.cyan
+            thorn.p.sprite.color32 = colors.ghost
+            thorn.liveAlpha = ghostAlpha
+            thorn.p.SetVar("soulRule", "cyan")
             thorn.vx, thorn.vy = wall.vx, wall.vy
         end
         Audio.PlaySound("Warning", 0.28)
@@ -175,7 +180,8 @@ function M.new(a)
             local seed = piece(seedArt[1], cx+radius*dx, cy+radius*dy, lead, flight, contract, "root")
             seed.dx, seed.dy, seed.previewMotion = dx, dy, track
             seed.p.sprite.SetAnimation(seedArt, 0.13)
-            seed.p.sprite.color32 = colors.cyan
+            seed.p.sprite.color32 = colors.ghost
+            seed.liveAlpha = ghostAlpha
             seed.p.SetVar("soulRule","cyan")
         end
         Audio.PlaySound("Warning",0.30)
@@ -185,31 +191,35 @@ function M.new(a)
         a.wait(flight+0.22)
     end
 
-    -- An orange front of fire. It only burns a heart that has stopped.
-    local function orangeFront(direction, vertical, lead)
+    -- A wall of the king's fire sweeps the whole box with one opening, on the
+    -- far side from the heart. The sliding heart has to be in the opening when
+    -- the wall reaches it; the gold embers mark its edges.
+    local function fireGate(direction, vertical, lead)
         local half, span = vertical and 72 or 138, vertical and 138 or 72
         local start = -direction * (half - 3)
-        local flight = vertical and 1.10 or 1.45
+        local flight = orangeRules.flight * (vertical and 0.62 or 1)
         local velocity = direction * (2 * half + 13) / flight
         local x, y = vertical and 0 or start, vertical and start or 0
-        local wall = piece("px", x, y, lead, flight, linear, "fire")
-        wall.p.sprite.Scale(vertical and 276 or 4, vertical and 4 or 144)
-        wall.p.sprite.color32 = colors.orange
-        wall.p.SetVar("soulRule", "orange")
-        wall.vx, wall.vy = vertical and 0 or velocity, vertical and velocity or 0
-        for at = -span + 4, span, 12 do
-            local ember = piece(fireArt[1], vertical and at or x, vertical and y or at, lead, flight, linear)
-            ember.p.sprite.SetAnimation(fireArt, 0.11)
-            ember.p.sprite.Scale(0.78, 0.78)
-            ember.p.sprite.color32 = colors.orange
-            ember.vx, ember.vy = wall.vx, wall.vy
+        local along = vertical and Player.x or Player.y
+        local halfGap = orangeRules.gap / 2
+        local center = (along > 0 and -1 or 1) * math.min(span * 0.45, span - halfGap - 6)
+        for at = -span + 3, span, 9 do
+            local inside = math.abs(at - center) < halfGap
+            if not inside then
+                local ember = piece(fireArt[1], vertical and at or x, vertical and y or at, lead, flight, linear, "fire")
+                ember.p.sprite.SetAnimation(fireArt, 0.11)
+                ember.p.sprite.Scale(0.78, 0.78)
+                ember.p.ppcollision = true
+                ember.vx, ember.vy = vertical and 0 or velocity, vertical and velocity or 0
+                if math.abs(at - center) < halfGap + 9 then ember.p.sprite.color32 = {255, 213, 106} end
+            end
         end
         Audio.PlaySound("Warning_2", 0.28)
         return lead + flight
     end
 
-    -- The king's brand locks onto the heart's spot and bursts there. Ordinary
-    -- fire: it hurts whether the heart moves or not, so leave the mark.
+    -- The king's brand locks onto the heart's spot and bursts there. The
+    -- slide carries the heart away; a bounce can carry it straight back.
     local function brand(lead)
         local x, y = clamp(Player.x, -124, 124), clamp(Player.y, -59, 59)
         local core = piece(fireArt[1], x, y, lead, 0.26, nil, "fire")
@@ -234,20 +244,20 @@ function M.new(a)
     end
     -- The king keeps branding a heart that is still orange during the closing strikes.
     function self.brands(count)
-        assert(heat, "brands follow the orange SOUL")
+        assert(slider, "brands follow the orange SOUL")
         emberChase(count, orangeRules.brandGap, orangeRules.brandLead)
     end
 
-    -- One wave per difficulty level on the return lap: an orange front crosses
-    -- the box while the king brands the floor under the heart. Each wave turns
-    -- the front ninety degrees, so the heart has to keep changing course.
+    -- One wave per difficulty level on the return lap: a fire wall crosses the
+    -- box while the king brands the floor under the heart. Each wave turns
+    -- the wall ninety degrees, so the slide has to keep changing course.
     local function bravery(direction, vertical, secondLap, introductory)
         local waves = introductory and 1 or math.min(difficulty, secondLap and 3 or 2)
         local brands = introductory and 3 or orangeRules.brands - 2
         local gap, lead = orangeRules.brandGap, orangeRules.brandLead
         if introductory then gap, lead = 0.58, 0.82 end
         for wave = 1, waves do
-            local frontEnds = orangeFront(direction, vertical, wave == 1 and 0.94 or 0.74)
+            local frontEnds = fireGate(direction, vertical, wave == 1 and 0.94 or 0.80)
             local chase = (brands - 1) * gap + lead + 0.30
             emberChase(brands, gap, lead)
             if frontEnds > chase then a.wait(frontEnds - chase + (wave == waves and 0.14 or 0)) end
@@ -357,12 +367,15 @@ function M.new(a)
         end
     end
 
-    local function awardShield(x, y)
-        if blessing and blessing.p.isactive then blessing.p.Remove() end
-        blessing = heart("green", x, y, math.huge, function(o, t)
-            local u = math.min(1, t / 0.38)
-            o.p.MoveTo(o.x + (Player.x - o.x - 12) * u, o.y + (Player.y - o.y + 10) * u)
-        end)
+    -- A shot bud bursts into harmless sparks.
+    local function burst(x, y)
+        for i = 0, 5 do
+            local angle = i * math.pi / 3
+            local spark = piece("px", x, y, 0, 0.22, linear)
+            spark.vx, spark.vy = 95 * math.cos(angle), 95 * math.sin(angle)
+            spark.p.sprite.Scale(3, 3)
+            spark.p.sprite.color32 = colors.yellow
+        end
         Audio.PlaySound("dang", 0.35)
     end
     local function podFan(x, y)
@@ -389,10 +402,7 @@ function M.new(a)
         local drag, fuse = 0.29, budFuse
         local bud = piece(art .. "pod0", x, y, 0, drag + fuse, function(o, t)
             o.p.MoveTo(stop + (x - stop) * math.max(0, 1 - t / drag), y)
-            if t >= drag and not o.bound then
-                o.bound = true
-                o.p.sprite.color32 = Encounter.phaseTwoPattern == "bloom" and colors.orange or colors.purple
-            end
+            if t >= drag and not o.bound then o.bound = true end
         end)
         bud.p.sprite.SetAnimation({art .. "pod0", art .. "pod1", art .. "pod2"}, (drag + fuse) / 3)
         bud.p.sprite.loopmode = "ONESHOT"
@@ -416,7 +426,7 @@ function M.new(a)
                     end
                     pod.p.Remove()
                     o.p.Remove()
-                    awardShield(bx, by)
+                    burst(bx, by)
                     return
                 end
             end
@@ -428,27 +438,32 @@ function M.new(a)
         Audio.PlaySound("toss", 0.17)
     end
     -- While the yellow SOUL lasts, the flower's own buds can be shot before
-    -- they open. The bloom never comes and the heart keeps a shield.
+    -- they open, and the bloom never comes.
     function self.offerPod(bud, petals)
         if color ~= "yellow" then return end
         bud.petals = petals
         pods[#pods + 1] = bud
     end
+    -- Captive buds land beside the heart and burst into a fan unless shot.
+    -- On the return lap Hard drops a second bud on the far side: shoot one,
+    -- dodge the other's fan.
     local function shooting(dir, secondLap)
         begin("yellow")
         shotTimer = 0
-        local total = secondLap and 3 or 2
+        local total = ({secondLap and 3 or 2, secondLap and 4 or 3, secondLap and 5 or 3})[difficulty]
+        local gap = ({1.30, 1.10, 0.95})[difficulty]
         for i = 1, total do
             a.cue("flower", 1.75)
             captiveBud(dir)
+            if secondLap and difficulty == 3 and i % 2 == 0 then captiveBud(-dir) end
             dir = -dir
-            a.wait(i == total and 2.44 or 1.18)
+            a.wait(i == total and 0.29 + budFuse + 1.05 or gap)
         end
     end
 
-    -- One orange front; the brands keep the heart running while it crosses.
+    -- One fire wall; the brands chase the slide while it crosses.
     local function orangeRelay(direction, vertical)
-        local frontEnds = orangeFront(direction, vertical, 0.94)
+        local frontEnds = fireGate(direction, vertical, 0.94)
         local brands = difficulty == 3 and 3 or 2
         local chase = brands * orangeRules.brandGap + orangeRules.brandLead
         emberChase(brands, orangeRules.brandGap, orangeRules.brandLead)
@@ -514,36 +529,13 @@ function M.new(a)
         end
     end
     function self.active() return color end
-
-    local function updateHeat(dt)
-        local moved = math.abs(Player.x - heat.x) > 0.01 or math.abs(Player.y - heat.y) > 0.01
-        heat.x, heat.y, heat.moving = Player.x, Player.y, moved
-        if moved then
-            if heat.value > 0 then heat.value = math.max(0, heat.value - 2 * dt) end
-        else
-            heat.value = heat.value + dt
-        end
-        local f = clamp(heat.value / heat.limit, 0, 1)
-        if f >= 0.5 and not heat.warned then
-            heat.warned = true
-            Audio.PlaySound("Warning", 0.20)
-        elseif f < 0.25 then
-            heat.warned = false
-        end
-        -- The heart glows white and the embers close in as it overheats.
-        local o, w = colors.orange, {255, 244, 214}
-        Player.sprite.color32 = {o[1] + (w[1] - o[1]) * f, o[2] + (w[2] - o[2]) * f, o[3] + (w[3] - o[3]) * f}
-        local radius = 19 - 11 * f
-        for i, ember in ipairs(heat.embers) do
-            local angle = i * math.pi / 3 + Time.time * 2.4
-            ember.MoveToAbs(Player.absx + radius * math.cos(angle), Player.absy + radius * math.sin(angle))
-            ember.alpha = 0.9 * f
-        end
-        if heat.value >= heat.limit then
-            heat.value = 0
-            if a.overheat then a.overheat() end
-        end
+    -- In phase 2.5 a duet may hand the heart a second colour for its closing
+    -- strikes, with no episode of its own. It stays until the wave ends.
+    function self.take(id)
+        begin(id, false, true)
+        a.hint("soulHold")
     end
+
 
     local function updateDash(dt)
         local dx = (held("Right") and 1 or 0) - (held("Left") and 1 or 0)
@@ -577,8 +569,8 @@ function M.new(a)
         if dash then
             dashFx.update(dt)
             updateDash(dt)
-        elseif heat then
-            updateHeat(dt)
+        elseif slider then
+            slider.update(dt)
         elseif color == "green" then
             facing=guard.direction(facing)
             guard.update(dt,facing)
@@ -599,15 +591,6 @@ function M.new(a)
         local rule = p.GetVar("soulRule")
         if rule == "cyan" and dash and dash.active then
             dashFx.passFire()
-            return true
-        end
-        -- Orange fire cannot catch a heart that keeps moving.
-        if rule == "orange" then return heat ~= nil and heat.moving end
-        if color == "yellow" and blessing and blessing.p.isactive then
-            blessing.p.Remove()
-            blessing = nil
-            p.Remove()
-            Audio.PlaySound("dang", 0.34)
             return true
         end
         return false

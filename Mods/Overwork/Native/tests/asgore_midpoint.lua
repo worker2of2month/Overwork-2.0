@@ -6,13 +6,13 @@ require("Libraries/SoulLessons").skipAll()
 local update, death, signal = Update, BeforeDeath, PhaseTwoSoulCue
 local tick = coroutine.yield
 local colors, defenses = {}, 0
-local orangeActive
+-- Phase 2.0 lends the heart one SOUL in six duets of its first lap.
+local openingSouls = {[2]="orange", [4]="purple", [5]="cyan", [6]="yellow", [8]="blue", [9]="green"}
 
 function PhaseTwoSoulCue(color)
-    orangeActive = color=="orange"
     if color~="clear" then
         if not phaseTwoSoulsActive then
-            assert((phaseTwoRound==5 and color=="cyan") or (phaseTwoRound==8 and color=="blue"))
+            assert(openingSouls[phaseTwoRound]==color, ("unexpected %s SOUL in round %d"):format(color, phaseTwoRound))
         end
         colors[color]=true
     end
@@ -125,7 +125,9 @@ local function writeMidpoint()
     waitFor("ACTIONSELECT")
     local hits=midpointCase=="counterExtra" and 16 or 15
     assert(phaseTwoHits==hits and phaseTwoRound==18 and phaseTwoPattern=="echo" and phaseTwoSoulsActive)
-    assert(colors.cyan and colors.blue and not colors.orange, "expected both short lessons before the midpoint")
+    for _, color in pairs(openingSouls) do
+        assert(colors[color], "expected the "..color.." SOUL in phase 2.0 before the midpoint")
+    end
     if ordinary then resources() end
     print(("saved midpoint from %s at %d confirmed hits"):format(midpointCase,hits))
     State("DONE")
@@ -146,16 +148,17 @@ local function readMidpoint()
     item()
     defend(15,true)
     waitFor("ACTIONSELECT")
-    for hit=16,25 do
+    local goal=PhaseTwoHitGoal()
+    for hit=16,goal do
         fight(true)
         defend(hit,true)
-        assert(phaseTwoFinalDefense == (hit==25))
-        if hit<25 then waitFor("ACTIONSELECT") end
+        assert(phaseTwoFinalDefense == (hit==goal))
+        if hit<goal then waitFor("ACTIONSELECT") end
     end
     waitFor("ASGORESOULS")
-    assert(phaseTwoHits==25 and defenses==12, "expected two empty turns and ten defenses after real hits")
+    assert(phaseTwoHits==goal and defenses==goal-13, "expected two empty turns and a defense after each real hit")
     while not phaseTwoRuinsReady do
-        assert(GetCurrentState()=="ASGORESOULS", "another combat turn followed the tenth hit")
+        assert(GetCurrentState()=="ASGORESOULS", "another combat turn followed the final hit")
         Input.Confirm=Time.frameCount%2
         tick()
     end
@@ -170,8 +173,8 @@ local transition=EnteringState
 function EnteringState(nextState,oldState)
     transition(nextState,oldState)
     if midpointCase=="resume" and nextState=="DONE" then
-        assert(phaseTwoHits==25 and phaseTwoRuinsReady and defenses==12)
-        print("completed the ending with ten new strikes from the saved midpoint")
+        assert(phaseTwoHits==PhaseTwoHitGoal() and phaseTwoRuinsReady and defenses==phaseTwoHits-13)
+        print(("completed the ending with %d new strikes from the saved midpoint"):format(phaseTwoHits-15))
     end
 end
 
@@ -186,10 +189,6 @@ function Update()
     if coroutine.status(replay)~="dead" then
         local ok,err=coroutine.resume(replay)
         assert(ok,debug.traceback(replay,err))
-    end
-    -- The orange SOUL scorches a heart that stops, outside the stubbed collisions.
-    if orangeActive and GetCurrentState()=="DEFENDING" then
-        rawset(Input, math.floor(Time.frameCount/30)%2==0 and "Left" or "Right", 2)
     end
     update()
 end

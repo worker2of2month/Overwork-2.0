@@ -30,7 +30,7 @@ function Update()
         if phaseTwoLesson or Encounter and Encounter.phaseTwoLesson then
             rawset(Input, "Confirm", age % 4 == 0 and 1 or 0)
         end
-        -- The orange SOUL burns a heart that stops: keep walking side to side.
+        -- The orange SOUL slides on its own; steer it from side to side.
         if phaseTwoActiveSoul == "orange" then
             rawset(Input, math.floor(Time.frameCount / 30) % 2 == 0 and "Left" or "Right", 2)
         end

@@ -49,7 +49,7 @@ local updateIntro
 local updateOutro
 local phaseTwo
 local phaseTwoDialogue = require "Libraries/AsgorePhaseTwoDialogue"
-local phaseTwoReply, quietTurns = nil, 0
+local phaseTwoReply, quietTurns, phaseTwoFloweyStruck = nil, 0, false
 local setBattleButtons
 local phaseTwoInMenu, phaseTwoCounted = false, false
 local phaseTwoCounter = false
@@ -62,6 +62,8 @@ local finishTraining
 local phaseTwoHateGrant, midpointHateGrant = 7, 3
 local phaseTwoSoulStartRound
 local hitGoal = 25
+-- Phase-two strikes by campaign difficulty. Hard adds five defenses to phase 2.5.
+local phaseTwoHitGoals = {25, 25, 30}
 -- The barrier fight: seven defenses before the absorption, then five in phase 3.5.
 local barrierHitGoal, ascendedHitGoal = 7, 5
 local barrierAscendedKey = "Overwork.Barrier.Ascended"
@@ -587,6 +589,11 @@ function PhaseTwoSignal(hint)
     return phaseTwoHits
 end
 
+-- The confirmed strike that starts the ending.
+function PhaseTwoHitGoal()
+    return hitGoal
+end
+
 -- Replays use this cue to identify each attack in the barrier fight.
 -- The scene answers SOUL colours by sending that SOUL to the heart.
 function BarrierTell(id, direction)
@@ -788,6 +795,8 @@ local function applyCampaignDifficulty()
         if saved == 1 or saved == 2 then difficulty = saved end
     end
     campaignDifficulty = difficulty
+    -- The barrier fight sets its own goal after this.
+    if not phaseThreeBattle then hitGoal = phaseTwoHitGoals[difficulty] end
     phases = phasePlan(difficulty)
     campaignMaxTier = phases.maxTier
     enemies[1].Call("SetFirstBattleDifficulty", {difficulty})
@@ -1083,19 +1092,38 @@ function EnemyDialogueStarting()
         return
     end
     if phaseTwo then
-        local speech = phaseTwoReply
-        phaseTwoReply = nil
+        local speech
+        if phaseTwoReply then
+            speech = table.remove(phaseTwoReply, 1)
+            if not phaseTwoReply[1] then phaseTwoReply = nil end
+        end
         if not speech and phaseTwoHits < hitGoal then
-            local exchange
+            local exchange, protest
             if phaseTwoCounted then
-                exchange = phaseTwoHits == 1 and phaseTwoTarget == "flower" and phaseTwoDialogue.flowerOpening
-                    or phaseTwoDialogue.turns[phaseTwoHits]
+                -- Flowey protests the first swing aimed at him, then the turn plays as usual.
+                local firstAtFlowey = phaseTwoTarget == "flower" and not phaseTwoFloweyStruck
+                if firstAtFlowey and phaseTwoHits == 1 then
+                    exchange, phaseTwoFloweyStruck = phaseTwoDialogue.flowerOpening, true
+                else
+                    exchange = phaseTwoDialogue.turnsFor(hitGoal)[phaseTwoHits]
+                    protest = firstAtFlowey
+                end
             else
                 quietTurns = quietTurns + 1
                 exchange = phaseTwoDialogue.quiet[quietTurns]
             end
             exchange = phaseTwoDialogue.pick(exchange, deaths)
-            if exchange then speech, phaseTwoReply = exchange[1], exchange[2] end
+            if exchange then
+                -- The rest of the exchange plays before the menu returns, one line per bubble.
+                local lines = {table.unpack(exchange)}
+                -- A turn holds three lines at most; a full one leaves the protest for a later swing.
+                if protest and #lines < 3 then
+                    table.insert(lines, 1, phaseTwoDialogue.floweyStruck)
+                    phaseTwoFloweyStruck = true
+                end
+                speech = table.remove(lines, 1)
+                phaseTwoReply = lines[1] and lines or nil
+            end
         end
         enemies[1].currentdialogue, enemies[2].currentdialogue = {}, {}
         if speech then

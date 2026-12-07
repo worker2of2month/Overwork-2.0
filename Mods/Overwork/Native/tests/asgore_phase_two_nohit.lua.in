@@ -36,7 +36,8 @@ end
 local replay = coroutine.create(function()
     waitFor("ACTIONSELECT")
     initialHP, initialMaxHP = Player.hp, Player.maxhp
-    for hit = 1, 25 do
+    local goal = PhaseTwoHitGoal()
+    for hit = 1, goal do
         local target = hit % 2 == 1 and 1 or 2
         assert(UI.GetCurrentButton() == "FIGHT")
         press("Confirm")
@@ -48,16 +49,16 @@ local replay = coroutine.create(function()
         press("Confirm")
         waitFor("DEFENDING")
         assert(phaseTwoHits == hit and phaseTwoRound == hit and not phaseTwoStagger)
-        assert(phaseTwoSoulsActive == (hit > 15) and phaseTwoFinalDefense == (hit == 25))
+        assert(phaseTwoSoulsActive == (hit > 15) and phaseTwoFinalDefense == (hit == goal))
         local routes = phaseTwoSoulsActive and duets or opening
         drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, phaseTwoRound)
         turns = turns + 1
-        waitFor(hit == 25 and "ASGORESOULS" or "ACTIONSELECT")
+        waitFor(hit == goal and "ASGORESOULS" or "ACTIONSELECT")
         drive = nil
     end
     waitFor("ASGORESOULS")
-    assert(turns == 25 and phaseTwoHits == 25)
-    print("25 hits and 25 defenses without taking damage")
+    assert(turns == goal and phaseTwoHits == goal)
+    print(("%d hits and %d defenses without taking damage"):format(goal, goal))
     State("DONE")
 end)
 

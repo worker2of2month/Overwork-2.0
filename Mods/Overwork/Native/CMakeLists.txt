@@ -246,13 +246,13 @@ if(BUILD_TESTING)
     add_test(NAME asgore_rematches COMMAND ${CMAKE_COMMAND} -DTEST_PROGRAM=$<TARGET_FILE:UTPRmaster>
         "-DGAME_DEFAULT=${utpr_game_root}/Default" -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_rematches.cmake)
     add_test(NAME asgore_sixroots COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_sixroots.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
-    set_tests_properties(asgore_sixroots PROPERTIES PASS_REGULAR_EXPRESSION "25 confirmed hits: mixed, 13/12")
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 58000)
+    set_tests_properties(asgore_sixroots PROPERTIES PASS_REGULAR_EXPRESSION "30 confirmed hits: mixed, 15/15")
     add_test(NAME asgore_duet_repeats COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_duet_repeats.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 200000)
     set_tests_properties(asgore_duet_repeats PROPERTIES PASS_REGULAR_EXPRESSION "verified both targets and laps in the opening and SOUL decks")
     add_test(NAME asgore_soul_controls COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_soul_controls.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 11000)
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 16000)
     set_tests_properties(asgore_soul_controls PROPERTIES PASS_REGULAR_EXPRESSION "verified five SOUL controls and restored movement")
     add_test(NAME asgore_soul_lessons COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_soul_lessons.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2.5 --frames 6000)
@@ -304,8 +304,8 @@ if(BUILD_TESTING)
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 45000)
     set_tests_properties(asgore_duets_nohit PROPERTIES PASS_REGULAR_EXPRESSION "verified 28 late duet routes without damage")
     add_test(NAME asgore_phase_two_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_phase_two_nohit.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 50000)
-    set_tests_properties(asgore_phase_two_nohit PROPERTIES PASS_REGULAR_EXPRESSION "25 hits and 25 defenses without taking damage")
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 60000)
+    set_tests_properties(asgore_phase_two_nohit PROPERTIES PASS_REGULAR_EXPRESSION "30 hits and 30 defenses without taking damage")
     add_test(NAME asgore_barrier_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_barrier_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 20000)
     set_tests_properties(asgore_barrier_nohit PROPERTIES PASS_REGULAR_EXPRESSION "seven barrier defenses and soul absorption completed without taking damage")
@@ -325,8 +325,8 @@ if(BUILD_TESTING)
         file(GENERATE OUTPUT "${replay}" CONTENT
             "phaseTwoTestTarget = '${target}'\n${replay_script}")
         add_test(NAME asgore_sixroots_${target} COMMAND UTPRmaster encounter "${replay}"
-            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 48000)
-        set_tests_properties(asgore_sixroots_${target} PROPERTIES PASS_REGULAR_EXPRESSION "25 confirmed hits: ${target},")
+            --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 58000)
+        set_tests_properties(asgore_sixroots_${target} PROPERTIES PASS_REGULAR_EXPRESSION "30 confirmed hits: ${target},")
     endforeach()
     foreach(phase IN ITEMS 1 1.5 2)
         add_test(NAME asgore_debug_phase_${phase} COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_debug_phase.lua"
