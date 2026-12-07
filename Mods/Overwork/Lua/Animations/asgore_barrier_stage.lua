@@ -93,7 +93,7 @@ return function(floorY, kingX)
     local eyeFrames = {"asgore_phase1/attack/normal_eyeflash1", "asgore_phase1/attack/normal_eyeflash2",
                        "asgore_phase1/attack/normal_eyeflash3", "asgore_phase1/attack/normal_eyeflash3",
                        "asgore_phase1/attack/normal_eyeflash4", "asgore_phase1/attack/normal_eyeflash5", "empty"}
-    local tints = {{66, 236, 255}, {255, 157, 55}, {60, 110, 255}, {211, 105, 255}, {86, 240, 119}, {255, 230, 70}}
+    local tints = {{66, 236, 255}, {255, 157, 55}, {60, 110, 255}, {211, 105, 255}, {0, 192, 0}, {255, 230, 70}}
     local eyeTints = {still = {0.25, 1.0, 1.0}, move = {1.0, 0.65, 0.0}, red = {1.0, 0.0, 0.0}}
     for id, i in pairs(colorIndex) do
         eyeTints[id] = {tints[i][1] / 255, tints[i][2] / 255, tints[i][3] / 255}

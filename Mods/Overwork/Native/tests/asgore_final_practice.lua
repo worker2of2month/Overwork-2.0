@@ -136,7 +136,7 @@ function EnemyDialogueStarting()
     speech = speech + 1
     local monster = enemies[1]
     assert(monster.landedHits == 40 and monster.exhausted)
-    assert(#monster.currentdialogue == (speech == 1 and 5 or 1))
+    assert(#monster.currentdialogue == (speech == 1 and 9 or 1))
     if speech == 1 then
         standingY, floorY = asgoreTorso.absy, asgoreFeet.absy
     else
@@ -156,8 +156,9 @@ function Update()
     rawset(Input, "Cancel", inIntro and frames % 9 == 1 and 1 or 0)
     rawset(Input, "Right", 0)
     if state == "ASGOREBOW" then
-        if not introStart and NewAudio.GetAudioName("src", false) == "asgore_phase1_final_intro" then
-            assert(Audio.isPlaying)
+        if not introStart then
+            assert(NewAudio.GetAudioName("src", false) == "asgore_phase1_final_intro" and Audio.isPlaying
+                   and Audio.playtime < 0.1, "the intro did not start as Asgore fell")
             introStart, introDuration = Time.time - Audio.playtime, Audio.totaltime
         end
         kneelX = kneelX or Player.absx
@@ -180,7 +181,7 @@ function Update()
         if name ~= memoryCels[cel] then
             if standing[name] then
                 if appeared then
-                    assert(Time.time - appeared > 4 and lastOpacity < 0.02, "memory ended abruptly")
+                    assert(Time.time - appeared > 2.2 and lastOpacity < 0.02, "memory ended abruptly")
                 end
                 appeared, figureX, figureY = Time.time, memory.absx, memory.absy
                 assert(math.abs(figureX - kneeling.absx) >= kneeling.width / 2 and memory.alpha < 0.02)
@@ -196,8 +197,9 @@ function Update()
         assert(memory.absy >= 0 and memory.absy + memory.height * memory.yscale <= 480, "cropped memory")
         assert(memory.alpha >= 0 and memory.alpha <= 0.61)
         local age = Time.time - appeared
-        if age > 0.72 and age < 2.75 then assert(memory.alpha > 0.59) end
-        if age > 2.85 then assert(memory.alpha <= lastOpacity, "dissolve reversed") end
+        -- A 2.32 s slot: fully faded in at 0.38 s, dissolving from 1.50 s.
+        if age > 0.40 and age < 1.48 then assert(memory.alpha > 0.59) end
+        if age > 1.53 then assert(memory.alpha <= lastOpacity, "dissolve reversed") end
         lastOpacity = memory.alpha
         assert(kneeling.absy == floorY - asgoreFeet.height / 2 + 6, "knees are off the floor")
         assert(asgoreTorso.absy < standingY - 30 and asgoreHead.spritename:match("/bowed$"))

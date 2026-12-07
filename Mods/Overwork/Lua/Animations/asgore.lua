@@ -171,10 +171,11 @@ local memories = {
                                 {1.02, "SansClutch"}, {1.54, "SansSpent"}}}
 }
 local memorySprite, kneelingSprite
--- Give the memories ten extra seconds before the musical intro, keeping the rise on its cue.
-AsgoreMemoryLeadIn = 10
-local fallDuration, firstMemoryAt, montageDuration = 0.42, 0.70, 11.60 + AsgoreMemoryLeadIn
+-- Cues in the 16.692 s intro, which starts with the fall. The final 3.37 s cover the last line and the tears.
+local fallDuration, firstMemoryAt, montageDuration = 0.42, 0.70, 11.60
 local memoryDuration = montageDuration / #memories
+-- Each memory's fade, collapse and dissolve are timed for a 4.32 s slot and scaled to fit.
+local memoryTimeline = 4.32
 local riseAt = firstMemoryAt + montageDuration + 0.24
 local riseDuration = 0.78
 
@@ -197,7 +198,7 @@ local function updateMemory(elapsed)
         removeMemory()
         return
     end
-    local age = elapsed - index * memoryDuration
+    local age = (elapsed - index * memoryDuration) * memoryTimeline / memoryDuration
     -- Stretch each character's original sequence between the standing pose and the final dissolve.
     local lastCue = memory.frames[#memory.frames][1]
     local firstHit = memory.frames[2][1]
@@ -218,7 +219,7 @@ local function updateMemory(elapsed)
         memorySprite.MoveTo(memory.x, math.floor(y + 0.5))
     end
     local fadeIn = math.min(1, age / 0.70)
-    local dissolve = math.min(1, math.max(0, (age - 2.8) / (memoryDuration - 2.8)))
+    local dissolve = math.min(1, math.max(0, (age - 2.8) / (memoryTimeline - 2.8)))
     memorySprite.alpha = 0.60 * fadeIn * fadeIn * (3 - 2 * fadeIn) * (1 - dissolve)
     memorySprite.shader.SetFloat("dissolve", dissolve * dissolve)
 end

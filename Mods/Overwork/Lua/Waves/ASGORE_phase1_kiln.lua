@@ -1,5 +1,6 @@
 local P = require "TiredPatterns"
-local crossfire = require("ForgeVolley")("burner")
+-- The rim nozzles breathe fire jets (Libraries/ForgeJet.lua) down heated columns.
+local jets = require("ForgeJet")()
 local cell = 46
 local columns, rows = 5, 3
 P.arena(columns * cell, rows * cell)
@@ -31,16 +32,17 @@ local function begin(round)
         end
     end
     if P.tier >= 2 and round > 1 then
+        -- One or two columns that start hot at the rim burn their whole length
+        -- with the grates. The thin jet leaves room to stand beside it on a cold grate.
         local fromBelow = P.tier >= 3 and round % 2 == 0
         local row = fromBelow and 1 or rows
-        local y = (fromBelow and -1 or 1) * (Arena.height / 2 - 7)
+        local y = (fromBelow and -1 or 1) * Arena.height / 2
         local fired = 0
         local limit = P.tier >= 4 and 2 or 1
         for i = 1, columns do
             local col = round % 2 == 0 and i or columns + 1 - i
             if heated(round, row, col) then
-                crossfire.aim((col - 3) * cell, y, fromBelow and 90 or -90,
-                              94 + 14 * P.tier, windup + fired * 0.24)
+                jets.fire((col - 3) * cell, y, fromBelow and 90 or -90, Arena.height, windup, burn, false, 0.55)
                 fired = fired + 1
                 if fired == limit then break end
             end
@@ -107,7 +109,7 @@ local function thrust(t)
 end
 
 local function tick(round, t, previous)
-    crossfire.update()
+    jets.update()
     local heat = P.ease(t / windup)
     if strike then thrust(t)
     else P.pose(0, 0, 7 * heat * (1 - P.ease((t - windup) / 0.25))) end
@@ -125,10 +127,10 @@ end
 
 Update = P.play(6 + P.tier, windup + burn, begin, tick)
 function OnHit(p)
-    if not crossfire.hit(p) then P.hit(p) end
+    if not jets.hit(p) then P.hit(p) end
 end
 function EndingWave()
-    crossfire.clear()
+    jets.clear()
     P.clear()
     Encounter.Call("SetAsgorePlantedTrident")
 end

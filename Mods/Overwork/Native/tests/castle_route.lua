@@ -1,6 +1,4 @@
 local runtime = getmetatable(_ENV).__index
--- This route checks the audience itself; the training offer has its own test.
-SetAlMightyGlobal("Overwork.Training.Asked", true)
 
 local function driveChest()
     local restored = GetRealGlobal("ChestTest.Prepared")
@@ -154,6 +152,14 @@ function EventPage0()
         return
     elseif map == "last_corridor" and GetRealGlobal("CastleTest.Returning") then
         assert(entrance[1] == 2280 and entrance[2] == 161)
+        -- The entrance refills HP on every visit; at full HP that must stay silent.
+        local i = 1
+        while NewAudio.Exists("CollisionSoundChannel" .. i) do
+            local channel = "CollisionSoundChannel" .. i
+            assert(NewAudio.isStopped(channel) or NewAudio.GetAudioName(channel, false) ~= "hurtsound",
+                "returning to the corridor played the hurt sound")
+            i = i + 1
+        end
         SetRealGlobal("CastleTest.Returning", false)
         SetRealGlobal("CastleTest.Retraced", true)
         runtime.Input = {Up = 2}
@@ -204,7 +210,7 @@ function EventPage0()
             elseif speeches == 4 then
                 assert(glancedAway and Event.GetDirection("Asgore") == 2)
                 local text = table.concat(pages, " ")
-                local cues = russian and {"пророчество", "истребление", "Сноуден", "Тори"}
+                local cues = russian and {"пророчество", "истребление", "Сноудин", "Тори"}
                     or {"prophecy", "extermination", "Snowdin", "Tori"}
                 local start = 1
                 for _, cue in ipairs(cues) do

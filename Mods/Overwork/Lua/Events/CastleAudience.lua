@@ -46,26 +46,7 @@ local function walkTo(x, y)
     until not Event.IsMoving("Asgore")
 end
 
--- Once, at the first audience, Chara may rehearse the fight before it starts
--- (Encounters/Training.lua). Talking to the king afterwards starts the battle.
-local function offerTraining()
-    local training = require "TrainingLessons"
-    if (audienceDeaths or 0) > 0 or GetAlMightyGlobal(training.askedKey) or GetAlMightyGlobal(training.doneKey) then
-        return false
-    end
-    SetAlMightyGlobal(training.askedKey, true)
-    local red, ru = "[color:ff0000]", GetLanguage() == "ru"
-    General.SetChoice({red .. (ru and "Потренироваться" or "Train first"), red .. (ru and "Сразу к нему" or "Face him")},
-                      red .. (ru and "Сначала прогнать всё в голове? Он не узнает." or "Run through it in my head first? He won't know."))
-    if lastChoice ~= 0 then return false end
-    Event.SetPage("Asgore", 2)
-    Player.CanMove(true)
-    General.SetBattle("Training", "fast", true)
-    return true
-end
-
 local function beginBattle()
-    if offerTraining() then return end
     Event.SetAnimHeader("Player", "CharaFlash")
     General.Wait(6)
     Event.SetAnimHeader("Player", "")
@@ -224,7 +205,7 @@ function EventPage1()
         "Или что «освободить» означает свободу.",
         "Но теперь я вижу, что это означает истребление...",
         "Мне очень жаль, что я не смог узнать о твоём присутствии раньше.",
-        "Я должен был встретить тебя, как и остальных людей, на выходе из Сноудена.",
+        "Я должен был встретить тебя, как и остальных людей, на выходе из Сноудина.",
         "Но я был слишком отвлечён своим несчастьем... и своими сожалениями...",
         "Я прошу простить меня, Тори, за то, что я собираюсь сделать..."
     } or {

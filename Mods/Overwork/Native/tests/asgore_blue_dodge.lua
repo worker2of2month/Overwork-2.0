@@ -1,11 +1,12 @@
--- Play the same tracked trident used by the duet and press the real Confirm
--- input only when the blade changes colour. Hits use the native collision pass.
+-- Play the same tracked trident used by the duet. There is no parry: the blade
+-- never asks for one, Z under it changes nothing, and stepping out from under
+-- it once the king's eye flashes avoids every blow. Hits use the native collision pass.
 Encounter={Call=function() end}
 local makeBullet, sound=CreateProjectileAbs, Audio.PlaySound
-local spear, attack, trial, frame, flashes, deflections, impacts, spearHits
-local litLastFrame, litAt, bounced, sparks, restoreAt, restoredX
+local spear, attack, trial, frame, flashes, flashAt, deflections, impacts, spearHits
+local restoreAt, restoredX, away
 local bud, firstSeed, seedDipped
-local cases={"short","held","full","interrupt"}
+local cases={"still","dodge","full","interrupt"}
 local tint
 
 function CreateProjectileAbs(name,...)
@@ -16,6 +17,7 @@ end
 function Audio.PlaySound(name,...)
     if name=="dang" then deflections=deflections+1 end
     if name=="hammerhit" then impacts=impacts+1 end
+    if name=="eyeflash" then flashes, flashAt=flashes+1, frame end
     return sound(name,...)
 end
 local makeRelative=CreateProjectile
@@ -27,7 +29,6 @@ end
 local makeSprite=CreateSprite
 function CreateSprite(name,layer,...)
     local s=makeSprite(name,layer,...)
-    if name=="px" and layer=="Top" then sparks[#sparks+1]=s end
     if name=="asgore_phase2/strikes/pod0" then bud=s end
     return s
 end
@@ -41,8 +42,8 @@ end
 local trident=require "BlueTrident"
 local function begin()
     trial=(trial or 0)+1
-    frame,flashes,deflections,impacts,spearHits=0,0,0,0,0
-    litLastFrame,bounced,sparks,restoreAt=false,false,{},nil
+    frame,flashes,flashAt,deflections,impacts,spearHits=0,0,nil,0,0,0
+    restoreAt,away=nil,nil
     bud,firstSeed,seedDipped=nil,nil,false
     Player.MoveTo(0,0,true)
     tint=Player.sprite.color32
@@ -56,14 +57,13 @@ Player.hp=99
 begin()
 
 function Update()
-    rawset(Input,"Confirm",0)
-    rawset(Input,"Right",0)
+    for _,key in ipairs({"Confirm","Left","Right"}) do rawset(Input,key,0) end
     if restoreAt then
         rawset(Input,"Right",2)
         if Time.frameCount-restoreAt<3 then return end
         assert(Player.x>restoredX, "native movement was still locked after blue")
         if trial==#cases then
-            print("verified blue parry, recoil, missed input and both cleanups")
+            print("verified the blue trident without a parry, dodges and both cleanups")
             EndWave()
         else begin() end
         return
@@ -71,50 +71,41 @@ function Update()
     frame=frame+1
     local kind=cases[trial]
     local ink=spear.sprite.color32
-    local lit=ink[3]>ink[1] and ink[1]<180
-    if lit and not litLastFrame then
-        flashes=flashes+1
-        litAt=frame
-        assert(#sparks==2 and sparks[1].alpha==0 and sparks[2].alpha==0, "the soul prompted a parry")
+    assert(not (ink[3]>ink[1] and ink[1]<180), "the blade turned cyan as if it could be parried")
+    if flashAt then
+        if kind=="still" and frame-flashAt==8 then rawset(Input,"Confirm",1) end
+        -- Step out from under the point while the eye flashes, towards the roomier side.
+        if (kind=="dodge" or kind=="full") and frame-flashAt<26 then
+            away=away or (Player.x>0 and "Left" or "Right")
+            rawset(Input,away,2)
+        elseif frame-flashAt>=26 then away=nil end
     end
-    -- React to the blue blade, including a late press after 300 ms in
-    -- the full duet and after 400 ms in the introductory exercise.
-    local reaction=kind=="short" and 24 or kind=="full" and ({0,9,14,18})[flashes] or 0
-    if kind=="held" then rawset(Input,"Confirm",frame==1 and 1 or 2)
-    elseif lit and frame-litAt==reaction then rawset(Input,"Confirm",1) end
-    litLastFrame=lit
-    local y=spear.y
     local done=attack.update()
     if firstSeed and firstSeed.isactive then
         assert(firstSeed.GetVar("danger")=="root" and bud.isactive)
         assert(math.abs(bud.absy-(Player.absy-Player.y+Arena.height/2-8))<0.01)
         seedDipped=seedDipped or firstSeed.y<Arena.height/2-14
     end
-    if kind~="held" and lit and Input.Confirm==1 then
-        assert(sparks[1].alpha>0 and sparks[2].alpha>0, "missing feedback after a parry")
-    end
-    if deflections>0 and spear.y>y and spear.sprite.rotation~=270 and not spear.GetVar("danger") then
-        bounced=true
-    end
-    if kind=="interrupt" and lit then done=true end
+    if kind=="interrupt" and flashes>0 then done=true end
     if not done then return end
-    if kind=="short" or kind=="full" then
-        local n=kind=="short" and 1 or 4
-        assert(flashes==n and deflections==n and impacts==0 and spearHits==0 and bounced and Player.hp>0)
-        if kind=="short" then assert(frame>=120 and frame<=240,"opening exercise too long or short") end
-    elseif kind=="held" then
-        assert(flashes==1 and deflections==0 and impacts==1 and spearHits>0,"holding Confirm parried or avoided the blow")
+    assert(deflections==0, "the trident was deflected")
+    if kind=="still" then
+        assert(flashes==1 and impacts==1 and spearHits>0, "Z under the blade parried or avoided the blow")
+    elseif kind=="dodge" then
+        assert(flashes==1 and impacts==1 and spearHits==0, "stepping out from under the blade did not avoid it")
+        assert(frame>=120 and frame<=240,"opening exercise too long or short")
+    elseif kind=="full" then
+        assert(flashes==4 and impacts==4 and spearHits==0 and Player.hp>0, "a dodged strike still hit")
     end
     attack.clear()
     attack.clear()
     if kind=="full" then
         assert(seedDipped and not bud.isactive and not firstSeed.isactive, "missing Flowey volley or cleanup")
     else
-        assert(not bud and not firstSeed, "extra volley during introductory parry")
+        assert(not bud and not firstSeed, "extra volley during the introductory strike")
     end
     local restored=Player.sprite.color32
     assert(not spear.isactive and Arena.width==276 and Arena.height==144)
     for i=1,3 do assert(restored[i]==tint[i]) end
-    for _,s in ipairs(sparks) do assert(not s.isactive) end
     restoreAt,restoredX=Time.frameCount,Player.x
 end

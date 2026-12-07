@@ -277,15 +277,17 @@ class Menu {
             const auto encounter=mod/"Lua/Encounters/Encounter Asgore.lua";
             const bool tired=fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase1_drag.lua");
             const bool roots=fs::is_regular_file(mod/"Lua/Waves/ASGORE_phase2_sixroots.lua");
+            // In story order. "Flowey joins the fight" plays the rescue scene before phase 2;
+            // "Asgore and Flowey" starts the same fight without it.
             rows={{Action::selectPhase,uiText("Opening","Начало боя"),"1",true,encounter},
                   {Action::selectPhase,uiText("Exhausted Asgore","Уставший Азгор"),"1.5",tired,encounter},
+                  encounterRow("Flowey joins the fight","Флауи вступает в бой","2","Phase 2 - Six Roots.lua"),
                   {Action::selectPhase,uiText("Asgore and Flowey","Азгор и Флауи"),"2",roots,encounter},
-                  encounterRow("Six Roots rehearsal","Репетиция шести корней","2","Phase 2 - Six Roots.lua"),
-                  {Action::selectPhase,uiText("Six SOULs after 15 hits","Шесть душ после 15 попаданий"),"2.5",roots,encounter},
+                  {Action::selectPhase,uiText("The SOULs awaken","Души просыпаются"),"2.5",roots,encounter},
                   encounterRow("Phase 2 ending","Концовка второй фазы",uiText("2 end","2 финал"),"Phase 2 - Ending.lua"),
                   encounterRow("Asgore at the barrier","Азгор у барьера","3","Phase 3 - Barrier.lua"),
+                  encounterRow("Asgore takes the SOULs","Азгор принимает души",uiText("3 scene","3 сцена"),"Phase 3 - Barrier Preview.lua"),
                   encounterRow("Asgore with the six SOULs","Азгор с шестью душами","3.5","Phase 3.5 - Ascended.lua"),
-                  encounterRow("Barrier cutscene","Сцена у барьера","3","Phase 3 - Barrier Preview.lua"),
                   {Action::back,uiText("Back","Назад"),""}};
             break;
         }

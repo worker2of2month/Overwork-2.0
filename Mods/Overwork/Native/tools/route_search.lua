@@ -219,7 +219,9 @@ local function field()
     for _, item in ipairs(tracked) do
         local p = item.p
         local sprite = p.sprite
-        if sprite.alpha > 0.04 and not item.name:find("memory", 1, true) and not item.name:find("knot", 1, true)
+        -- First-fight slabs such as the vise jaws collide while drawn invisible.
+        local slab = phaseOne and p.GetVar("type") == "heavy"
+        if (sprite.alpha > 0.04 or slab) and not item.name:find("memory", 1, true) and not item.name:find("knot", 1, true)
            and item.name ~= "ut-heart" and item.name ~= "empty" and not item.p.GetVar("barrierStroke") then
             local angle = math.rad(sprite.rotation)
             local cosine, sine = math.cos(angle), math.sin(angle)
@@ -402,31 +404,69 @@ local function purplePolicy(obstacles)
     return horizontal
 end
 
+-- Nothing parries the blue SOUL's trident: once the king's eye flashes it has
+-- locked, so step out of the column it points down, towards the roomier side.
+local blueAway, eyeFlashAt
+local blueTap = 0 -- frames left in a short hop over the floor fire
+local playSound = Audio.PlaySound
+Audio.PlaySound = function(name, ...)
+    if name == "eyeflash" then eyeFlashAt = frameCounter end
+    return playSound(name, ...)
+end
+local function stepAway(columnX, reach)
+    local offset = Player.x - columnX
+    if math.abs(offset) >= reach then return "" end
+    local room = Arena.width / 2 - 10
+    if not blueAway then
+        blueAway = offset >= 0 and 1 or -1
+        if Player.x + blueAway * reach > room or Player.x + blueAway * reach < -room then blueAway = -blueAway end
+    end
+    -- Turn back at a wall rather than pin the heart against it.
+    if Player.x * blueAway >= room then blueAway = -blueAway end
+    return blueAway > 0 and "R" or "L"
+end
+
 local function bluePolicy(obstacles)
     local keys = ""
+    local away = ""
     for _, item in ipairs(tracked) do
         local p = item.p
-        if p.isactive and item.name == "asgore_phase1/attack/trident_horizontal" then
-            local c = p.sprite.color32
-            if c[3] > c[1] and c[1] < 180 and p.sprite.alpha > 0 and previous:find("Z", 1, true) == nil then keys = "Z" end
+        -- Phase two's tracked trident: the eye flash lasts about 40 frames, so
+        -- step out of the column shortly before the blade drops.
+        local sinceFlash = eyeFlashAt and frameCounter - eyeFlashAt
+        if p.isactive and item.name == "asgore_phase1/attack/trident_horizontal" and p.sprite.alpha > 0
+           and math.abs(p.sprite.rotation - 270) < 1 and sinceFlash and sinceFlash >= 26 and sinceFlash < 60 then
+            away = stepAway(p.absx - (Player.absx - Player.x), 34)
         end
-        if p.isactive and item.name == "hitbox_fire" then
+        if p.isactive and item.name == "hitbox_fire" and math.abs(p.y - Player.y) < 14 and blueTap == 0
+           and not barrier and Player.y <= -(Arena.height / 2 - 10) then
+            -- Hop by the time the ember needs to reach the heart, moving or not.
             local ahead = (p.x - Player.x) * (item.vx > 0 and -1 or 1)
-            if ahead > -6 and ahead < 34 + rnd() * 30 * temperature and math.abs(p.y - Player.y) < 14 then keys = keys .. "U" end
+            local closing = math.max(60, math.abs(item.vx) - (item.vx > 0 and 1 or -1) * heartVX) / 60
+            local frames = ahead / closing
+            if frames > -1 and frames < 8 + rnd() * 4 * temperature then blueTap = 5 end
         end
     end
-    -- Barrier rails roll along the floor; the falling blade is parried.
+    -- A short hop: five frames of Up clear the fire without reaching the ceiling.
+    if blueTap > 0 then
+        blueTap = blueTap - 1
+        keys = keys .. "U"
+    end
+    -- Barrier rails roll along the floor; the falling blade comes down the
+    -- steel guide at the takeoff mark.
     if barrier then
         for _, b in ipairs(obstacles) do
             if b.live and b.name:find("firewall_lip", 1, true) then
                 local ahead = (b.x - Player.x) * (b.vx > 0 and -1 or 1)
                 if ahead > -4 and ahead < 40 + rnd() * 20 and Player.y <= -62 and previous:find("U", 1, true) == nil then keys = keys .. "U" end
             end
-            if b.live and b.name:find("kiln_trident", 1, true) and b.p.GetVar("parryable")
-               and previous:find("Z", 1, true) == nil and rnd() < 0.5 + temperature then keys = keys .. "Z" end
+            if b.name == "px" and b.height > 60 and b.width < 6 then away = stepAway(b.x, 30) end
+            if b.live and b.name:find("kiln_trident", 1, true) then away = stepAway(b.x, 30) end
         end
     end
-    if rnd() < temperature * 0.1 then keys = keys .. (rnd() < 0.5 and "L" or "R") end
+    if away == "" then blueAway = nil end
+    keys = keys .. away
+    if away == "" and rnd() < temperature * 0.1 then keys = keys .. (rnd() < 0.5 and "L" or "R") end
     return keys
 end
 
@@ -566,6 +606,7 @@ local bestTrial = {}
 local maxAttempts = cfg.attempts or 4000
 frameCounter = 0
 
+local soulFloor
 local warpFrames = cfg.warp and expand(cfg.warpRoute)
 local warpAt, warpLast, warpPrevious, warpBlue
 local warpFrom = 0 -- the first frame on which the recording may drive again
@@ -608,6 +649,7 @@ local function restart()
     attempts = attempts + 1
     assert(attempts <= maxAttempts, ("no route after %d attempts; best frame %d"):format(attempts, best))
     trial, frameCounter, previous, dashCooldown, purpleLatch, direction = {}, 0, "", 0, 0, {0, 0}
+    blueAway, eyeFlashAt, blueTap = nil, nil, 0
     resetWarp()
     startWave()
 end
@@ -634,7 +676,8 @@ local function fail(frame)
     -- Branch again from the furthest attempt, a little earlier each time it fails.
     temperature = math.min(1.2, 0.08 + 0.05 * stuck)
     local back = math.min(cfg.maxBack or 420, math.floor((cfg.back or 18) * (1 + stuck * 0.22)))
-    local keep = math.max(cfg.floor or 0, best - back)
+    -- floorAtSoul = "blue" never backs up past the frame that SOUL first took the heart.
+    local keep = math.max(cfg.floor or 0, soulFloor or 0, best - back)
     committed = {}
     for i = 1, math.min(keep, #bestTrial) do committed[i] = bestTrial[i] end
     if attempts % 25 == 0 or cfg.verbose then
@@ -648,6 +691,7 @@ startWave()
 function Harness()
     frameCounter = frameCounter + 1
     local keys
+    if cfg.floorAtSoul and soul == cfg.floorAtSoul and not soulFloor then soulFloor = frameCounter - 2 end
     local recorded = warpFrames and warpKeys()
     if frameCounter <= #committed then
         observe()

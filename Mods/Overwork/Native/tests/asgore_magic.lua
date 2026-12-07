@@ -12,7 +12,7 @@ local ru = GetLanguage() == "ru"
 local listHint = ru and "Z - Описание   X - Назад" or "Z - Details   X - Back"
 local extinguishTitle = ru and "Потушить себя" or "Extinguish"
 local healTitle = ru and "Лечение" or "Heal"
-local spentReason = ru and "Я уже колдовала в этот ход." or "I've already cast a spell this turn."
+local spentReason = ru and "Я уже колдовал в этот ход." or "I've already cast a spell this turn."
 local startSpeech, speechCount, lastLine = EnemyDialogueStarting, 0, nil
 
 function EnemyDialogueStarting()
@@ -539,7 +539,7 @@ local replay = coroutine.create(function()
     charge(96)
 
     local counters = {
-        {afterFight = 1, phrase = ru and "ненавижу" or "hate"},
+        {afterFight = 1, phrase = ru and "ненавидеть" or "hate"},
         {afterFight = 2, miss = true, phrase = ru and "Ты всё смотришь" or "You keep looking"},
         {afterFight = 4, interrupted = true},
     }

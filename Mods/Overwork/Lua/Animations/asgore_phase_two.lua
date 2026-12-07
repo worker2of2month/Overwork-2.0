@@ -24,15 +24,15 @@ local faceOffsets = {
 }
 local words = {
     ru = {
-        "Человек, хватит.[w:8] Ещё один удар, и я уже не поднимусь.",
-        "Он знает, король. Он за этим и пришёл.",
-        "Знаю.[w:8] И всё же прошу.",
+        "Рано обрадовался, человек.[w:8] Я ещё на ногах.",
+        "Тогда не стой столбом, король. Он ждать не станет.",
+        "Я тоже не стану.",
         saved="СОХРАНЕНО", ready="ВТОРАЯ ФАЗА"
     },
     en = {
-        "Human, enough.[w:8] One more blow, and I won't get back up.",
-        "They know, King. That's what they came for.",
-        "I know.[w:8] I'm asking anyway.",
+        "Don't celebrate yet, human.[w:8] I'm still on my feet.",
+        "Then don't just stand there, King. They won't wait.",
+        "Neither will I.",
         saved="FILE SAVED", ready="PHASE TWO"
     }
 }
@@ -60,7 +60,7 @@ local ending = {
     {speaker="king", ru="Ты ведь всё это время стоял рядом.", en="You were right beside me all this time."},
     {action="rise"},
     {speaker="king", ru="А я всё звал тебя цветком.", en="And I kept calling you flower."},
-    {speaker="king", ru="Человек, опусти нож.[w:12] Хотя бы на минуту.", en="Human, put the knife down.[w:12] Just for a minute."},
+    {speaker="king", ru="Человек.[w:12] Ты ответишь за него.", en="Human.[w:12] You will answer for him."},
     {action="collapse"},
     {action="warMemory"},
     {action="afterDust"}

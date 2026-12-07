@@ -1,5 +1,5 @@
 -- Replay the full late deck, including waves that require an extra turn to see.
--- Movement, SOUL actions and the tracking-trident parry use ordinary key edges.
+-- Movement and SOUL actions use ordinary key edges.
 @ASGORE_NOHIT_INPUT@
 local routes = (function()
 @ASGORE_DUET_ROUTES@

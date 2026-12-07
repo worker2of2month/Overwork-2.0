@@ -62,11 +62,11 @@ return {
         speech = {
             [0] = {"Я и на коленях достану тебя трезубцем.", "Even on my knees I can reach you with this trident."},
             [1] = {"Имя одного из стражей вертелось на языке.[w:6] Вспомню.", "A guard's name was on the tip of my tongue.[w:6] It'll come to me."},
-            [3] = {"За Барьером прошла ночь. А здесь всё ещё горит та свеча.", "Beyond the barrier a night has passed. Our candle is still lit."},
+            [3] = {"За барьером прошла ночь. А здесь всё ещё горит та свеча.", "Beyond the barrier a night has passed. Our candle is still lit."},
             [12] = {"Вот так же ты стоял перед ними. С клинком в руке.", "You stood before them just like that. Blade in hand."},
             [39] = {
-                {"Видишь полоску света у моих ног? Вот и утро.", "Я обещал им солнце, дитя.", "Кто из них дожил до рассвета, человек?"},
-                {"See that strip of light at my feet? Morning already.", "I promised them the sun, child.", "Which of them lived to see the dawn, human?"}
+                {"Видишь полоску света у моих ног? Вот и утро.", "Кто из них дожил до рассвета, человек?"},
+                {"See that strip of light at my feet? Morning already.", "Which of them lived to see the dawn, human?"}
             }
         }
     },
@@ -105,7 +105,7 @@ return {
         speech = {
             [0] = {"Прислушайся. Вода в желобе.", "Listen. Water in the gutter."},
             [1] = {"Ты сжал рукоять обеими руками.", "Both hands on the grip, I see."},
-            [3] = {"Вот так и я держал свой первый трезубец.", "That's how I held my first trident."},
+            [3] = {"Вот так и я впервые взялся за трезубец.", "That's how I held a trident the first time."},
             [12] = {"Устал я от звона железа.", "I'm tired of the sound of iron."},
             [39] = {"Теперь я слышу каждую каплю.", "I can hear every drop now."}
         }

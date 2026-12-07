@@ -24,9 +24,9 @@ function RefreshLanguage()
     noattackmisstext = ru and "МИМО" or nil
     defensemisstext = noattackmisstext
     if ru then
-        comments = {"На камнях остаются следы копоти.", "Азгор преграждает путь к Барьеру.", "От трезубца тянет жаром."}
+        comments = {"На камнях остаются следы копоти.", "Азгор преграждает путь к барьеру.", "От трезубца тянет жаром."}
         commands = {"Заговорить", "Прислушаться", "Оглядеться"}
-        check = "Король подземелья. Обеими руками держит трезубец."
+        check = "Король Подземелья. Обеими руками держит трезубец."
     else
         comments = {"Soot settles on the stones.", "Asgore stands between you and the barrier.", "Heat rolls off the trident."}
         commands = {"Talk", "Listen", "Look"}
@@ -35,22 +35,20 @@ function RefreshLanguage()
 end
 
 local lines = {
-    [0] = {"Что же ты медлишь, человек?", "Why do you hesitate, human?"},
+    [0] = {"Не торопишься. Я тоже.", "You're in no hurry. Neither am I."},
     [1] = {
-        {"Человек. До меня дошли вести из Сноудена.",
-         "А потом донесения перестали приходить.",
-         "Между тобой и целым миром остался только я."},
+        {"Человек. До меня дошли вести из Сноудина.",
+         "А потом донесения перестали приходить."},
         {"Human. Word reached me from Snowdin.",
-         "Then the reports stopped coming.",
-         "I'm all that stands between you and the rest of the world."}
+         "Then the reports stopped coming."}
     },
     [2] = {
-        {"Я [lettereffect:shake,1]ненавижу[lettereffect:none] тебя за то, что ты сделал с моим народом.",
+        {"Я столько лет учился никого не ненавидеть. Ты управился за одно утро.",
          "Здесь, в этом зале, я обещал им, что они ещё увидят солнце."},
-        {"I [lettereffect:shake,1]hate[lettereffect:none] you for what you did to my people.",
+        {"I spent years learning not to hate anyone. You undid that in one morning.",
          "Here in this hall I promised them they'd see the sun again."}
     },
-    [3] = {"Ты всё смотришь мне за плечо. Да, Барьер там.", "You keep looking over my shoulder. Yes, that's the barrier."},
+    [3] = {"Ты всё смотришь мне за плечо. Да, барьер там.", "You keep looking over my shoulder. Yes, that's the barrier."},
     [4] = {"Одной человеческой души мало, чтобы пройти сквозь него.", "One human soul alone can't pass through it."},
     [5] = {
         {"Моя душа переживёт меня на несколько мгновений.", "Тебе этого хватит."},
@@ -60,7 +58,7 @@ local lines = {
     [7] = {"Что ты сделаешь, когда выйдешь к людям?", "What will you do when you reach the surface?"},
     [8] = {"Там увидят ребёнка и протянут тебе руку.", "Someone will see a child and reach out a hand."},
     [9] = {
-        {"Я тоже подал руку девочке, когда она спросила дорогу домой.",
+        {"Однажды я подал руку девочке, когда она спросила дорогу домой.",
          "А лицо у неё было совсем как у тебя.[w:5] Особенно глаза."},
         {"I held out my paw once, to a girl who asked for the way home.",
          "Her face looked so much like yours.[w:5] The eyes, especially."}
@@ -72,7 +70,7 @@ local lines = {
     [11] = {"Когда мне сказали, что по лесу идёт ребёнок, я вспомнил её.", "When they told me a child was in the woods, I thought of her."},
     [12] = {"Я велел дозорным проводить тебя в город.", "I told the sentries to see you safely into town."},
     [13] = {"Я всё ждал, когда они вернутся.", "I kept waiting for them to come back."},
-    [14] = {"Сколько их вышло тебе навстречу? Ты хоть помнишь?", "How many came out to meet you? Do you even remember?"},
+    [14] = {"Дозорные были совсем молодые. Один ещё заикался.", "The sentries were so young. One of them still stammered."},
     [15] = {"А я, видишь, опять смотрю на сосуды.", "And here I am, looking at those vessels again."},
     [16] = {"Шесть душ под стеклом. Я мог принять их силу.", "Six souls under glass. I could have taken their power."},
     [17] = {"Если мне не хватит сил, за это заплатят те, наверху.", "If my strength fails, the people up there will pay for it."},
@@ -90,26 +88,26 @@ local lines = {
     [22] = {"Папирус с порога объявлял себя во весь голос.", "Papyrus used to announce himself from the doorway."},
     [23] = {"Я говорил ему, что во дворце его и так все знают.", "I'd tell him everyone in the palace knew him already."},
     [24] = {"Он так хотел стать стражем. За что ты его убил?", "He wanted so badly to be a guard. Why did you kill him?"},
-    [25] = {"А Ундина? Она велела остальным уходить.", "And Undyne? She told the others to run."},
+    [25] = {"Андайн велела всем уходить. А сама осталась.", "Undyne told everyone to run. She stayed behind."},
     [26] = {"Благодаря ей до дворца хоть кто-то добрался.", "She's the reason any of them reached the palace."},
     [27] = {"Этот медальон...[w:6] У сына был такой же.", "That locket...[w:6] My son had one like it."},
     [28] = {"Он носил его поверх свитера, чтобы все видели.", "He wore his over his sweater so everyone could see."},
     [29] = {"Сколько раз я застёгивал эту цепочку у него на шее.", "How many times did I fasten that chain around his neck?"},
     [30] = {"Я мог бы говорить о нём до рассвета.", "I could talk about him till dawn."},
-    [31] = {"У тех, кого ты убил, тоже остались родители.", "The ones you killed left parents behind too."},
+    [31] = {"Я знаю почти всех родителей в городе.", "I know nearly every parent in the city."},
     [32] = {"Сегодня у ворот одна мать ждала сына.", "A mother waited for her son at the gates today."},
     [33] = {"Увидела следы на камне. Думала, его.", "She saw tracks on the stone. She thought they were his."},
     [34] = {"А это были твои следы. В пыли моих подданных.", "They were yours. In the dust of my people."},
-    [35] = {"Боюсь, дороги назад уже нет.", "I'm afraid there's no way back now."},
-    [36] = {"Ты смотришь на моё колено. Да, оно подгибается.", "You're watching my knee. Yes, it's giving way."},
-    [37] = {"В кузнице шутили, что трезубец мне ещё сгодится вместо трости.", "At the forge they joked this trident would be my walking stick."},
-    [38] = {"Правы были. Хорошую вещь сработали.", "They were right. They made it well."},
+    [35] = {"Наверху прячутся дети. Они слышат, как мы бьёмся.", "Children are hiding upstairs. They can hear us fighting."},
+    [36] = {"Ты смотришь на моё колено. Зря. Я не упаду.", "You're watching my knee. Don't bother. I'm not going down."},
+    [37] = {"Тори говорила, что я упрямее любой горы.", "Tori used to say I was more stubborn than any mountain."},
+    [38] = {"Права была. Гора всё ещё стоит.", "She was right. This mountain is still standing."},
     [39] = {
         {"Ты ведь ждал, когда я его выроню?",
-         "Кузнец подогнал рукоять под мою лапу.",
+         "Не выроню. Он часть моей магии.",
          "У тебя был свой удар. Теперь мой."},
         {"You've been waiting for me to drop it, haven't you?",
-         "The smith shaped this grip to fit my paw.",
+         "I won't. It's part of my magic.",
          "You had your strike. Now it's my turn."}
     },
 }
@@ -165,18 +163,27 @@ function BeforeDamageValues(value)
 end
 
 function BeginFinalDialogue()
+    -- The last-stand line after the memories says who is still behind him; don't repeat it here.
     currentdialogue = russian() and {
+        "Сейчас...[w:10] отдышусь, и продолжим.",
         "Когда пришла первая весть, я приказал отпереть дворец.",
         "Думал, сюда ещё успеют добежать.",
         "До сих пор помню последнего. Он всё оглядывался.",
         "Он ждал сестру.[w:6] Она так и [lettereffect:shake,1]не пришла[lettereffect:none].",
-        "Несмотря на всё...[w:8] пфф...[w:12] я всё ещё стою здесь..."
+        "А ты шёл следом.[w:8] Не бежал.[w:8] [lettereffect:shake,1]Шёл[lettereffect:none].",
+        "Ты хоть раз остановился?[w:8] Хоть перед одним из них?",
+        "На ту лестницу ты не ступишь.[w:8] Слышишь?[w:8] [lettereffect:shake,1]Не ступишь[lettereffect:none].",
+        "Несмотря на всё...[w:12] я всё ещё стою здесь..."
     } or {
+        "I'll catch my breath...[w:10] and then we go on.",
         "When the first message came, I had the palace gates opened.",
         "I thought they'd still have time to reach us.",
         "I remember the last one through. He kept looking back.",
         "He was waiting for his sister.[w:6] She [lettereffect:shake,1]never came[lettereffect:none].",
-        "After everything...[w:8] huff...[w:12] I'm still standing here..."
+        "And you came after them.[w:8] Not running.[w:8] [lettereffect:shake,1]Walking[lettereffect:none].",
+        "Did you stop even once?[w:8] For even one of them?",
+        "You will not set foot on those stairs.[w:8] Hear me?[w:8] [lettereffect:shake,1]Not one step[lettereffect:none].",
+        "After everything...[w:12] I'm still standing here..."
     }
 end
 

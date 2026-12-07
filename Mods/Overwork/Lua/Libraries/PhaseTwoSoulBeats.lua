@@ -2,7 +2,7 @@ local M = {}
 local art = "asgore_phase2/strikes/"
 local colors = {
     cyan = {66, 236, 255}, orange = {255, 157, 55}, purple = {211, 105, 255},
-    green = {86, 240, 119}, yellow = {255, 230, 70},
+    green = {0, 192, 0}, yellow = {255, 230, 70},
     -- Walls that only a dash crosses. Attacks are never tinted cyan or orange:
     -- in the king's swings those colours mean "stand still" and "keep moving".
     ghost = {236, 230, 255}
@@ -41,7 +41,7 @@ function M.new(a)
     local budFuse = ({1.45, 1.22, 1.02})[difficulty]
     local orangeRules = orangeProfile[difficulty]
     local pieces, pods = {}, {}
-    local color, oldTint, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer
+    local color, oldTint, oldTurn, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer
     local dash, slider
     local oldField, melee
     local dashFx=require("SoulDashFeedback")()
@@ -88,6 +88,7 @@ function M.new(a)
             oldField=nil
         end
         Player.sprite.color = oldTint
+        Player.sprite.rotation = oldTurn
         color, guard = nil, nil
         Encounter.Call("PhaseTwoSoulCue", "clear")
     end
@@ -100,8 +101,10 @@ function M.new(a)
 
     local function begin(id, introductory, quiet)
         clear()
-        oldTint, color = Player.sprite.color, id
+        oldTint, oldTurn, color = Player.sprite.color, Player.sprite.rotation, id
         Player.sprite.color32 = colors[id]
+        -- The yellow heart points the way it shoots: up.
+        if id == "yellow" then Player.sprite.rotation = 180 end
         if id=="cyan" then
             dash = {left=0, cooldown=0, held=held("Confirm"), active=false, defaultX=Player.x>0 and -1 or 1, defaultY=0}
         elseif id=="orange" then

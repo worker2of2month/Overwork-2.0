@@ -26,7 +26,8 @@ function CreateProjectile(image, ...)
             local edge = wall.horizontal and p.x or p.y
             wall.side = edge > 0 and 1 or -1
         end
-    elseif image == art .. "volley_cinder0" then
+    elseif image == art .. "jet_ignite0" then
+        -- The kiln's rim nozzles burn whole columns with fire jets.
         coals[#coals + 1] = p
         launches = launches + 1
     elseif image == art .. "kiln_lane0" then
@@ -57,17 +58,17 @@ local function wallTarget()
     return x, y
 end
 
--- Pick a visible cold plate. In a marked fireball column there is room
--- to stand 14 pixels off centre, on the side clear of the spear guide.
+-- Pick a visible cold plate. In a column with a thin fire jet there is room
+-- to stand 17 pixels off centre, on the side clear of the spear guide.
 local function kilnTarget()
     local best, distance = nil, math.huge
     local vertical = math.abs(math.sin(math.rad(spearGuide.sprite.rotation))) > 0.5
     for _, plate in ipairs(cold) do
-        for _, offset in ipairs({0, -14, 14}) do
+        for _, offset in ipairs({0, -17, 17}) do
             local x, y = plate.x + offset, plate.y
             local clear = not vertical or math.abs(spearGuide.x - x) >= 20
             for _, coal in ipairs(coals) do
-                if coal.isactive and math.abs(coal.x - x) < 12 then clear = false end
+                if coal.isactive and math.abs(coal.x - x) < 15 then clear = false end
             end
             local travel = math.max(math.abs(x - Player.x), math.abs(y - Player.y)) + 0.12 * math.abs(offset)
             if clear and travel < distance then best, distance = {x=x, y=y}, travel end
@@ -100,7 +101,7 @@ function Update()
     rawset(Input, "Up",    Player.y < y - 1.5 and 2 or 0)
     if spear and spear.isactive then
         for _, coal in ipairs(coals) do
-            if coal.isactive and coal.GetVar("type") == "cinder" then overlap = true end
+            if coal.isactive and coal.GetVar("type") == "stream" then overlap = true end
         end
     end
 end

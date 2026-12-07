@@ -135,7 +135,7 @@ local lastAttack
 local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local finale = "ASGORE_phase1_final"
 local finalCue = "AsgoreFinalCue"
-local finalActive, finalScene, finalIntroAt
+local finalActive, finalScene
 -- The tracking trident also has a standalone version in attack practice.
 practice_attacks = {finale, "ASGORE_phase1_tridentswing_2"}
 local tiredPatterns = {"ASGORE_phase1_drag", "ASGORE_phase1_ricochet", "ASGORE_phase1_bellows",
@@ -456,7 +456,7 @@ end
 
 local function startFinalAttack()
     if finalScene == "memories" then FinishAsgoreMemories() end
-    finalScene, finalActive, finalIntroAt = "bowed", true, nil
+    finalScene, finalActive = "bowed", true
     NewAudio.PlayMusic("src", finale, true, NewAudio.GetVolume("src"))
     if NewAudio.Exists(finalCue) then NewAudio.DestroyChannel(finalCue) end
     prepareWave(finale)
@@ -714,26 +714,12 @@ function Update()
     if missSplit then return end
     if exhausted and closedPose then revealBattlePose() end
     local hits = enemies[1].landedHits
-    local sceneTime = Audio.playtime
-    if finalIntroAt then
-        local leadIn = Time.time - finalIntroAt
-        if leadIn >= 0 then
-            NewAudio.PlayMusic("src", "ASGORE_phase1_final_intro", false, NewAudio.GetVolume("src"))
-            finalIntroAt = nil
-            sceneTime = Audio.playtime
-        else
-            sceneTime = leadIn
-        end
-    end
-    if finalScene == "memories" or finalScene == "tears" then
-        sceneTime = sceneTime + AsgoreMemoryLeadIn
-    end
     if hits == phases.finaleAt and not finalActive then
         local state = GetCurrentState()
         local skip = Input.Menu == 1 and (state == "ENEMYDIALOGUE" or state == "ASGOREBOW")
-        if skip or (finalScene and not finalIntroAt and not Audio.isPlaying) then startFinalAttack() end
+        if skip or (finalScene and not Audio.isPlaying) then startFinalAttack() end
     end
-    if not closedPose and UpdateAsgore(exhausted, finalScene, sceneTime, hits, phases.storyHit(hits)) then
+    if not closedPose and UpdateAsgore(exhausted, finalScene, Audio.playtime, hits, phases.storyHit(hits)) then
         finalScene = "tears"
         local lastStand = rematch and rematch.lastStand or {"За мной ещё есть живые.", "There are still people alive behind me."}
         enemies[1].currentdialogue = {"[noskip]" .. lastStand[selected == "ru" and 1 or 2]}
@@ -1200,7 +1186,8 @@ function EnemyDialogueEnding()
     end
     if enemies[1].landedHits == phases.finaleAt then
         if not finalScene then
-            finalIntroAt = Time.time + AsgoreMemoryLeadIn
+            -- The intro begins as he falls; the memories and the rise follow its cues.
+            NewAudio.PlayMusic("src", "ASGORE_phase1_final_intro", false, NewAudio.GetVolume("src"))
             finalScene = "memories"
             State("ASGOREBOW")
         elseif finalScene == "tears" then

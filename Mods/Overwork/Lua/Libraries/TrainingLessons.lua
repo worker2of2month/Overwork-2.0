@@ -37,4 +37,4 @@ local text = {
           ended = "Fine. You'll see the rest in the fight."}
 }
 
-return {lessons = lessons, text = text, doneKey = "Overwork.Training.Done", askedKey = "Overwork.Training.Asked"}
+return {lessons = lessons, text = text, doneKey = "Overwork.Training.Done"}

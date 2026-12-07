@@ -38,7 +38,6 @@ local function makeDodgePlayer()
     -- It cannot access the wave's future attacks, collision flags or player HP.
     local player = {}
     local projectiles, directionX, directionY
-    local trackingSpear, pressedParry
     local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.55}
     -- The orange SOUL slides; its steering is simulated on the SOUL's own physics.
     local slideMath = require("Libraries/SoulSlide")
@@ -46,12 +45,10 @@ local function makeDodgePlayer()
 
     function player.reset()
         projectiles, directionX, directionY = {}, 0, 0
-        trackingSpear, pressedParry = nil, false
     end
 
     function player.observe(sprite, name, x, y, layer)
         projectiles[#projectiles+1] = {bullet=sprite, name=name, x=x, y=y, time=Time.time, layer=layer}
-        if name=="asgore_phase1/attack/trident_horizontal" then trackingSpear=sprite end
     end
 
     local function visibleObstacles()
@@ -180,12 +177,6 @@ local function makeDodgePlayer()
                 end
             end
             -- In phase 2.5 the heart stays cyan for the closing strikes: steer as usual.
-        end
-        if activeSoul=="blue" and trackingSpear and trackingSpear.isactive then
-            local tint=trackingSpear.sprite.color32
-            local lit=tint[3]>tint[1] and tint[1]<180 and trackingSpear.sprite.alpha>0
-            if lit and not pressedParry then Input.Confirm=1 end
-            pressedParry=lit
         end
         local slideVX, slideVY = 0, 0
         if lastX then slideVX, slideVY = (Player.x-lastX)*60, (Player.y-lastY)*60 end

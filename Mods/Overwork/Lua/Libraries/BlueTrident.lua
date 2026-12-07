@@ -29,7 +29,10 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local previousColor, previousRotation = Player.sprite.color, Player.sprite.rotation
     local oldX, oldY, oldWidth, oldHeight = Arena.x, Arena.y, Arena.width, Arena.height
     if phaseTwo then
-        Arena.MoveToAndResize(320, 80, 480, 70, true, true)
+        -- Taller than the practice strip: with no parry the heart has to step
+        -- aside under the trident, and a short hop over the floor fire must not
+        -- reach Flowey's seeds along the ceiling. A full jump still can.
+        Arena.MoveToAndResize(320, 80, 480, 86, true, true)
     else
         Arena.Resize(480, 70)
         Arena.MoveTo(Arena.x, Arena.y - 10, true, false)
@@ -39,7 +42,6 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local gravityActive, cleared, disarmed = phaseTwo, false, false
     local stage, tick, strikes, aimTicks = introductory and "aim" or "pickup", 0, 0, 0
     local nextPair, recoverAt, returnAt
-    local guard, ready, parried, guardReadyAt, reboundAt = {}, false, false, 0, nil
     local balls = {}
     local leftX, rightX = -Arena.width / 2 - 48, Arena.width / 2 + 16
     local high = Arena.height / 2 - 8
@@ -57,12 +59,6 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         blue.Initialize()
         blue.Dir("down")
         if introductory then weapon.alpha32, weapon.rotation = 255, 270 end
-        for i=1,2 do
-            guard[i]=effects.create("px","Top")
-            guard[i].color32={143,235,255}
-            guard[i].Scale(2,12)
-            guard[i].alpha=0
-        end
         if not introductory then
             bud = effects.create(flowerArt.."pod0", "Top")
             bud.MoveToAbs(Player.absx-Player.x + Arena.width/2-3, Player.absy-Player.y + high)
@@ -77,11 +73,6 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local function armSpear(active)
         spear.SetVar("type", active and "red" or nil)
         if phaseTwo then spear.SetVar("danger", active and "trident" or nil) end
-    end
-
-    local function showParry(open)
-        ready = open
-        weapon.color32 = open and {143,235,255} or {255,0,0}
     end
 
     local function nextStrike()
@@ -178,25 +169,15 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             Audio.PlaySound("spearswing")
             Misc.ShakeScreen(40, 5, true)
             stage = "strike"
-        elseif phaseTwo and not disarmed and not ready and attack.eye.currentframe >= 6 then
-            showParry(true)
         end
     end
 
+    -- There is no parry: the heart has to be out from under the point.
     local function strike()
-        if not recoverAt then armSpear(not disarmed and not parried) end
-        local impactY, previousY = Arena.y + Arena.height + 20, spear.y
+        if not recoverAt then armSpear(not disarmed) end
+        -- The point lands on the floor of either strip: 90 px above the box's bottom edge.
+        local impactY, previousY = Arena.y + 90, spear.y
         spear.y = math.max(previousY - (phaseTwo and 15 or 10), impactY)
-        if phaseTwo and spear.y <= impactY + 36 then
-            if ready then showParry(false) end
-            if parried then
-                armSpear(false)
-                reboundAt, stage = tick, "rebound"
-                weapon.color32={196,247,255}
-                Audio.PlaySound("dang",0.70)
-                return
-            end
-        end
         if previousY > impactY and spear.y == impactY then
             Audio.PlaySound("hammerhit")
             if not gravityActive then
@@ -212,18 +193,6 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         end
     end
 
-    local function rebound()
-        local t=math.min(1,(tick-reboundAt)/26)
-        spear.y=math.min(300,spear.y+6)
-        weapon.rotation=270+(spear.x<0 and -1 or 1)*26*math.sin(math.pi*t)
-        if t>=1 then
-            weapon.rotation=270
-            parried=false
-            showParry(false)
-            nextStrike()
-        end
-    end
-
     local function withdraw()
         weapon.rotation = math.min(weapon.rotation + 2, 30)
         spear.y = math.min(spear.y + 5, 240)
@@ -234,7 +203,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     end
 
     -- Drive frames 0–16 raise the shaft, 17–52 drive the point down, and
-    -- 53–79 return it to the original grip. Follow the weapon and parry clock.
+    -- 53–79 return it to the original grip. Follow the weapon.
     local function poseKing()
         local frame
         if stage == "pickup" then
@@ -245,11 +214,9 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             if recoverAt and tick >= recoverAt-20 then
                 frame = 53 + math.floor(26*(tick-recoverAt+20)/20)
             else
-                local travel = (300-spear.y)/(300-(Arena.y+Arena.height+20))
+                local travel = (300-spear.y)/(300-(Arena.y+90))
                 frame = 16 + math.floor(36*math.max(0, math.min(1,travel)))
             end
-        elseif stage == "rebound" then
-            frame = 53 + math.min(26, tick-reboundAt)
         else
             frame = 79
         end
@@ -262,27 +229,13 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     function attack.update()
         tick = tick + 1
         if not introductory then updateFire() end
-        if phaseTwo and (stage=="aim" or stage=="strike") and Input.Confirm==1 and tick>=guardReadyAt then
-            guardReadyAt=tick+28
-            if ready and not disarmed then
-                parried=true
-                armSpear(false)
-            end
-        end
         local done
         if stage == "pickup" then pickup()
         elseif stage == "aim" then aim()
         elseif stage == "strike" then strike()
-        elseif stage == "rebound" then rebound()
         else done = withdraw() end
         if gravityActive then blue.Update() end
-        if phaseTwo then
-            poseKing()
-            for i,edge in ipairs(guard) do
-                edge.MoveToAbs(Player.absx+(i==1 and -11 or 11), Player.absy)
-                edge.alpha=parried and 1 or 0
-            end
-        end
+        if phaseTwo then poseKing() end
         if attack.whiteover then attack.whiteover.alpha = math.max(attack.whiteover.alpha - 0.045, 0) end
         return done
     end
@@ -295,7 +248,6 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         if spear.isactive then
             armSpear(false)
             disarmed = true
-            if phaseTwo then parried=false; showParry(false) end
         end
     end
 
@@ -322,7 +274,9 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             Encounter.Call("PhaseTwoCue", {"blueDrive"})
             Misc.StopShake()
             -- On revival the engine has already requested the action-menu box.
-            if Arena.width == 480 and Arena.height == 70 then
+            if Arena.width == 480 and Arena.height == 86 then
+                -- Leave at the same height in the strip as the old 70 px one would.
+                Player.MoveTo(Player.x, Player.y * 27 / 35, true)
                 Arena.MoveToAndResize(oldX, oldY, oldWidth, oldHeight, true, true)
             end
         end

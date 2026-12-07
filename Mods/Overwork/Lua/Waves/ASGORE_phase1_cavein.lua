@@ -1,6 +1,8 @@
 local P = require "TiredPatterns"
 local damage = require "AsgoreDamage"
+-- A rock that would shed a lone cinder vents a fire jet (Libraries/ForgeJet.lua) instead.
 local crossfire = require("ForgeVolley")()
+local jets = require("ForgeJet")()
 local warningSign = require "FireWarningSign"
 P.arena(216, 144)
 local rocks, dust, side, checkedPass
@@ -135,6 +137,8 @@ end
 
 -- Falling rocks shed a fan toward the far rim. Between fronts the shorter
 -- aftershocks vent toward the near rim so the rock's shadow is clear in time.
+-- Where the fan would be a single cinder, the rock vents a straight jet of
+-- fire instead: keep out of its column.
 local function shedChips(rock, aftershock)
     local direction = rock.y > 0 and -1 or 1
     local heading = 90 * direction
@@ -149,8 +153,18 @@ local function shedChips(rock, aftershock)
         end
     end
     local count = ({1, 2, 2, 3, 4})[tier]
-    local spread = 12 + 2 * tier
     local warning = aftershock and 0.44 or 0.43
+    if count == 1 then
+        -- The jet leaves the rock's edge and runs to the rim it faces.
+        local burn = aftershock and 0.40 or 0.40 + 0.04 * tier
+        local angle = math.rad(heading)
+        local dx, dy = math.cos(angle), math.sin(angle)
+        local x, y = rock.x + 10 * dx, rock.y + 10 * dy
+        local rim = Arena.currentheight / 2 - y * (dy > 0 and 1 or -1)
+        jets.fire(x, y, heading, rim / math.max(0.5, math.abs(dy)), warning, burn, true, 0.55)
+        return
+    end
+    local spread = 12 + 2 * tier
     for i = 1, count do
         local angle = heading + (i - (count + 1) / 2) * spread
         crossfire.aim(rock.x, rock.y, angle, 193 + 16 * tier, warning)
@@ -253,11 +267,12 @@ local function tick(round, t, prev)
         end
     end
     crossfire.update()
+    jets.update()
 end
 
 -- Keep the same cover boundary for the visible flame front and its contact.
 function OnHit(p)
-    if crossfire.hit(p) then return end
+    if crossfire.hit(p) or jets.hit(p) then return end
     local kind = p.GetVar("type")
     if kind == "heavy" or kind == "trident" then P.hit(p)
     elseif kind == "front" and p.sprite.alpha == 1 and not shelterRock(Player.x, Player.y, p.GetVar("direction")) then
@@ -268,6 +283,7 @@ end
 Update = P.play(3, endSweep + 0.48, begin, tick)
 function EndingWave()
     crossfire.clear()
+    jets.clear()
     P.clear()
     Encounter.Call("SetAsgorePlantedTrident")
 end

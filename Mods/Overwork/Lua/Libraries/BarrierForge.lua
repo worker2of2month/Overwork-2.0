@@ -8,13 +8,13 @@
 --   purple  the heart rides three rails; Up and Down change rail
 --   green   the heart is held in a small box and turns a shield with the arrows
 --   yellow  holding Z shoots; only the white-hot blade breaks
---   blue    gravity; Up jumps, Z parries the trident that flashes cyan
+--   blue    gravity; Up jumps; nothing parries the trident, so leave its column
 local forgeArt = "asgore_phase1/attack/forge/"
 local art = "asgore_phase3/attacks/"
 local emberArt = {"asgore_phase2/strikes/ember0", "asgore_phase2/strikes/ember1", "asgore_phase2/strikes/ember2"}
 local firewalls = {art .. "firewall_0", art .. "firewall_1", art .. "firewall_2"}
 local colors = {cyan = {87, 229, 253}, orange = {255, 150, 46}, purple = {203, 110, 255},
-    green = {93, 238, 126}, yellow = {255, 226, 73}, blue = {37, 89, 255}}
+    green = {0, 192, 0}, yellow = {255, 226, 73}, blue = {37, 89, 255}}
 local steel, white = {170, 188, 220}, {255, 247, 193}
 -- Fronts that only a dash crosses. Attacks are never tinted cyan or orange:
 -- in the king's strokes those colours mean "stand still" and "keep moving".
@@ -32,7 +32,7 @@ return function(options)
     local lessons = require("SoulLessons")
     local objects, blades = {}, {}
     local time = 0
-    local mode, guard, rail, facing, jumpSpeed, parryUntil, parryReady, guardShot
+    local mode, guard, rail, facing, jumpSpeed
     local volley, beforeVolley, slider, lesson
     local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
     local oldColor = Player.sprite.color
@@ -111,6 +111,8 @@ return function(options)
         Player.SetControlOverride(id == "purple" or id == "green" or id == "blue" or id == "orange")
         Player.sprite.color = oldColor
         if id then Player.sprite.color32 = colors[id] end
+        -- The yellow heart points the way it shoots: up.
+        Player.sprite.rotation = id == "yellow" and 180 or 0
         forge.tell(id or "clear")
         if id == "green" then
             beforeVolley = {x = Arena.x, y = Arena.y, w = Arena.width, h = Arena.height, soulX = Player.x, soulY = Player.y}
@@ -122,7 +124,7 @@ return function(options)
         elseif id == "purple" then
             rail = clamp(math.floor(Player.y / 42 + 0.5), -1, 1)
         elseif id == "blue" then
-            jumpSpeed, parryUntil, parryReady, guardShot = 0, -1, 0, nil
+            jumpSpeed = 0
         elseif id == "cyan" then
             Audio.PlaySound("soul_cyan_on", 0.55)
         elseif id == "orange" then
@@ -326,7 +328,8 @@ return function(options)
         blades = {}
     end
 
-    -- Blue: jump the furnace rail, then parry the thrust aimed at the takeoff mark.
+    -- Blue: jump the furnace rail, then leave the column the thrust aims at:
+    -- the takeoff mark.
     function forge.hammerfall(count)
         forge.setMode("blue")
         for i = 1, count do
@@ -343,14 +346,10 @@ return function(options)
             wait(0.66)
             forge.tell("flash")
             Audio.PlaySound("eyeflash", 0.42)
-            local spear = forge.shape(forgeArt .. "kiln_trident", x, 65, 25, 42, 0.20, 0.39, "trident", colors.cyan, forge.linear)
+            local spear = forge.shape(forgeArt .. "kiln_trident", x, 65, 25, 42, 0.20, 0.39, "trident", steel, forge.linear)
             forge.paint(spear, "falling_blade")
             spear.vx, spear.vy = 0, -418
-            spear.p.SetVar("parryable", true)
-            guardShot = spear
-            wait(0.61)
-            guardShot = nil
-            wait(0.26)
+            wait(0.87)
         end
     end
 
@@ -519,13 +518,6 @@ return function(options)
             local y = math.max(-63, Player.y + jumpSpeed * dt)
             if y == -63 then jumpSpeed = 0 end
             Player.MoveTo(clamp(Player.x + dx * Player.speed * dt, -129, 129), y, true)
-            if Input.Confirm == 1 and time >= parryReady then
-                parryUntil, parryReady = time + 0.18, time + 0.53
-                if guardShot and guardShot.p.isactive and time >= guardShot.start - 0.18 then
-                    guardShot.p.Remove()
-                    Audio.PlaySound("dang", 0.45)
-                end
-            end
         end
     end
 
@@ -580,7 +572,6 @@ return function(options)
             dashFx.passFire()
             return
         end
-        if p.GetVar("parryable") and time < parryUntil then p.Remove(); return end
         if danger == "fire" and time < quenchedUntil then return end
         if ward == "scorch" and danger == "fire" then
             ward = nil

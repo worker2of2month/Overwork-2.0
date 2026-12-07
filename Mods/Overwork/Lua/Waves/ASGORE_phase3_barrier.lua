@@ -33,7 +33,7 @@ local choreographies = {
         forge.recall()
         forge.stroke(true)
     end,
-    -- Orange: keep moving through the incandescent fronts.
+    -- Orange: slide through the opening in each fire wall.
     function()
         forge.fireRain(4, {3, 5, 4, 2})
         breathe()
@@ -65,7 +65,7 @@ local choreographies = {
         forge.recall()
         forge.stroke(true)
     end,
-    -- Blue: jump the rail, parry the thrust.
+    -- Blue: jump the rail, then leave the column of the thrust.
     function()
         forge.fireRain(4, {4, 6, 7, 5})
         breathe()

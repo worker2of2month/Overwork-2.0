@@ -7,10 +7,13 @@ local seen, final, lastWave = {}, {}, nil
 local firstDeck, deckSize, previousName = {}, 0, nil
 local tiredSeen, defenseFrames = {}, {0, 0}
 local volleys, expectsVolley = {}, {}
+-- Lone cinders became fire jets: cave-in sheds a fan from tier 2, firepress
+-- fires its pairs of sparks from tier 3, and kiln only uses jets.
 local volleyFromTier = {
-    ASGORE_phase1_cavein = 1, ASGORE_phase1_firepress = 1, ASGORE_phase1_furrows = 1,
-    ASGORE_phase1_kiln = 2
+    ASGORE_phase1_cavein = 2, ASGORE_phase1_firepress = 3
 }
+-- The furrows reprise burns one trench with a fire jet instead of a volley.
+local jets = {}
 local timingAttack = {ASGORE_phase1_tridentswing = true, ASGORE_phase1_tridentshadow = true}
 local tired = {ASGORE_phase1_drag=true, ASGORE_phase1_ricochet=true, ASGORE_phase1_bellows=true,
                ASGORE_phase1_brand=true, ASGORE_phase1_toll=true, ASGORE_phase1_cavein=true,
@@ -142,6 +145,9 @@ function Update()
                     assert(hit >= 20 and hit < 40, "exhausted volley outside phase 1.5")
                     volleys[hit] = true
                 end
+                if image == "asgore_phase1/attack/forge/jet_nozzle" and name == "ASGORE_phase1_furrows" then
+                    jets[hit] = true
+                end
                 return create(image, ...)
             end
             if monster.landedHits == 40 then
@@ -208,6 +214,7 @@ function EnteringState(new, old)
         assert(thirdDraws == 2)
         for hit = 20, 39 do
             assert((volleys[hit] == true) == expectsVolley[hit], "unexpected volley pattern on hit " .. hit)
+            assert((jets[hit] == true) == (hit == 28), "the fire jet belongs to the furrows reprise on hit 28 only")
         end
         assert(enemies[1].landedHits == 40 and sawOutro)
         assert(seenDrop[1] and seenDrop[2], "sweat did not appear at both stages")

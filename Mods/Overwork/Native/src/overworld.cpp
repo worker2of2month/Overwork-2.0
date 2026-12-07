@@ -378,7 +378,8 @@ int resetMax(lua_State *L) {
     return 0;
 }
 void setLivingHP(PlayerData& p, double value, bool allowOverheal) {
-    playEngineSound("CollisionSoundChannel",value>p.hp?"healsound":"hurtsound");
+    // Setting the current HP again is neither a hit nor a heal.
+    if(value!=p.hp) playEngineSound("CollisionSoundChannel",value>p.hp?"healsound":"hurtsound");
     const double limit = allowOverheal ? 999.0 : std::max<double>(p.maxHP(), p.hp);
     p.hp = std::nearbyint(std::min(value, limit) * 100000) / 100000;
 }

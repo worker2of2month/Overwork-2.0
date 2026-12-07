@@ -29,8 +29,8 @@ local lines = {
         "The yellow SOUL fires while\nyou hold Z. Aim for the white-hot\nblade. The others deflect shots."
     },
     blue = {
-        "Синяя душа тянет вниз.\nВверх - прыжок. Трезубец вспыхнул\nголубым? Жми Z и отбей.",
-        "The blue SOUL pulls you down.\nUp jumps. When the trident flashes\ncyan, press Z to parry it."
+        "Синяя душа тянет вниз.\nВверх - прыжок. Уйди из-под\nтрезубца до удара.",
+        "The blue SOUL pulls you down.\nUp jumps. Get out from under\nthe trident before it strikes."
     }
 }
 lessons.lines = lines

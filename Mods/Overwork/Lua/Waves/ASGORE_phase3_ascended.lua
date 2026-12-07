@@ -28,7 +28,7 @@ local rounds = {
         forge.recall()
         forge.stroke(false)
     end,
-    -- Fire from above, the orange SOUL's moving fronts, then the purple rails.
+    -- Fire from above, the sliding orange SOUL's fire walls, then the purple rails.
     function()
         forge.fireRain(5, {2, 4, 5, 3, 4})
         breathe()

@@ -47,8 +47,6 @@ local function counted(speech)
     return speech
 end
 
--- The first swing answers the king's plea that opens the phase.
-local refused = king("Значит, нет.", "So that's a no.", "afraid")
 local giveUp = king("Почему ты просто не сдашься?.. Тебе нравится то, что ты натворил?",
                     "Why won't you just give up? ...Do you like what you've done?", "watch")
 local whatDoing = king("Что ты делаешь?", "What are you doing?", "afraid")
@@ -57,9 +55,12 @@ local whatDoing = king("Что ты делаешь?", "What are you doing?", "af
 local turns = {
     -- Phase 2.0
     byDeaths(
-        after(0, refused, flower("Я же говорил.", "Told you.", "smirk")),
-        after(4, refused, flower("Не трать слова, король. Он их все уже слышал.", "Save your breath, King. They've heard it all before.", "glare")),
-        after(9, refused, flower("Я уже не считаю, сколько раз он сюда возвращался.", "I've stopped counting how many times they've come back.", "watch"))
+        after(0, flower("Видел, король? Он даже не запыхался.", "See that, King? They're not even out of breath.", "smirk"),
+                 king("Значит, нас таких двое.", "That makes two of us.", "watch")),
+        after(4, flower("Он уже знает, как ты бьёшь, король. Видел не раз.", "They know how you strike, King. They've seen it plenty.", "glare"),
+                 king("Тогда пусть смотрит внимательнее.", "Then they'd better watch closely.", "watch")),
+        after(9, flower("Я уже не считаю, сколько раз он сюда возвращался.", "I've stopped counting how many times they've come back.", "watch"),
+                 king("Пусть возвращается. Я буду здесь.", "Let them. I'll be here.", "watch"))
     ),
     {flower("Ещё раз. Мне нравится смотреть, как ты промахиваешься.", "Again. I like watching you miss.", "smirk")},
     {king("Отсюда до барьера сорок шагов. Я считал.", "It's forty paces from here to the barrier. I've counted.", "watch")},
@@ -87,7 +88,7 @@ local turns = {
     {king("Сколько их было по дороге сюда? Ты хоть считал?", "How many were there on your way here? Did you even count?", "watch"),
      flower("Считал. До нуля.", "They counted. Down to zero.", "grin")},
     {flower("Скажи только слово, король. Корни его не выпустят.", "Just say the word, King. The roots won't let them go.", "grin"),
-     king("Я его не скажу.", "I won't say it.", "watch")},
+     king("Нет. Это мой бой.", "No. This fight is mine.", "watch")},
     {king("Ты похож на цветы, что я растил у окна.", "You look like the flowers I used to grow by the window.", "watch"),
      flower("Все цветы похожи, король.", "All flowers look the same, King.", "watch")},
     {king("Сегодня колокол ударил только раз.", "The bell rang only once tonight.", "afraid"),
@@ -109,16 +110,16 @@ local turns = {
     ),
     {king("Первого из них я тоже просил сдаться.", "I asked the first of them to give up, too.", "watch"),
      flower("А если бы сдался? Отпустил бы?", "And if they had? Would you have let them go?", "watch"),
-     king("Нет. А тебя ещё могу отпустить.", "No. But I can still let you go.", "afraid")},
-    {flower("Ну? Бери, пока дают.", "Well? Take it while he's offering.", "glare")},
+     king("Нет. И тебя не отпущу.", "No. And I won't let you go either.", "watch")},
+    {flower("Слышал? Это он ещё вежливо.", "Hear that? And he's being polite.", "grin")},
     {king("Когда всё кончится, я посажу тебя у окна.", "When this is over, I'll plant you by the window.", "watch"),
      flower("Не загадывай.", "Don't count on it.", "watch")},
     {king("Кто научил тебя так драться?", "Who taught you to fight like this?", "afraid"),
      flower("Не смотри на меня.", "Don't look at me.", "glare")},
     {flower("Только попробуй упасть. Я с ним один не останусь.", "Don't you dare fall. I'm not facing the human alone.", "afraid"),
      king("Не останешься.", "You won't have to.", "watch")},
-    {king("Человек... хватит. Пожалуйста.", "Human... enough. Please.", "afraid")},
-    {flower("Не упрашивай его, король. Ты мне мешаешь.", "Stop begging, King. You're in my way.", "glare")},
+    {king("Ты дошёл до меня. Дальше не пройдёшь.", "You made it to me. You go no further.", "watch")},
+    {flower("Отойди, король. Ты мне мешаешь.", "Step aside, King. You're in my way.", "glare")},
     byDeaths(
         after(0, whatDoing, flower("То, на что у тебя духу не хватит.", "What you don't have the nerve to do.", "glare")),
         after(9, whatDoing, flower("Я видел, чем это кончается. Слишком много раз.", "I've seen how this ends. Too many times.", "afraid"))
@@ -163,7 +164,7 @@ return {
     -- Opens the turn when a later swing is the first one aimed at Flowey.
     floweyStruck = flower("Эй! Это же я, твой лучший друг. Забыл?", "Hey! It's me, your best friend. Forget already?", "glare"),
     quiet = {
-        {king("Вот так. Теперь разожми пальцы.", "That's it. Now open your hand.", "watch")},
+        {king("Ждёшь, что я открою спину? Не дождёшься.", "Waiting for me to turn my back? You'll be waiting a while.", "watch")},
         byDeaths(
             after(0, flower("Задумался? Что-то новенькое.", "Thinking it over? That's new.", "smirk")),
             after(4, flower("Передумал? Или просто устал умирать?", "Changed your mind? Or just tired of dying?", "watch"))
