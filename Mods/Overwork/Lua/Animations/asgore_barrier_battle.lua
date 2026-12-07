@@ -61,7 +61,8 @@ return function(options)
     end
     -- Cues from the barrier waves. A SOUL colour sends that SOUL circling the
     -- king; "still" and "move" flash his eye cyan or orange before a strike that
-    -- fills the box; "red" announces his own fire and trident.
+    -- fills the box; "red" announces his own fire and trident; "gravity" flashes
+    -- it blue before the blue SOUL's floor moves.
     function scene.tell(id)
         if step then return end
         if fireCues[id] then king.markFire() end
@@ -74,6 +75,9 @@ return function(options)
             stage.eyeFlash(id)
         elseif id == "red" then
             stage.eyeFlash("red", "eyeflash")
+        elseif id == "gravity" then
+            -- The blue SOUL's floor is about to move; the forge plays the cast.
+            stage.eyeFlash("blue")
         end
     end
     function scene.dodge() if not step then king.guard() end end

@@ -12,6 +12,21 @@ local axis = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}
 -- Windup, lunge and recovery in frames at 60 Hz.
 local guardScore = {{38,14,10},{35,12,6},{29,10,5},{23,9,4},
                     {17,8,4},{14,7,3},{12,6,3}}
+-- The green SOUL's guard. In a sequence, n is a stem from edge n, -n a yellow
+-- trident of the king's that appears at edge n, whips round the heart and
+-- strikes from the opposite edge, and {n} a stem from edge n closely followed
+-- by a yellow trident from the same edge. The lesson ends on one trident;
+-- phase 2.5 mixes them in.
+local guardSequences = {
+    lesson = {{1, 2, 3, 4, 1, 4, 3}, {2, 3, 4, 1, 2, 1, 4}},
+    duet = {{1, -2, 3, {4}, -1, 4, -3}, {2, -3, 4, {1}, -2, 1, -4}}
+}
+local spearLook = {image = "asgore_phase2/strikes/lance", yellowImage = "asgore_phase2/strikes/lance_yellow",
+                   upright = true, length = 40, scale = {0.9, 0.9}}
+-- A yellow trident's flight to its turn, the turn and the last lunge, in
+-- seconds by difficulty, and the gap between the stem and the trident of a pair.
+local yellowFlight = {{0.27, 0.16, 0.19}, {0.25, 0.14, 0.17}, {0.23, 0.13, 0.16}}
+local guardPairGap = {0.42, 0.36, 0.30}
 local function held(key) return (Input[key] or 0) > 0 end
 local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
@@ -43,7 +58,7 @@ function M.new(a)
     local pieces, pods = {}, {}
     local color, oldTint, oldTurn, facing, guard, rail, railCount, railSpacing, lastSwitch, shotTimer
     local dash, slider
-    local oldField, melee
+    local oldField, melee, spears
     local dashFx=require("SoulDashFeedback")()
 
     local function piece(image, x, y, delay, life, move, danger)
@@ -81,6 +96,8 @@ function M.new(a)
         pieces, pods = {}, {}
         if guard then
             if melee then melee.remove(); melee=nil end
+            spears.remove()
+            spears = nil
             guard.remove()
             a.cue("shieldEnd",0)
             Arena.MoveToAndResize(oldField.x,oldField.y,oldField.w,oldField.h,true,true)
@@ -346,10 +363,27 @@ function M.new(a)
         o.p.sprite.alpha=0
         o.p.sprite.Scale(4,4)
         o.p.SetVar("shieldSide", side)
+        -- Real time of contact with the shield, as on the king's tridents.
+        o.p.SetVar("shieldAt", Time.time + lead + travel * 28 / 51)
         Audio.PlaySound("toss",0.26)
         return lead+travel+recovery
     end
-    local function shield(kingFirst, secondLap)
+    -- The king throws a yellow trident from side: it lands after contact
+    -- seconds, or at the soonest a readable windup allows. Returns the beat's length.
+    local function yellowTrident(side, beat, contact)
+        local approach, whip, lunge = table.unpack(yellowFlight[difficulty])
+        local lunged = approach + whip + lunge * 20 / 56
+        local wind = math.max(beat[1], 24) / 60 + 0.16
+        if contact then wind = math.max(0.30, contact - lunged) end
+        local exit = 0.18
+        a.cue("king", 1.2)
+        local style = side == 1 and "thrustLeft" or side == 3 and "thrustRight" or "drive"
+        a.throw(wind, style)
+        spears.throw(side, wind, lunge, exit, true, approach, whip)
+        Audio.PlaySound("Warning_2", 0.28)
+        return wind + approach + whip + lunge + exit
+    end
+    local function shield(kingFirst, secondLap, introductory)
         oldField={x=Arena.x,y=Arena.y,w=Arena.width,h=Arena.height,soulX=Player.x,soulY=Player.y}
         local sideLength=92
         -- Keep the lower wall and its incoming strikes clear of the HP readout.
@@ -360,11 +394,27 @@ function M.new(a)
         Player.SetControlOverride(true)
         facing = 2
         guard = require("GreenSoulGuard")()
+        spears = require("GuardSpears")(spearLook)
         local order = kingFirst and {1, 2, 3, 4} or {3, 4, 1, 2}
-        local sequence=secondLap and {2,3,4,1,2,1,4} or {1,2,3,4,1,4,3}
-        for i=1,guardCount do
-            local edge=sequence[i]
-            local beatSeconds=guardStrike(order[edge],guardScore[i])
+        local sequence = guardSequences[introductory and "lesson" or "duet"][secondLap and 2 or 1]
+        local beats = {}
+        for i = 1, guardCount do beats[i] = sequence[i] end
+        if introductory then beats[#beats + 1] = -1 end
+        for i, edge in ipairs(beats) do
+            local score = guardScore[math.min(i, #guardScore)]
+            local beatSeconds
+            if type(edge) == "table" then
+                -- The stem lands first; the trident behind it a moment later.
+                local side = order[edge[1]]
+                beatSeconds = guardStrike(side, score)
+                local lead, travel = math.max(score[1], 20) / 60, score[2] / 60
+                local stemContact = lead + travel * 28 / 51
+                beatSeconds = math.max(beatSeconds, yellowTrident(side, score, stemContact + guardPairGap[difficulty]))
+            elseif edge < 0 then
+                beatSeconds = yellowTrident(order[-edge], score)
+            else
+                beatSeconds = guardStrike(order[edge], score)
+            end
             -- Resume on the scored frame despite floating-point accumulation.
             a.wait(beatSeconds*(a.tempo or 1)-0.001)
         end
@@ -520,7 +570,7 @@ function M.new(a)
             -- keeps three gates; the other thread duets add the lance.
             threads(dir, secondLap, (pattern=="weave" or pattern=="switchback") and 5 or 4,
                     persist and pattern ~= "weave")
-        elseif soul == "kindness" then shield(kingFirst, secondLap)
+        elseif soul == "kindness" then shield(kingFirst, secondLap, introductory)
         elseif soul == "justice" then shooting(dir, secondLap)
         else error("unknown phase two SOUL: " .. tostring(soul)) end
         -- Rails and the shield box reshape the field, so those always end here.
@@ -577,7 +627,14 @@ function M.new(a)
         elseif color == "green" then
             facing=guard.direction(facing)
             guard.update(dt,facing)
-            melee.update()
+            if melee then melee.update() end
+            local blocked = spears.update(facing)
+            if blocked then
+                -- Tests tell a blocked trident from a blocked stem by this signal.
+                a.hint("spearBlocked")
+                guard.block(blocked)
+                Audio.PlaySound("dang", 0.30)
+            end
         elseif color == "purple" then
             local change = (held("Up") and 1 or 0) - (held("Down") and 1 or 0)
             if change ~= 0 and change ~= lastSwitch then rail = clamp(rail + change, 1, railCount) end

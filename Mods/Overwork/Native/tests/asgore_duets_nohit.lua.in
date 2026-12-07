@@ -41,11 +41,11 @@ run = function()
     update()
     if not done then return end
     -- Phase 2.5 runs its attack clock at 0.85, and SOULs stay on for the closing strikes.
+    -- The green shield keeps real-time beats; the king's yellow tridents
+    -- lengthen it, so volley sits in the ordinary window.
     if order[index] == "finale" then
-        assert(frame >= 32 * 60 and frame <= 38 * 60, "unexpected final attack duration")
-    elseif order[index] == "volley" then
-        -- The green shield keeps real-time beats, so volley stays the shortest.
-        assert(frame >= 17.5 * 60 and frame <= 21 * 60, "unexpected duration of the faster green volley")
+        assert(frame >= 32 * 60 and frame <= 40 * 60,
+               ("final attack duration %.1f s outside its 32–40 second window"):format(frame / 60))
     else
         assert(frame >= 19 * 60 and frame <= 29 * 60,
                ("late duet duration %.1f s outside its 19–29 second window"):format(frame / 60))

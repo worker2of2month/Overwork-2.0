@@ -6,9 +6,12 @@
 --   cyan    Z with an arrow dashes through anything marked dashFront
 --   orange  the heart slides and cannot stop (Libraries/SoulSlide.lua)
 --   purple  the heart rides three rails; Up and Down change rail
---   green   the heart is held in a small box and turns a shield with the arrows
+--   green   the heart is held in a small box and turns a shield with the arrows;
+--           a yellow trident whips round and strikes from behind
 --   yellow  holding Z shoots; only the white-hot blade breaks
---   blue    gravity; Up jumps; nothing parries the trident, so leave its column
+--   blue    gravity; the key away from the floor jumps; nothing parries the
+--           trident, so leave its column. When the king casts, the floor moves
+--           to another wall.
 local forgeArt = "asgore_phase1/attack/forge/"
 local art = "asgore_phase3/attacks/"
 local emberArt = {"asgore_phase2/strikes/ember0", "asgore_phase2/strikes/ember1", "asgore_phase2/strikes/ember2"}
@@ -24,6 +27,15 @@ local SoulSlide = require("SoulSlide")
 local function held(key) return (Input[key] or 0) > 0 end
 local function clamp(n, a, b) return math.max(a, math.min(b, n)) end
 
+-- Gravity for the blue SOUL: the key that jumps off each floor, the unit
+-- vector pointing away from it and the heart's turn (as in Libraries/bluesoul.lua).
+local floors = {
+    down = {jump = "Up", ax = 0, ay = 1, turn = 0}, up = {jump = "Down", ax = 0, ay = -1, turn = 180},
+    left = {jump = "Right", ax = 1, ay = 0, turn = 270}, right = {jump = "Left", ax = -1, ay = 0, turn = 90}
+}
+-- Seconds of the king's cast before the floor moves, by difficulty.
+local castLead = {0.72, 0.62, 0.54}
+
 return function(options)
     local forge = {colors = colors, steel = steel, white = white, art = art, forgeArt = forgeArt, emberArt = emberArt}
     local difficulty = options.difficulty or 3
@@ -32,7 +44,7 @@ return function(options)
     local lessons = require("SoulLessons")
     local objects, blades = {}, {}
     local time = 0
-    local mode, guard, rail, facing, jumpSpeed
+    local mode, guard, rail, facing, jumpSpeed, gravity
     local volley, beforeVolley, slider, lesson
     local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
     local oldColor = Player.sprite.color
@@ -119,12 +131,13 @@ return function(options)
             Arena.MoveToAndResize(320, 136, 92, 92, true, true)
             Player.MoveTo(0, 0, true)
             facing = 2
-            volley = require("BarrierTridentVolley")()
+            volley = require("GuardSpears")({image = forgeArt .. "kiln_trident", yellowImage = forgeArt .. "kiln_trident_yellow",
+                                             length = 208, scale = {0.16, 0.40}, mark = forgeArt .. "lane_arrow0"})
             guard = require("GreenSoulGuard")()
         elseif id == "purple" then
             rail = clamp(math.floor(Player.y / 42 + 0.5), -1, 1)
         elseif id == "blue" then
-            jumpSpeed = 0
+            jumpSpeed, gravity = 0, "down"
         elseif id == "cyan" then
             Audio.PlaySound("soul_cyan_on", 0.55)
         elseif id == "orange" then
@@ -280,25 +293,52 @@ return function(options)
         for _, groove in ipairs(grooves) do if groove.p.isactive then groove.p.Remove() end end
     end
 
-    -- Green: tridents thrown from four sides, faster and faster.
+    -- Green: tridents thrown from four sides, faster and faster. In order, n
+    -- throws a red trident from side n (1 right, 2 up, 3 left, 4 down) and -n a
+    -- yellow one that appears on side n, whips round the heart and strikes
+    -- from the opposite side. A pair {a, b} throws two, the second landing
+    -- just after the first.
+    local pairGap = ({0.45, 0.36, 0.30})[difficulty]
     function forge.honorGuard(count, order)
         forge.setMode("green")
-        order = order or (count == 3 and {3, 2, 1} or {2, 1, 4, 3, 1, 2, 3, 4, 1, 3})
+        order = order or (count == 3 and {3, -2, 1} or {2, 1, -4, 3, 1, -2, 3, 4, -1, 3})
         for i = 1, count do
-            local side = order[(i - 1) % #order + 1]
+            local entry = order[(i - 1) % #order + 1]
             local tempo = count > 1 and (i - 1) / (count - 1) or 0
             -- Even the last, fastest throw leaves 0.42 s to turn the shield.
             local lead = 0.90 - 0.48 * tempo + (bait and 0.40 or 0)
             local push = 0.34 - 0.20 * tempo
             local recoil = 0.32 - 0.16 * tempo
             local rest = 0.21 - 0.14 * tempo
+            -- The yellow trident takes a moment longer to read, then turns sharply.
+            local approach, whip, lunge = 0.26 - 0.06 * tempo, 0.14 - 0.03 * tempo, 0.17 - 0.04 * tempo
             bait = false
-            volley.prepare(side, time, lead, push, recoil)
-            Audio.PlaySound("Warning_2", 0.30)
-            forge.tell("thrust", side)
-            wait(lead)
-            Audio.PlaySound("toss", 0.30)
-            wait(push + recoil + rest)
+            local throws = type(entry) == "table" and entry or {entry}
+            local plans, after = {}, 0
+            for k, n in ipairs(throws) do
+                local yellow = n < 0
+                local wind = yellow and lead + 0.10 or lead
+                local contact = volley.contact(wind, yellow and lunge or push, yellow, approach, whip)
+                local length = yellow and wind + approach + whip + lunge + recoil or wind + push + recoil
+                -- Each throw of a pair lands pairGap after the one before.
+                local at = k == 1 and 0 or math.max(0, plans[k - 1].at + plans[k - 1].contact + pairGap - contact)
+                plans[k] = {side = math.abs(n), yellow = yellow, wind = wind, contact = contact, at = at}
+                after = math.max(after, at + length)
+            end
+            local clock = 0
+            for _, plan in ipairs(plans) do
+                if plan.at > clock then wait(plan.at - clock); clock = plan.at end
+                if plan.yellow then
+                    volley.throw(plan.side, plan.wind, lunge, recoil, true, approach, whip)
+                else
+                    volley.throw(plan.side, plan.wind, push, recoil)
+                end
+                Audio.PlaySound("Warning_2", 0.30)
+                -- Replays read the side to guard: behind a yellow trident.
+                if plan.yellow then forge.tell("whip", ({3, 4, 1, 2})[plan.side])
+                else forge.tell("thrust", plan.side) end
+            end
+            wait(after - clock + rest)
         end
     end
 
@@ -329,26 +369,61 @@ return function(options)
     end
 
     -- Blue: jump the furnace rail, then leave the column the thrust aims at:
-    -- the takeoff mark.
-    function forge.hammerfall(count)
+    -- the takeoff mark. floorsBy lists the floor for each strike ("down", "up",
+    -- "left" or "right"); when it changes, the king casts first, the new floor
+    -- glows and the heart falls to it.
+    local function moveFloor(id)
+        local rule = floors[id]
+        local wall = rule.ax ~= 0 and 138 or 72
+        local lead = castLead[difficulty]
+        forge.tell("gravity", id)
+        Audio.PlaySound("spawn", 0.40)
+        local glow = forge.guide(-rule.ax * (wall - 2), -rule.ay * (wall - 2), rule.ax ~= 0 and 4 or 276,
+                                 rule.ax ~= 0 and 144 or 4, lead + 0.25, colors.blue)
+        glow.start, glow.duration = time + lead, 0.25
+        wait(lead)
+        gravity = id
+        -- The heart is thrown toward its new floor and lands before the next strike.
+        jumpSpeed = -240
+        Player.sprite.rotation = rule.turn
+        forge.tell("floor", id)
+        Audio.PlaySound("switch", 0.45)
+        local fall = rule.ax ~= 0 and 258 or 126
+        wait((-240 + math.sqrt(240 * 240 + 4 * 270 * fall)) / 540 + 0.14)
+    end
+    function forge.hammerfall(count, floorsBy)
         forge.setMode("blue")
         for i = 1, count do
+            local id = floorsBy and floorsBy[i] or "down"
+            if id ~= gravity then moveFloor(id) end
+            local rule = floors[id]
+            local across = rule.ax ~= 0
+            -- Along the floor: u. Away from it: v, from the box centre.
+            local span, wall = across and 72 or 138, across and 138 or 72
+            local function at(u, v) return across and v * rule.ax or u, across and u or v * rule.ay end
             local side = i % 2 == 1 and -1 or 1
             local lead = forge.windup(0.45, side)
-            local x = Player.x
-            local bar = forge.shape(forgeArt .. "firewall_lip", side * 138, -61, 18, 14, lead, 1.45, "fire", white, forge.linear)
+            local mark = across and Player.y or Player.x
+            local x, y = at(side * span, -(wall - 11))
+            local bar = forge.shape(forgeArt .. "firewall_lip", x, y, 18, 14, lead, across and 0.80 or 1.45, "fire", white, forge.linear)
             forge.paint(bar, "rail")
-            bar.vx, bar.vy = -side * 194, 0
-            forge.guide(x, 0, 2, 144, lead + 0.88, steel)
+            bar.p.sprite.rotation = rule.turn
+            bar.vx, bar.vy = at(-side * 194, 0)
+            if across then forge.guide(0, mark, 276, 2, lead + 0.88, steel)
+            else forge.guide(mark, 0, 2, 144, lead + 0.88, steel) end
             forge.tell("vault", side)
             wait(lead)
             forge.cast("release", 0, side)
             wait(0.66)
             forge.tell("flash")
             Audio.PlaySound("eyeflash", 0.42)
-            local spear = forge.shape(forgeArt .. "kiln_trident", x, 65, 25, 42, 0.20, 0.39, "trident", steel, forge.linear)
+            -- The blade crosses the box in the same time along either axis.
+            x, y = at(mark, wall - 7)
+            local spear = forge.shape(forgeArt .. "kiln_trident", x, y, 25, 42, 0.20, 0.39, "trident", steel, forge.linear)
             forge.paint(spear, "falling_blade")
-            spear.vx, spear.vy = 0, -418
+            spear.p.sprite.rotation = rule.turn
+            local speed = 418 * wall / 72
+            spear.vx, spear.vy = -rule.ax * speed, -rule.ay * speed
             wait(0.87)
         end
     end
@@ -482,10 +557,11 @@ return function(options)
         if mode == "green" then
             facing = guard.direction(facing)
             guard.update(dt, facing)
-            if volley.update(time, facing) then
-                guard.block(facing)
+            local blocked = volley.update(facing)
+            if blocked then
+                guard.block(blocked)
                 Audio.PlaySound("dang", 0.45)
-                forge.tell("blocked", facing)
+                forge.tell("blocked", blocked)
             end
         elseif mode == "purple" then
             if Input.Up == 1 then rail = math.min(1, rail + 1) end
@@ -513,11 +589,21 @@ return function(options)
         elseif mode == "yellow" then
             if held("Confirm") and time >= fireReady then fireShot(); fireReady = time + 0.17 end
         elseif mode == "blue" then
-            if Player.y <= -62.8 and Input.Up == 1 then jumpSpeed = 238 end
+            -- v: height above the floor's side of the box; u: along the floor.
+            local rule = floors[gravity]
+            local across = rule.ax ~= 0
+            local reach = across and 129 or 63
+            local v = across and Player.x * rule.ax or Player.y * rule.ay
+            if v <= -reach + 0.2 and Input[rule.jump] == 1 then jumpSpeed = 238 end
             jumpSpeed = jumpSpeed - 540 * dt
-            local y = math.max(-63, Player.y + jumpSpeed * dt)
-            if y == -63 then jumpSpeed = 0 end
-            Player.MoveTo(clamp(Player.x + dx * Player.speed * dt, -129, 129), y, true)
+            v = clamp(v + jumpSpeed * dt, -reach, reach)
+            if v == -reach then jumpSpeed = math.max(0, jumpSpeed) end
+            if across then
+                local dy = (held("Up") and 1 or 0) - (held("Down") and 1 or 0)
+                Player.MoveTo(v * rule.ax, clamp(Player.y + dy * Player.speed * dt, -63, 63), true)
+            else
+                Player.MoveTo(clamp(Player.x + dx * Player.speed * dt, -129, 129), v * rule.ay, true)
+            end
         end
     end
 

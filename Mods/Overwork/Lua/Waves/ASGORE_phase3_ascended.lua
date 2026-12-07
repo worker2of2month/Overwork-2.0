@@ -40,7 +40,7 @@ local rounds = {
     end,
     -- The green shield against his throws, the yellow SOUL's blades, the trident again.
     function()
-        forge.honorGuard(6, {2, 1, 3, 4, 2, 3})
+        forge.honorGuard(6, {2, -1, 3, {4, -4}, -2, 3})
         breathe()
         forge.temperedVolley(3, {1, -2, 0})
         breathe(0.4)
@@ -48,9 +48,9 @@ local rounds = {
         forge.recall()
         forge.stroke(false)
     end,
-    -- The blue SOUL's rails, then the cyan and orange SOULs back to back.
+    -- The blue SOUL's rails on three floors, then the cyan and orange SOULs back to back.
     function()
-        forge.hammerfall(3)
+        forge.hammerfall(3, {"left", "down", "right"})
         breathe()
         forge.coldSteel(2)
         breathe(0.4)
@@ -66,11 +66,11 @@ local rounds = {
         breathe(0.4)
         forge.tracks(3, {-1, 1, 0})
         breathe(0.4)
-        forge.honorGuard(4, {1, 3, 2, 4})
+        forge.honorGuard(4, {1, -3, {2, -2}, 4})
         breathe(0.4)
         forge.temperedVolley(2, {-1, 2})
         breathe(0.4)
-        forge.hammerfall(2)
+        forge.hammerfall(2, {"up", "down"})
         breathe()
         forge.fireRain(4, {4, 3, 5, 4})
         breathe(0.4)

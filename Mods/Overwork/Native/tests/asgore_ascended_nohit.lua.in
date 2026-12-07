@@ -26,16 +26,16 @@ local recorded = {
         "20 1R 1LU 5L 1LU 1L 3R 5L 1LD 3L 2R 1RU 3 1L 1R 1RD 2R 3L 1LU 2L 1U 1 1R 7 4L 10R 1 1D 4 1R 1RU" .. " " ..
         "3R 1U 8 1D 1 4R 1D 5 1U 6 1D 2 3L 1LD 4R 1 4R 2 1U 4R 1 1D 2 4L 4 1U 5 1U 1 4L 1RU 3R 4L 2R 1 1D" .. " " ..
         "5R 1RD 2R 2 1U 9 8L 4R 4 8L 5R 1RU 5R 1 8L 4R 8L 4LU 12L 4 4L 48 8L 4R 2",
-        "3 8LU 4 8LD 4RD 3L 107U 94R 81L 68D 55U 44L 12R 12 1L 6 25RDZ 4DZ 67Z 9RZ 32Z 46LZ 60Z 30RZ 76Z" .. " " ..
-        "12RU 8LU 8L 4 4U 8L 4 3LU 1 4R 8 4LD 8LU 4RD 12R 4 4RU 4RD 4R 4L 8 4RD 4R 4RU 4L 4R 8L 4LD 8R 8L" .. " " ..
-        "4R 24 4LU 4R 4L 8R 8RD 4L 4RU 12L 4R 11",
-        "3 8LU 4 4L 4LD 4RD 3L 47 1U 28 14L 15 1L 2 1R 11 15R 48 1U 17 1Z 82 1U 22 1L 14 14L 29 4RU 8U" .. " " ..
-        "6RU 2U 4L 16R 4LU 3 1LU 4 16RU 4 4LU 4 4L 4 4R 4LU 4 1RD 1Z 2RD 8R 4L 4LD 8 4L 8 4D 4RU 8RD 1U 3" .. " " ..
-        "2R 6 4L 4 4RU 4D 4RD 4LD 12RU 4LU 4 4L 4RU 4D 1LD 1Z 2 4L 4 4LD 2D 6L 4 4RD 4 4U 4RU 4D 4LU 4" .. " " ..
-        "12LD 5R 3 3LD 3U 3D 3RU 3LU 3D 1U 2LD 3U 3LU 2R 1LD 4RU 2LD 3RU 2LD 1 3LU 3U 1R 2 3RU 1R 2LU 3" .. " " ..
-        "6U 2L 1LU 3RD 2D 1LU 3D 3 5RD 1R 3LU 3RD 3R 3D 4RD 1R 7 9U 1RU 1 1L 3LU 6 3RD 3L 3D 3 3LU 3D 6" .. " " ..
-        "3RU 3L 6U 2D 1L 3D 3L 3RU 3L 3LU 3D 2U 1R 1RD 2D 3U 3R 3D 3R 3RU 3LD 3R 3U 1L 5RD 3D 5L 3LU 4U" .. " " ..
-        "4RU 4U 4L 4R 4LU 4 4RU 4LU 4RD 4 4D 3U 38 7L 4R 4L 4 2R",
+        "3 8LU 4 8LD 4RD 3L 107U 68R 131L 44D 50U 83D 48L 2 8RD 8 4L 4R 7 22RDZ 5RZ 89Z 46LZ 60Z 30RZ 76Z" .. " " ..
+        "1 4R 4LD 4L 7U 1RD 3RU 1RD 3D 1U 4RD 4U 4RU 2LU 2RD 4RU 4 4RU 1D 5RU 2R 1L 3 4D 4RD 8LU 4L 4RU" .. " " ..
+        "4LU 1D 3LU 2L 2RD 4U 4L 2U 6LU 4RD 2 2RU 4L 4LD 4R 8LD 4D 16 4LU 4L 1D 7LU 4R 3U 1RU 3R 1RU 1L" .. " " ..
+        "3R 4D 4RU 4LD 2L 2LU 3LD 1RD 4LU 4RU 8L 4R 4LD 4R 4D 4U 2RU 1L",
+        "3 8LU 4 4L 4LD 4RD 3L 47 1U 28 14L 1 15U 2 1R 5 1D 2U 143 1R 4 15R 70 1U 115 15U 12 1L 1D 1U 57" .. " " ..
+        "1D 1U 34 4LU 16L 4U 12L 4 4U 8 8LU 20 4R 4L 4LU 4 4L 4RU 4 1LU 1Z 2LU 4L 4 4L 9R 3 4R 4L 4 4L 4R" .. " " ..
+        "12 8L 4LD 8 4R 4L 4R 4 3L 1Z 4LD 4R 8 4R 4 4R 4 4RD 4 4RU 16R 4 8R 6LD 3RU 3R 3D 3R 6 6RD 3LU" .. " " ..
+        "6LD 3LU 3U 3L 3U 3LD 3U 6 3U 3RD 3LD 5L 1RU 6LD 3L 1LD 2 6RD 6RU 3L 3RU 3LU 3U 6LU 3 3D 3L 3R 6U" .. " " ..
+        "3LD 3 15LD 12L 9U 3R 3RU 3LU 3LD 6 6RU 6RD 3LD 12RU 3U 3D 3R 3RU 6D 3U 6RU 4D 4L 4RD 4R 4LU 4RU" .. " " ..
+        "4LU 68 4RD 8L 4R 1",
         "3 8LU 4 8LD 4RD 4L 9R 3 4R 4LU 4RD 8LD 4R 4D 4RU 4 4U 4R 2U 1LU 1LD 4U 2RD 1Z 1RD 4RU 4LU 4U 4LD" .. " " ..
         "4 4LD 4L 4 4RU 4LD 4 5L 3RU 4U 4D 4LU 4 12L 4U 3 5D 4LD 4U 4L 2RU 2 4R 2LU 1Z 1LU 4LD 4D 4L 4LD" .. " " ..
         "4R 2U 2L 4RD 3 5R 4LU 4 1D 2RD 1RU 4R 4LU 4 5L 3R 4RD 4RU 4LD 4R 3RU 3D 9RD 3L 3U 3LD 3L 3D 3U" .. " " ..
@@ -43,21 +43,21 @@ local recorded = {
         "3R 3D 3U 3R 6D 3RD 3RU 3L 6R 3L 3D 6RU 3 3RD 3 3D 3RU 3D 3U 3L 3 3LD 3L 3R 3RD 6R 9LD 3 3RU 3 3L" .. " " ..
         "3 2LD 12LU 8L 4U 1LU 7L 3 1U 4 1L 1U 3 1U 2 3L 1U 5L 1LD 5L 1LD 4R 1L 1LD 7L 1LU 2L 1D 3 12L 8" .. " " ..
         "1L 1LU 2L 3R 1RU 4R 1L 1LD 6L 1LD 5L 1U 5 4L 2R 1RU 1R 4L 1RU 1U 2 8L 4 8R 3 1D 5R 1RU 2R 3 1D 4" .. " " ..
-        "1R 1RD 2R 3L 1LU 8L 8R 4L 8R 1 1D 5 1U 4L 12R 8L 4RD 20L 107R 88L 68U 49D 4 4LU 17 23DZ 94Z 48RZ" .. " " ..
-        "58Z 8LU 4 4U 9L 63 1U 9 7L 1 7L 9 1L 2 1R 20 14R 31 1U 35 1Z 27 1R 9 1L 1 1L 4LU 4U 8RU 4L 4LU" .. " " ..
-        "12 4LU 4RU 4U 4L 4LU 4 12L 4R 1 5LD 15D 22 14L 18 27R 5 13L 20 4RU 4R 4RU 16LU 4 4U 4 8R 4 4LU" .. " " ..
-        "8R 4L 8 4RD 4LU 1 3LU 2U 2LU 4LD 4LU 7L 1 3R 1L 2U 2D 4LD 4D 4 4LD 4U 4LD 4U 4 4LD 4L 3D 33 8R 4" .. " " ..
-        "16R 4L 4 4LU 4L 8 8L 12 4RD 4U 4 4RD 4R 4LD 4LU 8R 4LD 12LU 4L 4R 4LD 4RD 4R 3L 38 3L 4RD 8 4RD" .. " " ..
-        "2L"
+        "1R 1RD 2R 3L 1LU 8L 8R 4L 8R 1 1D 5 1U 4L 12R 8L 4RD 20L 107R 63L 45R 42U 96D 3 4R 4LU 8 4RU 2RD" .. " " ..
+        "9LDZ 19DZ 89Z 46RZ 60Z 3RD 8LU 4U 4LU 4 2LU 23 1R 40 15R 62 1D 107 15R 1 14L 1UL 15L 40 1L 34" .. " " ..
+        "4LU 4U 8RU 4 4U 8L 8U 4L 11RU 9L 14 26LD 4D 12 14L 18 27R 5 13L 23 4U 12LU 4U 3 1RU 4RD 1 3L 2" .. " " ..
+        "2R 4L 1LU 3RD 4LU 4RD 4LD 6U 2LD 5 3RU 4 4RU 2LU 2R 4RU 1R 3RU 4R 2L 2 4D 2 2R 4 4L 4RD 4R 4 4RD" .. " " ..
+        "4RU 1LU 3 1LU 7 12RU 4LU 4RU 4 4LU 8LD 8L 4LD 8L 4R 4RD 4R 4LU 4LD 8 4LU 4RD 4R 4L 4LU 4RD 1R 3" .. " " ..
+        "8R 4LD 4L 4 4L 4U 4RD 4LD 4R 4L 4RD 4RU 4LD 4L 4LD 12R 38 2R 4L 8RU 4LD 3L"
 }
 local normalUpdate, normalTell = Update, BarrierTell
 local reported
 local drive, whiteAt
 local turns, waveFrames, strokes = 0, 0, 0
 local casts = {}
-local beforeVolley, pendingThrow
+local beforeVolley, pendingThrows = nil, {}
 local defended = {}
-local windupFrame, previousWarning
+local previousWarning
 local initialHP, initialMax
 local tick = coroutine.yield
 local function waitFor(state)
@@ -78,26 +78,32 @@ end
 function BarrierTell(key,value)
     if key=="green" then
         beforeVolley={x=Arena.x,y=Arena.y,w=Arena.width,h=Arena.height,soulX=Player.x,soulY=Player.y}
-        previousWarning=nil
-    elseif key=="thrust" then
-        assert(beforeVolley and not pendingThrow and Arena.width==92 and Arena.height==92)
+        previousWarning={}
+    elseif key=="thrust" or key=="whip" then
+        -- "thrust" is a red trident and "whip" a yellow one that strikes from
+        -- behind; value is the side to guard. A pair throws two at once.
+        assert(beforeVolley and Arena.width==92 and Arena.height==92)
         assert(math.abs(Player.x)<0.01 and math.abs(Player.y)<0.01)
-        pendingThrow=value
-        windupFrame=waveFrames
+        pendingThrows[#pendingThrows+1]={side=value, frame=waveFrames, kind=key}
     elseif key=="blocked" then
-        assert(value==pendingThrow and Arena.width==92 and Arena.height==92)
+        assert(Arena.width==92 and Arena.height==92)
         assert(math.abs(Player.x)<0.01 and math.abs(Player.y)<0.01)
-        local warning=waveFrames-windupFrame
+        local throw
+        for i,pending in ipairs(pendingThrows) do
+            if pending.side==value then throw=table.remove(pendingThrows,i); break end
+        end
+        assert(throw, "blocked a trident nobody threw")
+        local warning=waveFrames-throw.frame
+        local previous=previousWarning[throw.kind]
         assert(warning>=20, "trident warning shorter than a third of a second")
-        assert(previousWarning and warning<previousWarning or not previousWarning and warning>=60,
+        assert(previous and warning<previous or not previous and warning>=60,
                "trident throws must begin slowly and accelerate")
-        previousWarning=warning
-        pendingThrow=nil
+        previousWarning[throw.kind]=warning
         defended[value]=true
     elseif key=="clear" and beforeVolley then
-        assert(not pendingThrow and Arena.width==beforeVolley.w and Arena.height==beforeVolley.h)
+        assert(#pendingThrows==0 and Arena.width==beforeVolley.w and Arena.height==beforeVolley.h)
         -- The last throw still waits 0.42 s, against 0.90 s for the first.
-        assert(previousWarning<=34, "final trident throw missing its acceleration")
+        assert(previousWarning.thrust<=34, "final trident throw missing its acceleration")
         assert(Arena.x==beforeVolley.x and Arena.y==beforeVolley.y)
         assert(math.abs(Player.x-beforeVolley.soulX)<0.01 and math.abs(Player.y-beforeVolley.soulY)<0.01)
         beforeVolley=nil
@@ -147,7 +153,7 @@ function Update()
         assert(strokes==6, "expected 6 eye-flash strokes, got "..strokes)
         assert(not GetRealGlobal("ow_phase_three_complete"))
         for side=1,4 do assert(defended[side], "missing trident block on side "..side) end
-        for key,count in pairs({pillar=8,rain=2,brand=7,sweep=7,track=7,thrust=10,blocked=10,temper=5,vault=5,flash=5}) do
+        for key,count in pairs({pillar=8,rain=2,brand=7,sweep=7,track=7,thrust=7,whip=5,blocked=12,temper=5,vault=5,flash=5,gravity=5,floor=5}) do
             assert(casts[key]==count, "missing king attack: "..key)
         end
         print("five phase 3.5 defenses and the freed SOULs completed without taking damage")

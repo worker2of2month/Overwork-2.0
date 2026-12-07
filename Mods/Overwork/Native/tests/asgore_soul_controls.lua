@@ -15,6 +15,9 @@ local blocks, misses, pods, shotFirst, fans = 0, 0, {}, false, 0
 local hearts, purpleBars = {}, 0
 local shieldSprites, stems = {}, {}
 local guardSides, guardStarts = {}, {}
+-- Every projectile of the green episode, when it was made, and the king's
+-- yellow tridents: the first is left unguarded from behind.
+local guardShots, guardBorn, yellowShots, firstYellow, spearBlocks, spearDang = {}, {}, {}, nil, 0, false
 local guardAxes={{1,0},{0,1},{-1,0},{0,-1}}
 local phaseCue=PhaseTwoCue
 function PhaseTwoCue(action, arg)
@@ -66,6 +69,10 @@ end
 
 local phaseSignal = PhaseTwoSignal
 function PhaseTwoSignal(hint)
+    if hint=="spearBlocked" then
+        spearBlocks=spearBlocks+1
+        spearDang=true
+    end
     if hint=="soulHold" and active and not holding then
         assert(active=="cyan" or active=="orange" or active=="yellow", active.." must end with its episode")
         endEpisode()
@@ -118,7 +125,9 @@ function PhaseTwoSoulCue(id)
 end
 
 Audio.PlaySound = function(name, ...)
-    if active=="green" and name=="dang" then
+    if active=="green" and name=="dang" and spearDang then
+        spearDang=false
+    elseif active=="green" and name=="dang" then
         local index=#guardSides
         local vine=stems[index]
         local dx,dy=table.unpack(guardAxes[guardSides[index]])
@@ -184,8 +193,8 @@ local function watch(nextWave)
                 end
             end
         elseif active=="green" and Player.hp<hp then
-            assert(p.GetVar("danger")=="root" and p.GetVar("shieldSide")==4,
-                   "the exposed heart should be hit by the lower stem")
+            assert(p==firstYellow and p.GetVar("danger")=="trident" and p.GetVar("shieldSide")==1,
+                   "only the yellow trident left unguarded from behind should hit")
             misses=misses+1
         end
     end
@@ -193,7 +202,14 @@ local function watch(nextWave)
         local p=spawn(name,...)
         -- The closing strikes after "soulHold" are not part of the episode.
         if holding then return p end
-        if active=="green" then assert(name=="px","the green attack drew a detached weapon or seed") end
+        if active=="green" then
+            assert(name=="px" or name=="asgore_phase2/strikes/lance_yellow","the green attack drew a detached weapon or seed")
+            guardShots[#guardShots+1], guardBorn[p] = p, Time.time
+            if name=="asgore_phase2/strikes/lance_yellow" then
+                firstYellow=firstYellow or p
+                yellowShots[p]=true
+            end
+        end
         assert(name~="asgore_phase1/attack/forge/lane_arrow0","a SOUL drew a direction arrow")
         if name=="ut-heart" then
             assert((round==6 or round==7) and active, "unexpected helper heart")
@@ -339,10 +355,23 @@ local function drive()
         if age>0.45 and age<0.65 and Player.y==(round==3 and 54 or 27) and Player.x>15 then steps[round]=1 end
         if age>1.3 and age<1.55 and steps[round]==1 and Player.y==(round==3 and 18 or 0) then steps[round]=2 end
     elseif active=="green" then
-        -- Expose only the third strike. All later changes use normal arrow edges.
-        local side=guardSides[#guardSides]
+        -- Guard the side of the next contact, except the first yellow trident:
+        -- guard the side it comes from, and it strikes from behind.
+        local side, soonest, target
+        for _,p in ipairs(guardShots) do
+            if p.isactive then
+                local at, guarded = p.GetVar("shieldAt"), p.GetVar("shieldSide")
+                if at and guarded and at>=Time.time-0.02 and (not soonest or at<soonest) then
+                    side, soonest, target = guarded, at, p
+                end
+            end
+        end
         if side then
-            Input[({"Right","Up","Left","Down"})[#guardSides==3 and 2 or side]]=2
+            if target==firstYellow then side=({3,4,1,2})[side] end
+            Input[({"Right","Up","Left","Down"})[side]]=2
+        end
+        side=guardSides[#guardSides]
+        if side then
             local vine=stems[#guardSides]
             local dx,dy=table.unpack(guardAxes[side])
             assert(vine.isactive and vine.absx==Player.absx+dx*46 and vine.absy==Player.absy+dy*46,
@@ -371,13 +400,26 @@ function Update()
             assert(passed.cyan and hurt.cyan and steered and leftWall and outsideHit and diagonal)
             assert(not active and released, "ending an active dash did not release its controls")
             assert(steps[3]==2 and steps[9]==2, "purple failed to switch threads in both layouts")
-            assert(blocks==6 and misses==1, "green shield must block six attacks and miss one")
-            assert(table.concat(guardSides,",")=="2,3,4,1,2,1,4")
-            assert(#guardStarts==8,"missing the start or end of a stem attack")
-            -- Each wind-up lasts at least 20 frames, so the last three beats are 32, 30 and 29.
-            for i, frames in ipairs({62,53,44,36,32,30,29}) do
-                assert(guardStarts[i+1]-guardStarts[i]==frames,"unexpected stem tempo on beat "..i..": "..(guardStarts[i+1]-guardStarts[i]))
+            assert(blocks==4 and spearBlocks==3 and misses==1,
+                   ("the shield must stop four stems and three of four tridents: %d stems, %d tridents, %d hits")
+                   :format(blocks, spearBlocks, misses))
+            assert(table.concat(guardSides,",")=="2,4,1,1", "stems: "..table.concat(guardSides,","))
+            assert(#guardStarts==5,"missing the start or end of a stem attack")
+            -- A stem's wind-up lasts at least 20 frames; a yellow trident shows
+            -- itself for at least 0.30 s before it flies, turns and lunges.
+            local tridents=0
+            for _,p in ipairs(guardShots) do
+                local at=p.GetVar("shieldAt")
+                if at then
+                    local lead=at-guardBorn[p]
+                    assert(lead>=0.38, ("a contact came %.2f s after it appeared"):format(lead))
+                    if yellowShots[p] then
+                        assert(lead>=0.70, ("a yellow trident struck %.2f s after it appeared"):format(lead))
+                        tridents=tridents+1
+                    end
+                end
             end
+            assert(tridents==4, "expected four yellow tridents, saw "..tridents)
             -- Hard's return lap: five buds and a second one beside the 2nd and 4th.
             -- Shoot the first; each of the other six fires a fan of five embers.
             assert(#pods==7 and shotFirst and fans==30, ("shoot one pod and let the others fire: %d pods, %d embers"):format(#pods, fans))
@@ -385,7 +427,7 @@ function Update()
                    "only the two handoff hearts should appear; a shot bud gives no shield")
             assert(sparks>0, "the king never branded the sliding heart's floor")
             assert(purpleBars==10,"expected four and five threads, and the rail lance's lane in the hedge")
-            assert(#shieldSprites==4 and #stems==7,"missing shield or stem")
+            assert(#shieldSprites==4 and #stems==4,"missing shield or stem")
             print("verified five SOUL controls and restored movement")
             State("DONE")
             return

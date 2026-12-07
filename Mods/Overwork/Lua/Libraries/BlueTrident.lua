@@ -20,6 +20,9 @@ for _, name in ipairs({"normal_eyeflash1", "eyeflash1", "eyeflash3", "eyeflash3"
     eyeFrames[#eyeFrames + 1] = "asgore_phase1/attack/" .. name
 end
 eyeFrames[#eyeFrames + 1] = "empty"
+-- In the duet the king casts between slams and the floor moves to the
+-- ceiling or back: the floor before each slam, by the number of slams.
+local floorsBySlams = {[3] = {[2] = "up", [3] = "down"}, [4] = {[2] = "up", [4] = "down"}}
 
 local function start(profile, slams, phaseTwo, introductory, extraWarning)
     -- Keep room for a full jump between floor embers; speed up their travel
@@ -42,6 +45,8 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local gravityActive, cleared, disarmed = phaseTwo, false, false
     local stage, tick, strikes, aimTicks = introductory and "aim" or "pickup", 0, 0, 0
     local nextPair, recoverAt, returnAt
+    local floors = phaseTwo and not introductory and floorsBySlams[slams] or {}
+    local castTicks, castAt, castFloor, glow = slams >= 4 and 30 or 36
     local balls = {}
     local leftX, rightX = -Arena.width / 2 - 48, Arena.width / 2 + 16
     local high = Arena.height / 2 - 8
@@ -79,6 +84,37 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         recoverAt, disarmed, aimTicks = nil, false, 0
         strikes = strikes + 1
         stage = strikes == slams and "return" or "aim"
+        if stage == "aim" and floors[strikes + 1] then
+            castFloor, castAt, stage = floors[strikes + 1], tick + 1, "cast"
+        end
+    end
+
+    -- The king raises an open hand and the new floor glows; then gravity
+    -- turns and throws the heart onto it. The fire keeps to the lower edge and
+    -- the seeds to the upper one, so on the ceiling the seeds are hopped.
+    local function cast()
+        local age = tick - castAt
+        if age == 0 then
+            Encounter.Call("PhaseTwoCue", {"blueDrive"})
+            Encounter.Call("PhaseTwoCue", {"open", castTicks / 60})
+            lastBodyFrame = nil
+            Audio.PlaySound("spawn", 0.40)
+            glow = effects.create("px", "BelowPlayer")
+            glow.Scale(Arena.width, 4)
+            glow.color32 = {60, 110, 255}
+            glow.MoveToAbs(Player.absx - Player.x, Player.absy - Player.y + (castFloor == "up" and 1 or -1) * (Arena.height / 2 - 2))
+        end
+        if spear.y <= 240 then spear.y = math.min(spear.y + math.max(1, 10 - profile.tracking * 3), 241) end
+        glow.alpha = age < castTicks and 0.35 + 0.30 * math.abs(math.sin(age * 0.25)) or 1 - (age - castTicks) / 12
+        if age == castTicks then
+            blue.Dir(castFloor)
+            blue.SetJump(-3)
+            Audio.PlaySound("switch", 0.45)
+        end
+        if age >= castTicks + 12 then
+            glow.Remove()
+            glow, stage = nil, "aim"
+        end
     end
 
     local function fireball(x, y, direction)
@@ -210,6 +246,8 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             frame = math.min(8, math.floor(tick/8))
         elseif stage == "aim" then
             frame = attack.eye and 8 + attack.eye.currentframe or 8
+        elseif stage == "cast" then
+            return
         elseif stage == "strike" then
             if recoverAt and tick >= recoverAt-20 then
                 frame = 53 + math.floor(26*(tick-recoverAt+20)/20)
@@ -232,6 +270,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         local done
         if stage == "pickup" then pickup()
         elseif stage == "aim" then aim()
+        elseif stage == "cast" then cast()
         elseif stage == "strike" then strike()
         else done = withdraw() end
         if gravityActive then blue.Update() end
@@ -268,6 +307,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         if spear.isactive then spear.Remove() end
         if silhouette and silhouette.isactive then silhouette.Remove() end
         effects.clear()
+        blue.Dir("down")
         Player.sprite.color, Player.sprite.rotation = previousColor, previousRotation
         Player.SetControlOverride(false)
         if phaseTwo then

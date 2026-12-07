@@ -114,7 +114,8 @@ local function call(event, args)
         local id = args[1]
         if id == "clear" then BarrierMode = nil
         elseif id == "cyan" or id == "orange" or id == "purple" or id == "green" or id == "yellow" or id == "blue" then
-            BarrierMode = id
+            BarrierMode, BarrierGravity = id, "down"
+        elseif id == "floor" then BarrierGravity = args[2]
         elseif id == "thrust" then BarrierFacing = args[2]
         elseif id == "temper" then BarrierSoft = args[2] * 32 end
     end
@@ -124,7 +125,7 @@ local waveUpdate, waveCleanup
 local function startWave()
     tracked, soul, guardSide, done = {}, nil, nil, false
     burst, burstFrame, bell = {}, -1, nil
-    BarrierMode, BarrierFacing, BarrierSoft = nil, nil, nil
+    BarrierMode, BarrierFacing, BarrierSoft, BarrierGravity = nil, nil, nil, "down"
     for _, key in ipairs({"Left", "Right", "Up", "Down", "Confirm"}) do rawset(Input, key, 0) end
     Player.SetControlOverride(false)
     Player.Hurt(0, 0)
@@ -413,22 +414,38 @@ Audio.PlaySound = function(name, ...)
     if name == "eyeflash" then eyeFlashAt = frameCounter end
     return playSound(name, ...)
 end
-local function stepAway(columnX, reach)
-    local offset = Player.x - columnX
+-- along: the heart's coordinate along the floor; room: how far it may go;
+-- plus and minus: the keys that move it along. By default the floor is the bottom.
+local function stepAway(columnX, reach, along, room, plus, minus)
+    along, room = along or Player.x, room or Arena.width / 2 - 10
+    local offset = along - columnX
     if math.abs(offset) >= reach then return "" end
-    local room = Arena.width / 2 - 10
     if not blueAway then
         blueAway = offset >= 0 and 1 or -1
-        if Player.x + blueAway * reach > room or Player.x + blueAway * reach < -room then blueAway = -blueAway end
+        if along + blueAway * reach > room or along + blueAway * reach < -room then blueAway = -blueAway end
     end
     -- Turn back at a wall rather than pin the heart against it.
-    if Player.x * blueAway >= room then blueAway = -blueAway end
-    return blueAway > 0 and "R" or "L"
+    if along * blueAway >= room then blueAway = -blueAway end
+    return blueAway > 0 and (plus or "R") or (minus or "L")
 end
+
+-- The barrier's floors (Libraries/BarrierForge.lua): the jump key, the unit
+-- vector away from the floor, and the keys that move along it.
+local barrierFloors = {
+    down = {jump = "U", ax = 0, ay = 1, plus = "R", minus = "L"},
+    up = {jump = "D", ax = 0, ay = -1, plus = "R", minus = "L"},
+    left = {jump = "R", ax = 1, ay = 0, plus = "U", minus = "D"},
+    right = {jump = "L", ax = -1, ay = 0, plus = "U", minus = "D"}
+}
+local floorGlow = {37, 89, 255}
 
 local function bluePolicy(obstacles)
     local keys = ""
     local away = ""
+    -- In the duet the king can move the floor to the ceiling; then the seeds
+    -- roll along the heart's floor and Down hops them.
+    local ceiling = not barrier and require("bluesoul").Dir() == "up"
+    local floorSign = ceiling and 1 or -1
     for _, item in ipairs(tracked) do
         local p = item.p
         -- Phase two's tracked trident: the eye flash lasts about 40 frames, so
@@ -438,8 +455,9 @@ local function bluePolicy(obstacles)
            and math.abs(p.sprite.rotation - 270) < 1 and sinceFlash and sinceFlash >= 26 and sinceFlash < 60 then
             away = stepAway(p.absx - (Player.absx - Player.x), 34)
         end
-        if p.isactive and item.name == "hitbox_fire" and math.abs(p.y - Player.y) < 14 and blueTap == 0
-           and not barrier and Player.y <= -(Arena.height / 2 - 10) then
+        local hazard = item.name == (ceiling and "asgore_phase2/strikes/seed0" or "hitbox_fire")
+        if p.isactive and hazard and math.abs(p.y - Player.y) < 14 and blueTap == 0
+           and not barrier and Player.y * floorSign >= Arena.height / 2 - 10 then
             -- Hop by the time the ember needs to reach the heart, moving or not.
             local ahead = (p.x - Player.x) * (item.vx > 0 and -1 or 1)
             local closing = math.max(60, math.abs(item.vx) - (item.vx > 0 and 1 or -1) * heartVX) / 60
@@ -447,26 +465,40 @@ local function bluePolicy(obstacles)
             if frames > -1 and frames < 8 + rnd() * 4 * temperature then blueTap = 5 end
         end
     end
-    -- A short hop: five frames of Up clear the fire without reaching the ceiling.
+    -- A short hop: five frames away from the floor clear the fire without
+    -- reaching the other edge.
     if blueTap > 0 then
         blueTap = blueTap - 1
-        keys = keys .. "U"
+        keys = keys .. (ceiling and "D" or "U")
     end
     -- Barrier rails roll along the floor; the falling blade comes down the
     -- steel guide at the takeoff mark.
+    local plus, minus = "R", "L"
     if barrier then
+        local rule = barrierFloors[BarrierGravity or "down"]
+        local across = rule.ax ~= 0
+        local along = across and Player.y or Player.x
+        local room = (across and Arena.height or Arena.width) / 2 - 10
+        local height = across and Player.x * rule.ax or Player.y * rule.ay
+        local grounded = height <= -(across and 129 or 63) + 1
+        plus, minus = rule.plus, rule.minus
         for _, b in ipairs(obstacles) do
+            local u, vu = across and b.y or b.x, across and b.vy or b.vx
             if b.live and b.name:find("firewall_lip", 1, true) then
-                local ahead = (b.x - Player.x) * (b.vx > 0 and -1 or 1)
-                if ahead > -4 and ahead < 40 + rnd() * 20 and Player.y <= -62 and previous:find("U", 1, true) == nil then keys = keys .. "U" end
+                local ahead = (u - along) * (vu > 0 and -1 or 1)
+                if ahead > -4 and ahead < 40 + rnd() * 20 and grounded and previous:find(rule.jump, 1, true) == nil then
+                    keys = keys .. rule.jump
+                end
             end
-            if b.name == "px" and b.height > 60 and b.width < 6 then away = stepAway(b.x, 30) end
-            if b.live and b.name:find("kiln_trident", 1, true) then away = stepAway(b.x, 30) end
+            local guide = b.name == "px" and not tinted(b.p.sprite, floorGlow)
+                          and (across and b.width > 60 and b.height < 6 or not across and b.height > 60 and b.width < 6)
+            if guide then away = stepAway(u, 30, along, room, plus, minus) end
+            if b.live and b.name:find("kiln_trident", 1, true) then away = stepAway(u, 30, along, room, plus, minus) end
         end
     end
     if away == "" then blueAway = nil end
     keys = keys .. away
-    if away == "" and rnd() < temperature * 0.1 then keys = keys .. (rnd() < 0.5 and "L" or "R") end
+    if away == "" and rnd() < temperature * 0.1 then keys = keys .. (rnd() < 0.5 and minus or plus) end
     return keys
 end
 
@@ -579,7 +611,16 @@ local function policy()
     if mode == "orange" then return orangePolicy(obstacles) end
     if mode == "orange" or flash == "move" then return steer(obstacles, "orange", true) end
     if mode == "green" then
-        local side = guardSide or BarrierFacing
+        -- Guard the side of the next contact: stems and red tridents strike from
+        -- where they appear, yellow tridents from the opposite side.
+        local side, soonest = guardSide or BarrierFacing, math.huge
+        for _, item in ipairs(tracked) do
+            local p = item.p
+            if p.isactive then
+                local at, guarded = p.GetVar("shieldAt"), p.GetVar("shieldSide")
+                if at and guarded and at >= Time.time - 0.02 and at < soonest then side, soonest = guarded, at end
+            end
+        end
         return side and ({"R", "U", "L", "D"})[side] or ""
     end
     if mode == "purple" then return purplePolicy(obstacles) end

@@ -49,11 +49,11 @@ local choreographies = {
         forge.recall()
         forge.stroke(true)
     end,
-    -- Green: turn the shield to each throw.
+    -- Green: turn the shield to each throw. A yellow trident strikes from behind.
     function()
         forge.fireRain(3, {6, 4, 5})
         breathe()
-        forge.honorGuard(7, {2, 1, 4, 3, 1, 2, 3})
+        forge.honorGuard(7, {2, 1, -4, 3, {1, -1}, -2, 3})
         forge.recall()
         forge.stroke(false)
     end,
@@ -65,11 +65,12 @@ local choreographies = {
         forge.recall()
         forge.stroke(true)
     end,
-    -- Blue: jump the rail, then leave the column of the thrust.
+    -- Blue: jump the rail, then leave the column of the thrust. Between
+    -- strikes the king moves the floor to another wall.
     function()
         forge.fireRain(4, {4, 6, 7, 5})
         breathe()
-        forge.hammerfall(5)
+        forge.hammerfall(5, {"down", "up", "up", "left", "right"})
         forge.recall()
         forge.stroke(false)
     end,
@@ -85,7 +86,7 @@ local choreographies = {
         breathe(0.45)
         forge.bellows(2, false)
         breathe(0.45)
-        forge.hammerfall(2)
+        forge.hammerfall(2, {"down", "up"})
         breathe()
         forge.fireRain(3, {5, 3, 4})
         forge.pillars(2)

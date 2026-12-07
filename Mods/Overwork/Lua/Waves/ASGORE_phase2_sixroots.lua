@@ -145,6 +145,13 @@ local function spearWindup(delay, style)
     return delay
 end
 
+-- The king winds up and releases lead real seconds later, for attacks timed
+-- on their own clock (the green SOUL's guard, Libraries/PhaseTwoSoulBeats.lua).
+local function throw(lead, style)
+    Encounter.Call("PhaseTwoSpear", {"windup", lead, style})
+    spearBeat(clock + lead * tempo, "release", style)
+end
+
 local function spears(lanes, horizontal, dir, delay)
     local style = horizontal and (dir > 0 and "thrustRight" or "thrustLeft") or "drive"
     local pace = pattern == "finale" and 1.42 or 1
@@ -730,6 +737,7 @@ local moves = {
     difficulty = difficulty,
     extraSpearWarning = extraSpearWarning,
     place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
+    throw = throw,
     diagonal = diagonal, crossfire = crossfire,
     ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = pattern == "bloom" and fireBloom or bloom, returning = returning, bud = bud,
     mark = saveMark, recall = recall, footprint = footprint, retrace = retrace, vents = vents, fire = hangingFire,

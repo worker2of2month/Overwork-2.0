@@ -17,8 +17,8 @@ local lines = {
         "The purple SOUL ties you\nto the threads. Up and Down\nhop to the next one."
     },
     green = {
-        "Зелёная душа даёт щит,\nно держит тебя на месте.\nСтрелками поворачивай его к удару.",
-        "The green SOUL shields you,\nbut holds you in place.\nTurn the shield with the arrows."
+        "Зелёная душа даёт щит, но держит\nна месте. Поворачивай его стрелками.\nЖёлтый трезубец бьёт со спины.",
+        "The green SOUL shields you but holds\nyou in place. Turn it with the arrows.\nA yellow trident strikes from behind."
     },
     yellow = {
         "Жёлтая душа стреляет, пока\nдержишь Z. Сбей бутон,\nпока он не раскрылся.",
@@ -29,8 +29,8 @@ local lines = {
         "The yellow SOUL fires while\nyou hold Z. Aim for the white-hot\nblade. The others deflect shots."
     },
     blue = {
-        "Синяя душа тянет вниз.\nВверх - прыжок. Уйди из-под\nтрезубца до удара.",
-        "The blue SOUL pulls you down.\nUp jumps. Get out from under\nthe trident before it strikes."
+        "Синяя душа тянет к полу.\nПрыжок - стрелкой прочь от него.\nУйди из-под трезубца до удара.",
+        "The blue SOUL pulls you to the floor.\nThe arrow away from it jumps. Step\nout from under the trident in time."
     }
 }
 lessons.lines = lines
