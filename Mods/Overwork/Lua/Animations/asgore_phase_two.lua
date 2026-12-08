@@ -9,6 +9,9 @@ local playerSlash = {guardSlash[1], guardSlash[2], guardSlash[3],
 -- World coordinates of the exposed shaft between the two gauntlets in guard/brace.
 local blockX, blockY = 349, 368
 local guardLift = {"lift", "raise1", "turn", "raise2", "reach", "catch", "close"}
+-- The strike lands about 0.25 s after the guard goes up. If the engine never
+-- reports it, the guard (or Flowey's duck) plays out on its own after this.
+local impactTimeout = 1.2
 -- One heavy breath spans 48 cels; two waves travel through the cape in that time.
 local breathCelTime = 0.075
 local stemFrames = {"flower","idle/flowerRight","idle/flowerTip","idle/flowerRight",
@@ -845,6 +848,7 @@ return function(saveCheckpoint)
             if elapsed >= 0.85 then openFight() end
         elseif stage == "battle" then
             local now=Time.time
+            if dodgeTarget and not impactAt and now-dodgeAt>=impactTimeout then impactAt=now end
             local guard=guardCel(now)
             local gesture=not guard and castCel(now)
             local strike=not guard and not gesture and strikeCel(now)

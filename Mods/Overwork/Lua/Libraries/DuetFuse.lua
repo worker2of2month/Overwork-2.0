@@ -196,17 +196,13 @@ return function(a, kingFirst, reprise)
     local stagger = 2 * math.abs(meet) / speed
     local climaxOut = light + stagger + (2 * hw - 8) / speed + o.crossBurn
     local breath, closed = 0.65, kit.lead(0.8)
-    local warnBriars = kit.tell(0, breath + closed)
+    -- The outer threads' briars grow in place, shown translucent first: no sign.
     for _, lane in ipairs({1, 4}) do
-        for _, x in ipairs({-hw + 12, hw - 12}) do
-            warnBriars.bar(x, B.railY(lane) + (lane == 1 and 12 or -12), 0.4, 0.4, kit.gold, 0, kit.art.sign)
-        end
         for x = -hw + 4, hw - 4, 10 do
             kit.put(kit.art.briar, x, B.railY(lane), breath + closed, climaxOut - closed,
                     {danger = "root", rotation = 90})
         end
     end
-    warnBriars.alpha(function(t) return 0.55 + 0.45 * math.abs(math.sin(t * 10)) end)
     a.wait(breath)
     a.cue("duet", 2.0)
     -- Thread 2 burns from the left, thread 3 from the right (mirrored by side).

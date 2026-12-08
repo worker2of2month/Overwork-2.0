@@ -89,7 +89,8 @@ return function(a, side, kit, hooks)
         local function sinkVine(p, warn)
             p.vy = (p.hang and 1 or -1) * sink
             born[p] = nil
-            if warn then kit.sign(p.x, p.y + (p.hang and -16 or 16), 0.45) end
+            -- The sign rides the vine down (the beat sounds the warning).
+            if warn then P.flag(p, 0.45, true) end
         end
         -- One beat: the vine under the heart sinks, older vines too, and a
         -- pair rises either side of it, the low (or near) one on the side

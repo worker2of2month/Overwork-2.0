@@ -54,8 +54,14 @@ local replay = coroutine.create(function()
             drive = opening.start(phaseTwoPattern, phaseTwoTarget, false, difficulty)
         end
         turns = turns + 1
+        local played = phaseTwoPattern
         waitFor(hit == goal and "ASGORESOULS" or "ACTIONSELECT")
         drive = nil
+        if hit < goal then
+            -- The menu gets its own box back, even after a duet that ends on the shield.
+            assert(Arena.width == 565 and Arena.height == 130,
+                   ("the box kept %dx%d after %s"):format(Arena.width, Arena.height, played))
+        end
     end
     waitFor("ASGORESOULS")
     assert(turns == goal and phaseTwoHits == goal)

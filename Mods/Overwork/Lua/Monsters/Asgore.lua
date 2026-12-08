@@ -153,7 +153,8 @@ end
 function BeforeDamageValues(value)
     resolvedDamage = value
     if phaseTwoActive then
-        if value == 0 then Encounter.Call("PhaseTwoDefenseImpact","king") end
+        -- The guard recoils on every landed strike, even if the engine dealt damage.
+        Encounter.Call("PhaseTwoDefenseImpact","king")
         return
     end
     if guarding and value == 0 then

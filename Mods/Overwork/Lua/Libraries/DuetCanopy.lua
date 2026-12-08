@@ -82,14 +82,19 @@ local function platformer(a, side, o)
             feed()
             P.at(s.clock + 0.1, feeder)
         end
-        local function setSpeed(v, warn)
+        local function setSpeed(v)
             belt.speed = v
             for _, p in ipairs(belt.vines) do p.speed = v end
-            if warn then
+        end
+        -- The belt changes speed at at (speedOf() gives the new one then);
+        -- the sign goes up over the vine under the heart half a second before.
+        local function shiftAt(at, speedOf)
+            P.at(math.max(0, at - 0.5), function()
                 a.cue("flower", 1.0)
                 local p = carrier()
                 if p then P.flag(p, 0.7) else P.flag({x = s.heart.x, y = belt.y}, 0.7) end
-            end
+            end)
+            P.at(at, function() setSpeed(speedOf()) end)
         end
         -- A strike on the fixed column where the belt will carry the heart as
         -- the blade drives. It waits for the strike before it to end and is
@@ -118,10 +123,10 @@ local function platformer(a, side, o)
         P.deadlyFloor(true, 1.3)
         -- It first runs towards the side with more room.
         local dir = hx > 0 and -1 or 1
-        P.at(1.0, function() setSpeed(dir * o.speeds[1], true) end)
+        shiftAt(1.0, function() return dir * o.speeds[1] end)
         P.at(1.0, feeder)
         strikes(1.6, 5.0, o.beat, 5.6)
-        P.at(5.6, function() setSpeed(-dir * o.speeds[2], true) end)
+        shiftAt(5.6, function() return -dir * o.speeds[2] end)
         strikes(6.2, 9.6, o.beat, cast)
 
         -- 2. The cast: a hanging vine over every vine of the belt, moving with
@@ -143,18 +148,16 @@ local function platformer(a, side, o)
             for _, p in ipairs(belt.floor or {}) do p.vy = -60 end
         end)
         strikes(11.6, 14.0, o.beat, climax - 0.65)
-        P.at(13.9, function() setSpeed((belt.speed > 0 and 1 or -1) * o.speeds[3], true) end)
+        shiftAt(13.9, function() return (belt.speed > 0 and 1 or -1) * o.speeds[3] end)
         strike(14.4, climax - 0.65)
 
         -- 3. The climax: the belt turns as the king locks a column ahead of
         -- it in its new direction; then strikes on a tighter beat.
-        P.at(climax, function()
-            setSpeed((belt.speed > 0 and -1 or 1) * o.speeds[4], true)
-        end)
+        shiftAt(climax, function() return (belt.speed > 0 and -1 or 1) * o.speeds[4] end)
         -- (just after the turn, so the first column is aimed the new way)
         strikes(climax + 0.02, o.length - 0.4, o.climaxBeat, o.length + 0.3)
         if o.turns >= 2 then
-            P.at(climax + 1.9, function() setSpeed((belt.speed > 0 and -1 or 1) * o.speeds[4], true) end)
+            shiftAt(climax + 1.9, function() return (belt.speed > 0 and -1 or 1) * o.speeds[4] end)
         end
     end
 end

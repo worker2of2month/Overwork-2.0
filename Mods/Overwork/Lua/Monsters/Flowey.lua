@@ -20,7 +20,7 @@ function BeforeDamageCalculation()
 end
 
 function BeforeDamageValues(value)
-    if value == 0 then Encounter.Call("PhaseTwoDefenseImpact","flower") end
+    Encounter.Call("PhaseTwoDefenseImpact","flower")
 end
 
 function HandleAttack()

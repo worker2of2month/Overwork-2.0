@@ -32,6 +32,8 @@ local spearLook = {image = "asgore_phase2/strikes/lance", yellowImage = "asgore_
 local yellowFlight = {{0.26, 0.28, 0.17}, {0.24, 0.26, 0.16}, {0.22, 0.24, 0.15}}
 local guardPairGap = {0.42, 0.36, 0.30}
 local function held(key) return (Input[key] or 0) > 0 end
+-- The dash and the shot: Z or Shift (Libraries/SoulAction.lua).
+local action = require("SoulAction").held
 local function clamp(n, low, high) return math.max(low, math.min(high, n)) end
 local function linear(o, t) o.p.MoveTo(o.x + o.vx * t, o.y + o.vy * t) end
 
@@ -106,8 +108,12 @@ function M.new(a)
             spears = nil
             guard.remove()
             a.cue("shieldEnd",0)
-            Arena.MoveToAndResize(oldField.x,oldField.y,oldField.w,oldField.h,true,true)
-            Player.MoveTo(oldField.soulX,oldField.soulY,true)
+            -- A wave that ends on the shield (tempest) or a revival has already
+            -- asked for the action-menu box: give the old box back only mid-wave.
+            if Arena.width == 92 and Arena.height == 92 then
+                Arena.MoveToAndResize(oldField.x,oldField.y,oldField.w,oldField.h,true,true)
+                Player.MoveTo(oldField.soulX,oldField.soulY,true)
+            end
             oldField=nil
         end
         Player.sprite.color = oldTint
@@ -129,7 +135,7 @@ function M.new(a)
         -- The yellow heart points the way it shoots: up.
         if id == "yellow" then Player.sprite.rotation = 180 end
         if id=="cyan" then
-            dash = {left=0, cooldown=0, held=held("Confirm"), active=false, defaultX=Player.x>0 and -1 or 1, defaultY=0}
+            dash = {left=0, cooldown=0, held=action(), active=false, defaultX=Player.x>0 and -1 or 1, defaultY=0}
         elseif id=="orange" then
             startSlide()
         elseif id=="yellow" then
@@ -141,7 +147,7 @@ function M.new(a)
         -- On the first meeting Chara stops the fight here and explains the SOUL.
         -- A colour handed over mid-duet leaves that to the SOUL's own episode.
         if a.explain and not quiet then a.explain(id) end
-        if dash then dash.held = held("Confirm") end
+        if dash then dash.held = action() end
         -- After Chara's explanation the slide starts along the arrows held then.
         if slider then slider.launch() end
     end
@@ -1091,7 +1097,7 @@ function M.new(a)
         local length = math.sqrt(dx * dx + dy * dy)
         if length == 0 then dx, dy = dash.defaultX, dash.defaultY
         else dx, dy = dx / length, dy / length end
-        local pressed = held("Confirm")
+        local pressed = action()
         dash.cooldown = math.max(0, dash.cooldown - dt)
         if pressed and not dash.held and dash.cooldown == 0 then
             dash.dx, dash.dy = dx, dy
@@ -1139,7 +1145,7 @@ function M.new(a)
             Player.MoveTo(clamp(Player.x + horizontal * Player.speed * dt, -129, 129), Player.y + dy, true)
         elseif color == "yellow" then
             shotTimer = math.max(0, shotTimer - dt)
-            if held("Confirm") and shotTimer == 0 then shoot(); shotTimer = 0.20 end
+            if action() and shotTimer == 0 then shoot(); shotTimer = 0.20 end
         end
     end
     function self.protects(p)

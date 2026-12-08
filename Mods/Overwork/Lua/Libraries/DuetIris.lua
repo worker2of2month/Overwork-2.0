@@ -191,10 +191,12 @@ return function(a, kingFirst, reprise)
                     motion = function(ob, t) ob.p.MoveTo(x0 + dir * speed * t, y) end})
             end
         end
-        -- Warning signs on the wall it comes from.
+        -- Warning signs on the wall it comes from, on the thorns: a sign that
+        -- would fall in the opening moves past its edge (or goes).
         local tell = kit.tell(0, lead)
         for _, y in ipairs({-hh * 0.5, hh * 0.5}) do
-            tell.bar(x0 + dir * 8, y, 0.4, 0.4, kit.gold, 0, kit.art.sign)
+            if math.abs(y - open) < halfGap + 8 then y = open + (y > open and 1 or -1) * (halfGap + 16) end
+            if math.abs(y) <= hh - 12 then tell.bar(x0 + dir * 8, y, 0.4, 0.4, kit.gold, 0, kit.art.sign) end
         end
         tell.alpha(function(t) return 0.55 + 0.45 * math.abs(math.sin(t * 10)) end)
         Audio.PlaySound("Warning", 0.32)

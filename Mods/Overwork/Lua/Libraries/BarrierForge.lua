@@ -28,6 +28,8 @@ local ghost = AttackLook.ghostColor
 local SoulSlide = require("SoulSlide")
 
 local function held(key) return (Input[key] or 0) > 0 end
+-- The dash and the shot: Z or Shift (Libraries/SoulAction.lua).
+local soulAction = require("SoulAction")
 local function clamp(n, a, b) return math.max(a, math.min(b, n)) end
 
 -- Gravity for the blue SOUL: the key that jumps off each floor, the unit
@@ -581,7 +583,7 @@ return function(options)
                 Player.y + clamp(rail * 42 - Player.y, -270 * dt, 270 * dt), true)
         elseif mode == "cyan" then
             dashFx.update(dt)
-            if Input.Confirm == 1 and time >= dashReady then
+            if soulAction.pressed() and time >= dashReady then
                 local dy = (held("Up") and 1 or 0) - (held("Down") and 1 or 0)
                 if dx == 0 and dy == 0 then dx = dashDefault end
                 local length = math.sqrt(dx * dx + dy * dy)
@@ -599,7 +601,7 @@ return function(options)
         elseif mode == "orange" then
             slider.update(dt)
         elseif mode == "yellow" then
-            if held("Confirm") and time >= fireReady then fireShot(); fireReady = time + 0.17 * pace end
+            if soulAction.held() and time >= fireReady then fireShot(); fireReady = time + 0.17 * pace end
         elseif mode == "blue" then
             -- v: height above the floor's side of the box; u: along the floor.
             local rule = floors[gravity]

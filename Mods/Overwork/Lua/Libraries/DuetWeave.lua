@@ -23,17 +23,15 @@ return function(a, kingFirst, reprise)
     local side = kingFirst and 1 or -1
     local C = a.soulC
     -- Flowey's gates, the cyan fronts and the king's walls come in from a
-    -- wall fast: each also shows the warning sign where it will enter.
+    -- wall fast: each shows the warning sign where it will enter (the fronts
+    -- and the walls place their own, on the wall beside the opening).
     local function gate(dir, opens, lead)
-        tells.entry(dir > 0 and "left" or "right", lead)
-        return C.gate(dir, opens, lead)
+        return tells.gate(C, dir, opens, lead)
     end
     local function front(direction, lead)
-        tells.entry(direction > 0 and "bottom" or "top", lead, Player.x)
         return a.dashFront(direction, true, lead)
     end
     local function wall(from, gap, speed, lead)
-        tells.entry(from, lead, gap)
         return kit.wall{from = from, gap = gap, speed = speed, lead = lead}
     end
 
@@ -134,7 +132,8 @@ return function(a, kingFirst, reprise)
     local from = side > 0 and 1 or -1
     for _, lane in ipairs({1, 5}) do
         local y = C.railY(lane)
-        tells.sign(from * (hw - 14), y + (y > 0 and -12 or 12), lead)
+        -- The fire lights first at the king's wall, -from * hw: the sign is there.
+        tells.sign(-from * (hw - 14), y + (y > 0 and -12 or 12), lead)
         for x = -hw + 6, hw - 6, 12 do
             local progress = (from * x + hw) / (2 * hw)
             kit.put(kit.art.flame, x, y, lead + travel * progress, hold + travel * (1 - progress),

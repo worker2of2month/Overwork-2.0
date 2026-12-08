@@ -171,7 +171,7 @@ function self.GetSideInput()                                            --gets t
     elseif direction == "right" or direction == "left" then
         num = self.SpeedByInput(Input.Up) - self.SpeedByInput(Input.Down)
     end
-    if Input.Cancel > 0 then
+    if require("SoulAction").slow() then
         return (num / 2) + (movex)
     else
         return (num) + (movex)

@@ -46,7 +46,7 @@ local moved, releasedAt, midRelease = 0, nil, false
 -- fading trail of heart stamps.
 local casts, castOf, bursts, crossed, lastDash, pending, lastPress, trail, sawFadingTrail = {}, {}, 0, {}, nil, nil, -10, {}, false
 local testedRecharge, heldThrough, diagonal, outsideHit, awayHurt, intoSafe
--- Orange: the slide's spark trail, the king's walls and brands.
+-- Orange: the slide's trail of dark heart copies, the king's walls and brands.
 local sparkTrail, paleSparks, walls, sparks, slideLast, steered, wallMinX, leftWall = {}, 0, 0, 0
 -- Purple: the threads laid and how far the hops got, per layout.
 local threadBars, threadYs, steps, layouts = {}, nil, 0, {}
@@ -148,7 +148,7 @@ local function endSection()
             assert(outsideHit, "the second dash was not interrupted")
         end
     elseif active == "orange" then
-        assert(paleSparks > 0, "the slide left no pale sparks")
+        assert(paleSparks > 0, "the slide left no dark copies of the heart")
         if plan.steer then
             assert(steered, "holding Up did not turn the slide upwards")
             -- Iris: the king's gate of fire crosses the sliding heart.
@@ -293,7 +293,7 @@ local function watch(nextWave)
     wave.CreateSprite = function(name, layer, ...)
         local sprite = create(name, layer, ...)
         if active == "cyan" and name == "ut-heart" and layer == "ArenaClipped" then trail[#trail + 1] = sprite end
-        if active == "orange" and name == "px" and layer == "ArenaClipped" then sparkTrail[#sparkTrail + 1] = sprite end
+        if active == "orange" and name == "ut-heart" and layer == "ArenaClipped" then sparkTrail[#sparkTrail + 1] = sprite end
         if active == "green" then
             if name == "asgore_phase2/shield_vine/rest" then
                 assert(#stems + 1 == #guardSides, "expected one stem per attack")
@@ -515,8 +515,9 @@ local function watchSlide()
     local frames = math.floor((Time.time - entered) * 60 + 0.5)
     for _, mark in ipairs(sparkTrail) do
         if mark.isactive then
+            -- A darker orange than the heart, fading behind it.
             local c = mark.color32
-            if c[1] == 255 and c[2] == 244 and c[3] == 226 then paleSparks = paleSparks + 1 end
+            if c[1] == 153 and c[2] == 94 and c[3] == 33 and mark.alpha < 0.71 then paleSparks = paleSparks + 1 end
         end
     end
     local edgeX, edgeY = SoulSlide.edges()

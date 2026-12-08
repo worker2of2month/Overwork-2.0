@@ -454,7 +454,7 @@ function M.new(options)
         end
         local ox, oy = Player.absx - Player.x, Player.absy - Player.y
         local keys = {l = (Input.Left or 0) > 0, r = (Input.Right or 0) > 0, u = (Input.Up or 0) > 0,
-                      d = (Input.Down or 0) > 0, slow = (Input.Cancel or 0) > 0}
+                      d = (Input.Down or 0) > 0, slow = require("SoulAction").slow()}
         M.step(s, keys, dt)
         for _, e in ipairs(s.events) do
             local sound = sounds[e[1]]

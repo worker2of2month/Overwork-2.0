@@ -10,6 +10,10 @@ const std::filesystem::path& applicationDirectory();
 void registerPlatform(lua_State*, bool wave);
 void updateInput(lua_State*, bool window);
 int inputState(lua_State*,const char* name);
+// The Cancel state that slows the heart in a fight: X alone. Shift, also part of
+// Cancel, is the SOULs' action there (Libraries/SoulAction.lua). With neither key
+// physically down this is Input.Cancel, so scripts and replays can still set it.
+int slowWalkState(lua_State*);
 double advanceClock(lua_State*, double elapsed);
 std::function<void()> suspendClock();
 std::function<void()> suspendDisplay();

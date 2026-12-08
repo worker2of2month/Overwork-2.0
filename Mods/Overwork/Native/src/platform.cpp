@@ -302,6 +302,11 @@ int inputState(lua_State* L,const char* name) {
     lua_pop(L,1);
     return v;
 }
+int slowWalkState(lua_State* L) {
+    if(int x=inputFrame.key('x')) return x;
+    if(inputFrame.key(304) || inputFrame.key(303)) return 0;
+    return inputState(L,"Cancel");
+}
 void showScene(lua_State* L,const fs::path& mod,const fs::path& defaults,bool battle,bool encounter,bool shop) {
     lua_getglobal(L,"UTPRModRoot");
     modSprites=(lua_isstring(L,-1)?fs::u8path(lua_tostring(L,-1)):mod)/"Sprites";

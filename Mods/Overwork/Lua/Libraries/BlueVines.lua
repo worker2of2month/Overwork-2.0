@@ -75,12 +75,12 @@ function M.start(o)
     local s = P.state
     -- Warning signs over vines and spots.
     local flags = {}
-    function P.flag(target, seconds)
+    function P.flag(target, seconds, quiet)
         local sp = CreateSprite("warning/warning_exclamation", "ArenaClipped")
         sp.Scale(0.4, 0.4)
         sp.color = {1, 0.76, 0.26}
         flags[#flags + 1] = {target = target, sprite = sp, til = s.clock + (seconds or 1)}
-        Audio.PlaySound("Warning", 0.30)
+        if not quiet then Audio.PlaySound("Warning", 0.30) end
     end
     local function present(p)
         if not p.id then return true end

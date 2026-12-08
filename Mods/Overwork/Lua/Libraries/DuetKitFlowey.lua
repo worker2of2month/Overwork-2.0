@@ -19,7 +19,7 @@
 --   translucent at the walls. Dodge: stay in the lane. Pairs with red,
 --   yellow; orange only with turn = 0 and a wide lane. Not with other
 --   hazards inside the lane.
--- kit.seedRing{x=, y=, gap=, width=0.9, time=1.25, stop=0, hold=0, after=0.6, lead=0.9}
+-- kit.seedRing{x=, y=, gap=, width=0.9, time=1.25, stop=0, hold=0, after=0.6, lead=0.9, box={w, h}}
 --   Seeds line the walls of the box and close in on the focus x, y (default:
 --   the heart, locked when cast), all arriving together, with one opening
 --   width radians wide at angle gap (default: towards the middle of the box).
@@ -139,6 +139,12 @@ return function(kit, a)
         o = o or {}
         local hw, hh = kit.half()
         local fx, fy = kit.aim(10)
+        -- Cast during a squeeze, the ring is laid on the box being closed to
+        -- (o.box = {w, h}, round the same centre), so it stays inside it.
+        if o.box then
+            hw, hh = o.box[1] / 2, o.box[2] / 2
+            fx, fy = clamp(Player.x, -hw + 19, hw - 19), clamp(Player.y, -hh + 19, hh - 19)
+        end
         fx, fy = o.x or fx, o.y or fy
         local gap = o.gap
         if not gap then
@@ -171,7 +177,8 @@ return function(kit, a)
         for r = 12, out, 9 do points[#points + 1] = {fx + r * math.cos(gap), fy + r * math.sin(gap)} end
         kit.dots(0, lead, points)
         if o.guide ~= false then
-            local gx, gy = kit.inside(fx + out * math.cos(gap), fy + out * math.sin(gap), 2)
+            local gx, gy = fx + out * math.cos(gap), fy + out * math.sin(gap)
+            gx, gy = clamp(gx, -hw + 11, hw - 11), clamp(gy, -hh + 11, hh - 11)
             kit.guide(0, lead + life, function() return gx, gy end)
         end
         Audio.PlaySound("Warning", 0.32)

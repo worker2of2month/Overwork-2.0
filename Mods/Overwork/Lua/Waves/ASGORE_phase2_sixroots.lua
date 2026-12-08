@@ -66,7 +66,9 @@ local function place(image, x, y, delay, duration, motion, danger, layer)
     local p = CreateProjectile(image, x, y, layer or "ArenaClipped")
     local o = {p = p, x = x, y = y, start = clock + delay, duration = duration,
                motion = motion, danger = danger}
-    p.sprite.alpha = 0.52
+    -- Hidden until the object loop gives it its look: a piece made during the
+    -- loop (a kit.after callback) is not reached until the next frame.
+    p.sprite.alpha = 0
     objects[#objects + 1] = o
     return o
 end

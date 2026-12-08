@@ -93,6 +93,9 @@ return function(kit)
             for _, m in ipairs(marks) do m[1].MoveTo(x, m[2]) end
             return 0.45 + 0.40 * math.abs(math.sin(t * 9))
         end)
+        -- A shot tip takes its warning with it.
+        parts[#parts + 1] = knot
+        parts[#parts + 1] = dots.host
         Audio.PlaySound("Warning", 0.30)
         local stem = {}
         function stem.alive() return tip.p.isactive end
@@ -139,12 +142,10 @@ return function(kit)
 
     -- stems.sign(x, y, life, delay): the warning sign ("!") at x, y from
     -- delay for life seconds, pulsing; a pure tell (the route bot ignores it).
-    -- For hazards that enter from a wall or out of nothing.
+    -- For hazards that enter from a wall or out of nothing. It is kit.sign:
+    -- the same size as every other sign, and one per spot.
     function stems.sign(x, y, life, delay)
-        local hw, hh = kit.half()
-        local t = kit.tell(delay or 0, life)
-        t.bar(kit.clamp(x, -hw + 10, hw - 10), kit.clamp(y, -hh + 10, hh - 10), 0.25, 0.25, kit.gold, 0, kit.art.sign)
-        return t
+        return kit.sign(x, y, life, delay)
     end
     -- A sign at the wall a hazard enters from: side "left", "right", "top" or
     -- "bottom", at u along that wall (default: its middle).
@@ -154,6 +155,20 @@ return function(kit)
         if side == "right" then return stems.sign(hw - 12, u or 0, life, delay) end
         if side == "top" then return stems.sign(u or 0, hh - 12, life, delay) end
         return stems.sign(u or 0, -hh + 12, life, delay)
+    end
+
+    -- Flowey's purple gate (a.soulC.gate) with its sign on the entry wall, on
+    -- the closed thread nearest the heart: never on an open one.
+    function stems.gate(C, dir, open, lead)
+        local hw = kit.half()
+        local best
+        for lane = 1, 9 do
+            local y = C.railY(lane)
+            if y > 54.5 then break end
+            if not open[lane] and (not best or math.abs(y - Player.y) < math.abs(best - Player.y)) then best = y end
+        end
+        if best then stems.sign(dir > 0 and -hw + 12 or hw - 12, best, lead) end
+        return C.gate(dir, open, lead)
     end
 
     -- Waits until nothing in list is alive (each has alive()), or at most

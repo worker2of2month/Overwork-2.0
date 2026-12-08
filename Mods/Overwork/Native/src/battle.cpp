@@ -1725,7 +1725,7 @@ static void stepArenaAndPlayer(lua_State* L,Battle& s,double dt) {
     if(s.wave && !s.control) {
         auto old=absolute(*s.soul);
         double dx=held(L,"Right")-held(L,"Left"),dy=held(L,"Up")-held(L,"Down");
-        int cancel=inputState(L,"Cancel");
+        int cancel=slowWalkState(L);
         if(cancel==1) s.halfSpeed=true;
         else if(cancel==-1) s.halfSpeed=false;
         double speed=s.speed*(s.halfSpeed?.5:1.);

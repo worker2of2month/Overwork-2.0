@@ -146,7 +146,12 @@ return function(kit, a)
             tell.bar(o.x + lo - 5, 0, 2, 2 * hh)
             tell.bar(o.x + hi + 5, 0, 2, 2 * hh)
         end
-        if o.offer and a.soulA then a.soulA.offer(bud, petals) end
+        -- A shot bud takes its petals and its gold lines with it.
+        if o.offer and a.soulA then
+            local parts = {tell.host}
+            for _, petal in ipairs(petals) do parts[#parts + 1] = petal end
+            a.soulA.offer(bud, parts)
+        end
         Audio.PlaySound("Warning", 0.28)
         return lead, lead + (steps - 1) * beat + flight, bud
     end

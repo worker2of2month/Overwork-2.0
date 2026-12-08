@@ -26,8 +26,7 @@ return function(a, kingFirst, reprise)
     local C = a.soulC
     local hw, hh = kit.half()
     local function gate(dir, opens, lead)
-        tells.entry(dir > 0 and "left" or "right", lead)
-        return C.gate(dir, opens, lead)
+        return tells.gate(C, dir, opens, lead)
     end
 
     -- Opening, red heart, one fire at a time: Flowey lays a vine across the
@@ -62,7 +61,6 @@ return function(a, kingFirst, reprise)
     a.take("orange")
     a.cue("king", 2.0)
     local from = side > 0 and "left" or "right"
-    tells.entry(from, 0.90)
     local _, wallDone = kit.wall{from = from, halfGap = 32, drift = side * 24, speed = 125, lead = 0.90}
     a.wait(1.40)
     a.cue("king", 2.0)

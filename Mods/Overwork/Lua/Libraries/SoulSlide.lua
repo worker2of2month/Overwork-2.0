@@ -42,12 +42,21 @@ local function arrows()
 end
 
 -- A sliding heart. The owner takes the arrows away from the engine while it
--- slides (Player.SetControlOverride) and calls update every frame.
--- trailArt is optional: by default the slide leaves pale sparks, which never
--- read as fire or as a hazard.
-function M.new(trailArt)
+-- slides (Player.SetControlOverride) and calls update every frame. Like the
+-- cyan dash (Libraries/SoulDashFeedback.lua), the slide leaves dark copies of
+-- the heart along its path, which fade and shrink.
+local spacing, lifetime, shade, startAlpha = 8, 0.24, 0.6, 0.7
+function M.new()
     local self = {vx = 0, vy = 0}
-    local trail, trailIn = {}, 0
+    local trail, untilNext = {}, 0
+    local function stamp()
+        local mark = CreateSprite("ut-heart", "ArenaClipped")
+        mark.MoveToAbs(Player.absx, Player.absy)
+        local c = Player.sprite.color32
+        mark.color32 = {math.floor(c[1] * shade), math.floor(c[2] * shade), math.floor(c[3] * shade)}
+        mark.alpha = startAlpha
+        trail[#trail + 1] = {sprite = mark, age = 0}
+    end
     -- Start along the held arrows, or towards the middle of the box.
     function self.launch()
         local ix, iy = arrows()
@@ -57,34 +66,28 @@ function M.new(trailArt)
         self.vx, self.vy = ix / length * speed, iy / length * speed
     end
     function self.update(dt)
-        local ix, iy = arrows()
-        local x, y
-        x, y, self.vx, self.vy = M.step(Player.x, Player.y, self.vx, self.vy, ix, iy, dt)
-        Player.MoveTo(x, y, true)
-        -- A short fading trail of sparks shows the slide.
-        trailIn = trailIn - dt
-        if trailIn <= 0 then
-            trailIn = 0.05
-            local mark = CreateSprite(trailArt or "px", "ArenaClipped")
-            mark.MoveToAbs(Player.absx, Player.absy)
-            if trailArt then
-                mark.Scale(0.45, 0.45)
-            else
-                mark.Scale(3, 3)
-                mark.color32 = {255, 244, 226}
-            end
-            mark.alpha = 0.55
-            trail[#trail + 1] = {sprite = mark, age = 0}
-        end
         for i = #trail, 1, -1 do
             local mark = trail[i]
             mark.age = mark.age + dt
-            if mark.age >= 0.25 then
+            local left = 1 - mark.age / lifetime
+            if left <= 0 then
                 mark.sprite.Remove()
                 table.remove(trail, i)
             else
-                mark.sprite.alpha = 0.55 * (1 - mark.age / 0.25)
+                mark.sprite.alpha = startAlpha * left
+                local size = 0.6 + 0.4 * left
+                mark.sprite.Scale(size, size)
             end
+        end
+        local ix, iy = arrows()
+        local x, y
+        x, y, self.vx, self.vy = M.step(Player.x, Player.y, self.vx, self.vy, ix, iy, dt)
+        local moved = math.sqrt((x - Player.x) ^ 2 + (y - Player.y) ^ 2)
+        Player.MoveTo(x, y, true)
+        untilNext = untilNext - moved
+        if untilNext <= 0 then
+            stamp()
+            untilNext = spacing
         end
     end
     function self.clear()

@@ -106,11 +106,12 @@ return function(kit, a)
         local rows = math.max(2, math.ceil((height - 8) / 10))
         for j = 0, rows - 1 do
             local y = floor + up * (7 + (height - 14) * j / (rows - 1))
-            kit.put(kit.art.flame, x0, y, lead, time, {motion = run, danger = "fire", scale = 0.92, period = 0.075})
+            kit.put(kit.art.flame, x0, y, lead, time, {motion = run, danger = "fire", scale = 0.92, period = 0.075,
+                                                       rotation = up > 0 and 0 or 180})
         end
         for j = 0, math.floor((height * 0.55 - 7) / 10) do
             kit.put(kit.art.flame, x0 - dir * 11, floor + up * (7 + 10 * j), lead, time,
-                    {motion = run, danger = "fire", scale = 0.80, period = 0.075})
+                    {motion = run, danger = "fire", scale = 0.80, period = 0.075, rotation = up > 0 and 0 or 180})
         end
         -- Low flames light along the floor as the crest passes.
         for x = -hw + 6, hw - 6, 12 do
@@ -120,15 +121,12 @@ return function(kit, a)
         end
         local tell = kit.tell(0, lead + time)
         tell.bar(0, floor + up * height, 2 * hw, 2)
-        local sign = tell.bar(x0 + dir * 26, floor + up * 16, 0.25, 0.25, kit.gold, 0, kit.art.sign)
         tell.alpha(function(t)
-            local pulse = 0.45 + 0.40 * math.abs(math.sin(t * 9))
-            if t > lead then
-                sign.Scale(0, 0)
-                return 0.35 * (1 - clamp((t - lead) / time, 0, 1))
-            end
-            return pulse
+            if t > lead then return 0.35 * (1 - clamp((t - lead) / time, 0, 1)) end
+            return 0.45 + 0.40 * math.abs(math.sin(t * 9))
         end)
+        -- The sign where the crest enters, only until it does.
+        kit.sign(x0 + dir * 26, floor + up * 16, lead)
         -- The bot keeps above the line until the crest has passed the heart.
         local safeY = floor + up * (height + 22)
         kit.guide(0, lead + time, function(t)

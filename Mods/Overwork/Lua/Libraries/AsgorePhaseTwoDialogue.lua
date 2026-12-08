@@ -88,12 +88,11 @@ local turns = {
               king("Тогда буду спрашивать, пока не устанет.", "Then I'll keep asking until they do.", "watch"))
     ),
     -- 5: king
-    {king("Ты дрожишь, цветок.", "You're shaking, flower.", "watch"),
-     flower("Это не я. Слышишь? В капсулах что-то стучит.", "That's not me. Hear that? Something's knocking in the vessels.", "watch")},
-    -- 6: Flowey. The SOULs answer with the next defense, so the king only says they never did.
-    {king("Каждый вечер я просил у них прощения.", "Every evening, I asked them to forgive me.", "afraid"),
-     flower("И что они отвечали?", "And what did they say?", "watch"),
-     king("Ничего. Ни разу за все эти годы.", "Nothing. Not once in all these years.", "afraid")},
+    {flower("Ты же бьёшься вполсилы, надеюсь?", "You're holding back, I hope?", "smirk"),
+     king("Пока да.", "For now.", "watch")},
+    -- 6: Flowey. The king stops holding back: the SOULs join with the next defense.
+    {flower("Он опять целится в меня!", "They're going for me again!", "afraid"),
+     king("Довольно.", "Enough.", "watch")},
 
     -- Phase 2.5, hits 7-22, one per duet (noted with its target). Its checkpoint
     -- resumes after turn 6, so turn 7 opens every retry.

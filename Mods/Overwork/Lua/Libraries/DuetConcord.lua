@@ -30,8 +30,7 @@ return function(a, kingFirst, reprise)
     -- Flowey's gates come in from a wall fast: each shows the warning sign
     -- where it will enter.
     local function gate(dir, opens, lead)
-        flower.entry(dir > 0 and "left" or "right", lead)
-        return C.gate(dir, opens, lead)
+        return flower.gate(C, dir, opens, lead)
     end
 
     -- Opening, red heart: the old finale's two stakes, and a bud that blooms
@@ -57,7 +56,8 @@ return function(a, kingFirst, reprise)
     local exchangeAt = math.max(done1 - 0.50, done2) - 0.30
     a.wait(exchangeAt)
     a.cue("flower", 2.4)
-    flower.entry(side > 0 and "left" or "right", 0.91, 23 * side)
+    -- The sign goes on the hedge's thorns, beside its opening at 23 * side.
+    flower.entry(side > 0 and "left" or "right", 0.91, 23 * side - 40 * side)
     a.hedgeRow(side, 23 * side, 0.91)
     a.wait(0.55)
     a.cue("king", 2.1)
@@ -103,10 +103,11 @@ return function(a, kingFirst, reprise)
     -- close in (leave by the opening) and the king's brands chase it; the
     -- box opens again as the last brand lands.
     a.take("orange")
-    kit.squeeze{w = d == 3 and 184 or 204, h = 104, lead = 0.50, time = 0.50}
+    local squeezed = {d == 3 and 184 or 204, 104}
+    kit.squeeze{w = squeezed[1], h = squeezed[2], lead = 0.50, time = 0.50}
     a.wait(0.05)
     a.cue("flower", 2.0)
-    local _, ringDone = kit.seedRing{time = 1.05, lead = 1.00}
+    local _, ringDone = kit.seedRing{time = 1.05, lead = 1.00, box = squeezed}
     a.wait(0.55)
     local brands = d == 3 and 3 or 2
     local gap, lead = C.brandPace()
@@ -142,7 +143,6 @@ return function(a, kingFirst, reprise)
     local function wall(x, lead, open, wallSpeed)
         wallSpeed = wallSpeed or speed
         local gap = kit.clamp(x, -limit, limit)
-        flower.entry("top", lead, gap)
         local live, done = kit.wall{from = "top", gap = gap, speed = wallSpeed, lead = lead}
         local edge, time = hh - 6, (2 * hh + 6) / wallSpeed
         local marker = kit.put("empty", gap, edge, lead, time, {previewAlpha = 0, liveAlpha = 0,

@@ -26,11 +26,9 @@ struct Notice {
 } notice;
 
 void filterKeys(GLFWwindow* window, int key, int scancode, int action, int mods) {
-    if (key == GLFW_KEY_F12) {
-        // raylib would save its own screenshot000.png on F12, silently and over the last one.
-        if (action == GLFW_PRESS) requested = true;
-        return;
-    }
+    // F12 does nothing: raylib would save its own screenshot000.png on it, silently
+    // and over the last one, so the key never reaches raylib.
+    if (key == GLFW_KEY_F12) return;
     if (key == GLFW_KEY_PRINT_SCREEN && action == GLFW_PRESS) requested = true;
     if (raylibKeys) raylibKeys(window, key, scancode, action, mods);
 }
@@ -155,7 +153,7 @@ void installScreenshotKeys() {
 
 void screenshotOverlay(lua_State* L) {
     if (!IsWindowReady()) return;
-    // Developer aid: UTPR_SCREENSHOT_FRAME=N takes a screenshot on the Nth drawn frame, as F12 would.
+    // Developer aid: UTPR_SCREENSHOT_FRAME=N takes a screenshot on the Nth drawn frame, as Print Screen would.
     static const int forcedFrame = [] {
         const char* value = std::getenv("UTPR_SCREENSHOT_FRAME");
         return value && *value ? std::atoi(value) : -1;

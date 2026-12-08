@@ -4,10 +4,10 @@
 
 struct lua_State;
 
-// F12 and Print Screen save the game picture (without the black bars of fullscreen)
+// Print Screen saves the game picture (without the black bars of fullscreen)
 // to the Screenshots folder next to the game and copy it to the clipboard. The game
 // takes the picture itself, so it works even when Windows tools can't capture the window.
-// Call once after the window is created: it hides F12 from raylib's own silent capture.
+// Call once after the window is created: it also hides F12 from raylib's own silent capture.
 void installScreenshotKeys();
 // Call once per frame inside BeginDrawing/EndDrawing, after the scene and before any
 // overlay that should stay out of the picture. Draws a short notice after a capture.
