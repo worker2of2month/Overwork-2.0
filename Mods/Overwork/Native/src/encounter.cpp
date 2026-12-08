@@ -1318,7 +1318,12 @@ int runPlayerCommand(lua_State* L,std::string_view op) {
         if(op=="ChangeTarget") {
             if(s.current=="ATTACKING") {
                 s.target=targetAt(attackInteger(L,1));
-                int damage=damageFor(L,s,s.monsters.at(s.target),s.lastMultiplier);
+                // An ordinary meter keeps computing its damage when the strike
+                // lands, after the new target's BeforeDamageCalculation (as in
+                // CYF), so SetDamage there still applies. Only a meter that
+                // was given fixed damage carries a value over.
+                bool automatic=s.meterTargets.empty() || s.meterTargets.front().damage==automaticDamage;
+                int damage=automatic?automaticDamage:damageFor(L,s,s.monsters.at(s.target),s.lastMultiplier);
                 s.meterTargets={{s.target,damage}};
                 ++s.targetRevision;
             }

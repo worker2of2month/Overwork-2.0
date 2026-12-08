@@ -285,6 +285,7 @@ class Menu {
                   encounterRow("Flowey joins the fight","Флауи вступает в бой","2","Phase 2 - Six Roots.lua"),
                   {Action::selectPhase,uiText("Asgore and Flowey","Азгор и Флауи"),"2",roots,encounter},
                   {Action::selectPhase,uiText("The SOULs awaken","Души просыпаются"),"2.5",roots,encounter},
+                  encounterRow("The last attack together","Последняя атака вдвоём",uiText("2 last","2 атака"),"Phase 2 - Final Attack.lua"),
                   encounterRow("Phase 2 ending","Концовка второй фазы",uiText("2 end","2 финал"),"Phase 2 - Ending.lua"),
                   encounterRow("Asgore at the barrier","Азгор у барьера","3","Phase 3 - Barrier.lua"),
                   encounterRow("Asgore takes the SOULs","Азгор принимает души",uiText("3 scene","3 сцена"),"Phase 3 - Barrier Preview.lua"),

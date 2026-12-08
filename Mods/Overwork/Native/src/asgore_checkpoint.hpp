@@ -7,8 +7,8 @@ CampaignDifficulty currentCampaignDifficulty();
 void setCampaignDifficulty(CampaignDifficulty difficulty);
 
 struct AsgorePhaseTwoProgress {
-    // Hard has 30 phase-two strikes, so a save can hold up to the 29th.
-    static constexpr int firstSavedHit=15, lastSavedHit=29;
+    // Phase two saves from the SOUL midpoint (6th strike) up to the last strike before the finale (18th of 19).
+    static constexpr int firstSavedHit=6, lastSavedHit=22;
     int hits=0, round=1, mendCooldown=0, pendingBurn=0, burnTicks=0;
     double nextBurnTickIn=0;
 };

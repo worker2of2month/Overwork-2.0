@@ -1,10 +1,19 @@
 local baseSpells = {"cleanse", "counter", "armor", "endure", "taunt", "extinguish", "heal"}
-local rootSpells = {"breach", "anchor", "chain", "extinguish", "rime", "scorch", "sap", "mend"}
+-- Root magic: five spells that work on any wave. The waves read the cast one
+-- as Encounter.phaseTwoSpell: chain (Waves/ASGORE_phase2_sixroots.lua OnHit,
+-- BarrierForge onHit), rime (the wave's tempo, the forge's pace, cold
+-- protection), breach (the helpers' openings, half root damage), sap (tick
+-- below) and mend (at once).
+local rootSpells = {"chain", "rime", "breach", "sap", "mend"}
 -- Six Roots refills HATE three times faster, so its own spells stay cheap
 -- while the first page costs half as much again (Heal takes the whole bar).
-local rootCosts = {breach = 25, anchor = 15, chain = 75, rime = 30, scorch = 30, sap = 30, mend = 30}
+-- Rime costs more than a wave refills, so it cannot slow every defense.
+local rootCosts = {chain = 50, rime = 40, breach = 25, sap = 20, mend = 30}
 local phaseTwoBaseCosts = {cleanse = 90, counter = 45, armor = 55, endure = 30, taunt = 30, extinguish = 25, heal = 150}
-local mendHeal, mendCooldown, sapHeal = 24, 2, 30
+local mendHeal, mendCooldown = 24, 2
+-- Sap heals sapHeal HP for every sapPeriod seconds of a wave without a hit:
+-- about 14 HP over a clean 22-26 second defense.
+local sapHeal, sapPeriod = 2, 3
 local cooldownKeys = {heal = "healCooldown", mend = "mendCooldown"}
 
 return function(initialMaxHP)
@@ -15,6 +24,7 @@ return function(initialMaxHP)
         counter = false, endure = false, tauntPending = false, castThisTurn = false
     }
     local inPhase, tauntedWave, enduredHit = false, false, false
+    local sapClock = 0
 
     function magic.enterPhaseTwo(barrierBattle)
         magic.strongWards = not barrierBattle
@@ -30,12 +40,11 @@ return function(initialMaxHP)
         return magic[cooldownKeys[id]]
     end
 
-    function magic.canCast(id, canTaunt, burning, pattern)
+    function magic.canCast(id, canTaunt, burning)
         if not magic.costs[id] then return false, "unknown" end
         if magic.castThisTurn then return false, "turn" end
         if (magic.cooldown(id) or 0) > 0 then return false, cooldownKeys[id] end
-        if id == "mend" and Player.hp >= Player.maxhp then return false, "fullHP" end
-        if id == "anchor" and pattern ~= "echo" and pattern ~= "afterimage" then return false, "noEcho" end
+        if (id == "mend" or id == "sap") and Player.hp >= Player.maxhp then return false, "fullHP" end
         if id == "extinguish" and not burning then return false, "notBurning" end
         if id == "taunt" and not canTaunt then return false, "wave" end
         if id == "cleanse" and Player.maxhp >= initialMaxHP then return false, "maxhp" end
@@ -50,8 +59,8 @@ return function(initialMaxHP)
         return true
     end
 
-    function magic.cast(id, canTaunt, burning, pattern)
-        local allowed, reason = magic.canCast(id, canTaunt, burning, pattern)
+    function magic.cast(id, canTaunt, burning)
+        local allowed, reason = magic.canCast(id, canTaunt, burning)
         if not allowed then return false, reason end
         magic.castThisTurn = true
         magic.charge = magic.charge - magic.costs[id]
@@ -79,6 +88,7 @@ return function(initialMaxHP)
     function magic.startPhase(name)
         inPhase = true
         enduredHit = false
+        sapClock = 0
         tauntedWave = magic.tauntPending and
             (name == "ASGORE_phase1_trident" or name == "ASGORE_phase1_ricochet" or
              name == "ASGORE_phase2_sixroots" or name == "ASGORE_phase3_barrier" or
@@ -94,6 +104,7 @@ return function(initialMaxHP)
 
     function magic.hit(kind, damage, trident)
         if not inPhase then return damage end
+        sapClock = 0
         magic.charge = math.min(magic.capacity, magic.charge + magic.hitGain)
         magic.counter = false
         if kind == "red" and magic.endure then
@@ -106,14 +117,24 @@ return function(initialMaxHP)
         return magic.armoredDamage(damage)
     end
 
+    -- Called every frame of a defense while its attack runs (not during a
+    -- SOUL lesson or a recall). Sap's clock restarts with every hit.
+    function magic.tick(dt)
+        if not inPhase or magic.rootSpell ~= "sap" then return end
+        sapClock = sapClock + dt
+        -- Allow for rounding when game frames add up to the period.
+        if sapClock + 1e-9 < sapPeriod then return end
+        sapClock = sapClock - sapPeriod
+        if Player.hp > 0 and Player.hp < Player.maxhp then
+            Player.hp = math.min(Player.maxhp, Player.hp + sapHeal)
+        end
+    end
+
     function magic.endPhase(completed)
         if not inPhase then return false end
         magic.castThisTurn = false
         local counter = completed and magic.counter
         if completed then
-            if magic.rootSpell == "sap" and Player.hp > 0 and Player.hp < Player.maxhp then
-                Player.Heal(math.min(magic.strongWards and sapHeal or 12, Player.maxhp - Player.hp))
-            end
             magic.healCooldown = math.max(0, magic.healCooldown - 1)
             magic.mendCooldown = math.max(0, magic.mendCooldown - 1)
             magic.armorPhases = math.max(0, magic.armorPhases - 1)

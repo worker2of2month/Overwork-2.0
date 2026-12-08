@@ -108,8 +108,8 @@ function CreateText(content, ...)
         assert(step == 1 and bells == 1 and #Wave == 0)
         assert(asgoreHead.spritename == "asgore_phase1/ending/bowed" and asgoreSpear.alpha == 0)
         caption, pages, readFrames = text, pages + 1, 0
-        local expected = GetLanguage() == "ru" and {"удар", "двери", "дома", "второй"}
-                                               or {"bell", "door", "home", "second"}
+        local expected = GetLanguage() == "ru" and {"лампы", "двери", "дома", "никто"}
+                                               or {"lamps", "door", "home", "No one"}
         assert(content:find(expected[pages], 1, true), "missing or out-of-order epilogue page")
     end
     return text

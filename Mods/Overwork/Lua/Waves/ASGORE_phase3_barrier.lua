@@ -3,8 +3,8 @@
 --   1. his own fire or trident, with the heart still red;
 --   2. one SOUL lends its power: he darkens, his eye flashes in its colour and
 --      the SOUL leaves its capsule to circle him (Chara explains it the first time);
---   3. the barrier pulls the heart to the centre (the anchor spell resists it), then
---      his eye flashes cyan or orange and a stroke fills the box: stand still or keep moving.
+--   3. the barrier pulls the heart to the centre, then his eye flashes cyan or
+--      orange and a stroke fills the box: stand still or keep moving.
 -- The last round runs all six SOULs in one phrase. The rules of every SOUL live
 -- in Libraries/BarrierForge.lua, shared with phase 3.5.
 -- All coordinates are local to the 276 x 144 forge.

@@ -228,7 +228,8 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning, gentl
                 gravityActive = true
             end
         end
-        recoverAt = recoverAt or tick + profile.recovery
+        -- The tutorial's trident stays armed about as long as a hit's recovery.
+        recoverAt = recoverAt or tick + (introductory and 26 or profile.recovery)
         if tick >= recoverAt then
             armSpear(false)
             nextStrike()

@@ -1,4 +1,5 @@
--- Replay the full late deck, including waves that require an extra turn to see.
+-- Replay phase 2.5: each of its twelve duets with its fixed target, then the
+-- final king + Flowey medley, on Normal and on Hard.
 -- Movement and SOUL actions use ordinary key edges.
 @ASGORE_NOHIT_INPUT@
 local routes = (function()
@@ -6,11 +7,13 @@ local routes = (function()
 end)()
 -- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
 require("SoulLessons").skipAll()
--- The deck's second lap repeats scythes with its trident at full pace.
-local order = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave","finale","scythes"}
+local order = {}
+for _, name in ipairs(routes.order) do order[#order + 1] = name end
+order[#order + 1] = "finale"
+local difficulties = {2, 3}
 local nativeEnd = EndWave
 local startingHP = Player.hp
-local index, leader, frame = 1, 1, 0
+local index, step, frame = 1, 1, 0
 local done, drive, update, cleanup
 local run
 
@@ -18,18 +21,19 @@ function EndWave() done = true end
 
 local function begin()
     local pattern = order[index]
-    local target = leader == 1 and "king" or "flower"
-    local round = pattern == "finale" and 25 or 15 + index
-    local lap = index > 14 and 2 or 1
+    local difficulty = difficulties[step]
+    local target = routes.target(pattern)
     Encounter = {
-        phaseTwoPattern=pattern, phaseTwoTarget=target, phaseTwoRound=round, phaseTwoRepeat=true, phaseTwoSoulsActive=true,
-        phaseTwoFinalDefense=pattern=="finale", phaseTwoSoulLap=lap,
+        phaseTwoPattern=pattern, phaseTwoTarget=target, phaseTwoRound=6 + index, phaseTwoRepeat=true,
+        phaseTwoSoulsActive=true, phaseTwoFinalDefense=pattern=="finale", campaignDifficulty=difficulty,
+        -- The duet's place in the deck sets its tier.
+        phaseTwoDuetIndex=math.min(16, index),
         Call=function(event, args)
             if event == "ResolveAsgoreMagicHit" then return args[2] end
         end
     }
     for _, key in ipairs({"Left","Right","Up","Down","Confirm"}) do rawset(Input, key, 0) end
-    drive = routes.start(pattern, target, true, lap)
+    drive = routes.start(pattern, target, true, difficulty)
     dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase2_sixroots.lua")
     update, cleanup, frame, done = Update, EndingWave, 0, false
     Update = run
@@ -37,27 +41,24 @@ end
 
 run = function()
     assert(Player.hp == startingHP and not Player.isHurting and not Player.debugInvincible,
-           ("damage in %s, %s, frame %d"):format(order[index], Encounter.phaseTwoTarget, frame))
+           ("damage in %s on difficulty %d, frame %d"):format(order[index], difficulties[step], frame))
     frame = frame + 1
     drive()
     update()
     if not done then return end
-    -- Phase 2.5 runs its attack clock at 0.85, and SOULs stay on for the closing strikes.
-    -- The green shield keeps real-time beats; the king's yellow tridents
-    -- lengthen it, so volley sits in the ordinary window.
+    -- Phase 2.5 runs its attack clock at 0.85; these windows are real seconds.
     if order[index] == "finale" then
-        assert(frame >= 32 * 60 and frame <= 40 * 60,
-               ("final attack duration %.1f s outside its 32–40 second window"):format(frame / 60))
+        assert(frame >= 50 * 60 and frame <= 62 * 60,
+               ("final medley duration %.1f s outside its 50-62 second window"):format(frame / 60))
     else
-        -- The first lap's slower blue trident makes scythes the longest, about 29 s.
-        assert(frame >= 19 * 60 and frame <= 31 * 60,
-               ("late duet duration %.1f s outside its 19–31 second window"):format(frame / 60))
+        assert(frame >= 21 * 60 and frame <= 27 * 60,
+               ("duet %s lasted %.1f s, outside its 21-27 second window"):format(order[index], frame / 60))
     end
     cleanup()
-    leader = leader + 1
-    if leader > 2 then index, leader = index + 1, 1 end
+    step = step + 1
+    if step > #difficulties then index, step = index + 1, 1 end
     if index <= #order then begin(); return end
-    print("verified 30 late duet routes without damage")
+    print(("verified %d phase 2.5 routes without damage"):format(#order * #difficulties))
     nativeEnd()
 end
 

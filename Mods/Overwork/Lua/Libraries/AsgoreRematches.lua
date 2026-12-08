@@ -3,9 +3,9 @@
 return {
     {
         intro = {
-            {"Колокол ещё звенел,\nа ты уже смотрел на меня.", "The bell was still ringing,\nbut you were already looking at me."},
-            {"Тори тоже так делала.\nДаже когда мы никого не ждали.", "Tori used to do that.\nEven when we weren't expecting anyone."},
-            {"Я чуть было не сказал ей...", "I nearly turned to tell her..."},
+            {"Когда ты вошёл, я на миг\nподумал, что это Тори.", "When you came in, for a moment\nI thought it was Tori."},
+            {"Она тоже ходила почти неслышно.", "She walked almost without a sound, too."},
+            {"Я чуть было не окликнул её...", "I nearly called out to her..."},
             {"А потом я увидел пыль у тебя на рукаве.", "Then I saw the dust on your sleeve."}
         },
         afterDefeat = {

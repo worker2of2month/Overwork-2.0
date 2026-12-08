@@ -1,7 +1,8 @@
 -- This seven-second ellipse used to clear Afterimage on ordinary movement.
+-- The 2.5 duet must punish it: circling takes repeated hits or dies.
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local update, death = Update, BeforeDeath
-local frame, defeated = 0, false
+local frame, defeated, hits, lastHP = 0, false, 0, nil
 
 local function orbit()
     frame = frame + 1
@@ -24,13 +25,22 @@ function Update()
     if defeated then State("DONE"); return end
     local state = GetCurrentState()
     if state == "ACTIONSELECT" then
-        assert(frame == 0, "holding the ellipse survived the entire attack")
+        if frame > 0 then
+            assert(hits >= 3, ("holding the ellipse took only %d hits through the attack"):format(hits))
+            print("orbit defeated by Afterimage")
+            State("DONE")
+            return
+        end
         assert(Player.hp == 99 and not Player.debugInvincible and not phaseTwoSpell)
-        phaseTwoRound, phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat = 7, "afterimage", "king", false
+        -- Afterimage opens the 2.5 fight now (the tutorial no longer has it).
+        phaseTwoRound, phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat = 7, "afterimage", "king", true
+        phaseTwoSoulsActive, phaseTwoDuetIndex = true, 1
         nextwaves = {"ASGORE_phase2_sixroots"}
         orbit()
         State("DEFENDING")
     elseif state == "DEFENDING" then
+        if lastHP and Player.hp < lastHP then hits = hits + 1 end
+        lastHP = Player.hp
         orbit()
     else
         Input.Confirm = Time.frameCount % 8 == 0 and 1 or 0

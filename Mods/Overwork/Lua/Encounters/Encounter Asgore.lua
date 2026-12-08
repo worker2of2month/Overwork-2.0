@@ -49,11 +49,13 @@ local updateIntro
 local updateOutro
 local phaseTwo
 local phaseTwoDialogue = require "Libraries/AsgorePhaseTwoDialogue"
-local phaseTwoReply, quietTurns, phaseTwoFloweyStruck = nil, 0, false
+local phaseTwoReply, quietTurns = nil, 0
 local setBattleButtons
 local phaseTwoInMenu, phaseTwoCounted = false, false
+local phaseTwoAimPending, phaseTwoMenuFrame = false, -1
 local phaseTwoCounter = false
-local soulThreshold = 15
+-- Phase 2.0 is a tutorial of six duets; the SOULs join after its sixth hit.
+local soulThreshold = 6
 -- Training (Encounters/Training.lua): see the training section before EncounterStarting.
 local training = trainingRun == true
 local trainingData = training and require "Libraries/TrainingLessons"
@@ -61,9 +63,10 @@ local trainingStep, trainingBag, trainingClosing, trainingSkipHint = 0, nil, fal
 local finishTraining
 local phaseTwoHateGrant, midpointHateGrant = 7, 3
 local phaseTwoSoulStartRound
-local hitGoal = 25
--- Phase-two strikes by campaign difficulty. Hard adds five defenses to phase 2.5.
-local phaseTwoHitGoals = {25, 25, 30}
+local hitGoal = 23
+-- Phase-two strikes by campaign difficulty: six tutorial duets, sixteen duets
+-- in 2.5 and the final defense. Hard is harsher, not longer.
+local phaseTwoHitGoals = {23, 23, 23}
 -- The barrier fight: seven defenses before the absorption, then five in phase 3.5.
 local barrierHitGoal, ascendedHitGoal = 7, 5
 local barrierAscendedKey = "Overwork.Barrier.Ascended"
@@ -256,7 +259,7 @@ function AsgoreMagicOptions(page)
     local options, words = {}, magicText[language()]
     local barrier = phaseThreeBattle and words.barrier
     for _, id in ipairs(magic.pages[page or 1] or {}) do
-        local available, reason = magic.canCast(id, canTaunt(), isBurning(), phaseThreeBattle and "echo" or phaseTwoPattern)
+        local available, reason = magic.canCast(id, canTaunt(), isBurning())
         options[#options + 1] = {
             id = id, label = barrier and barrier.names[id] or words.names[id], cost = magic.costs[id],
             cooldown = magic.cooldown(id),
@@ -272,10 +275,11 @@ end
 function UseAsgoreMagic(id)
     local maxBefore = Player.maxhp
     local words = magicText[language()]
-    local ok, reason = magic.cast(id, canTaunt(), isBurning(), phaseThreeBattle and "echo" or phaseTwoPattern)
+    local ok, reason = magic.cast(id, canTaunt(), isBurning())
     if not ok then return false, spellReason(words, reason), isCharaReason(reason) end
     if UI.hatebtn then UI.hatebtn.shader.Set("Asgore", "spent_hate") end
-    if id == "extinguish" or id == "heal" or (magic.strongWards and id == "rime") then extinguishPlayer() end
+    -- Rime puts the fire out and keeps new fire from catching for the next wave.
+    if id == "extinguish" or id == "heal" or id == "rime" then extinguishPlayer() end
     if id == "rime" or (magic.strongWards and id == "extinguish") then coldProtection = true end
     spellMessage = true
     local line = phaseThreeBattle and words.barrier.cast[id] or phaseTwo and words.phaseTwoCast[id] or words.cast[id]
@@ -511,13 +515,22 @@ local function beginSecondPhase(resume, hits, round)
     phaseTwo.start(resume)
 end
 
-local phaseTwoKeys = {
-    "roots", "ring", "echo", "hedge", "switchback", "bloom", "afterimage",
-    "iris", "volley", "vents", "fuse", "scythes", "weave"
-}
+-- The 2.0 tutorial: the duet's basics, then one lesson per SOUL (volley teaches
+-- green and yellow). The 2.5 fight opens with duets the tutorial never showed.
+local phaseTwoKeys = {"roots", "ring", "hedge", "switchback", "iris", "volley"}
 local phaseTwoSoulKeys = {
-    "echo", "hedge", "switchback", "bloom", "scythes", "iris", "volley",
-    "vents", "fuse", "roots", "ring", "afterimage", "weave"
+    "afterimage", "vents", "hedge", "switchback", "scythes", "fuse", "bloom", "thicket",
+    "iris", "volley", "canopy", "weave", "pyre", "ring", "tempest", "concord"
+}
+-- Each duet has one fixed target, so it always plays the same way and can be
+-- learned; the player only times the strike. The partner who is not struck leads.
+local phaseTwoTargets = {
+    roots = "king", ring = "flower", hedge = "king", switchback = "flower", iris = "king", volley = "flower"
+}
+local phaseTwoSoulTargets = {
+    afterimage = "king", vents = "flower", hedge = "king", switchback = "flower", scythes = "king", fuse = "flower",
+    bloom = "king", thicket = "flower", iris = "flower", volley = "king", canopy = "flower", weave = "flower",
+    pyre = "king", ring = "king", tempest = "king", concord = "flower"
 }
 
 local function unlockSouls()
@@ -540,15 +553,14 @@ local function prepareSecondTurn()
         SetAction("FIGHT")
         return
     end
+    -- The defense after the n-th hit of a part plays its n-th duet. A strike
+    -- that misses scores no hit, so the same duet plays again.
     local deck = phaseTwoSoulsActive and phaseTwoSoulKeys or phaseTwoKeys
-    local firstRound = phaseTwoSoulsActive and phaseTwoSoulStartRound or 1
-    phaseTwoPattern = deck[(phaseTwoRound-firstRound) % #deck + 1]
-    phaseTwoRepeat = phaseTwoSoulsActive or phaseTwoRound > #phaseTwoKeys
-    -- Phase 2.5's first pass through its deck plays some attacks slower.
-    phaseTwoSoulLap = phaseTwoSoulsActive and math.floor((phaseTwoRound-firstRound) / #deck) + 1 or nil
-    -- If the player spends this turn on an item or lets the meter run out,
-    -- alternate who leads. A confirmed swing overrides this for the next defense.
-    phaseTwoTarget = phaseTwoRound % 2 == 1 and "king" or "flower"
+    local played = phaseTwoSoulsActive and phaseTwoHits - soulThreshold or phaseTwoHits
+    phaseTwoDuetIndex = math.max(1, math.min(#deck, played + 1))
+    phaseTwoPattern = deck[phaseTwoDuetIndex]
+    phaseTwoRepeat = phaseTwoSoulsActive
+    phaseTwoTarget = (phaseTwoSoulsActive and phaseTwoSoulTargets or phaseTwoTargets)[phaseTwoPattern]
     phaseTwoInMenu, phaseTwoCounted, phaseTwoStagger = true, false, false
     phaseTwo.cue("reset",0)
     local group = statusGroup(statusText.sixSouls, phaseTwoHits)
@@ -651,6 +663,10 @@ function PhaseTwoCue(action, seconds)
 end
 
 function Update()
+    if phaseTwoAimPending and GetCurrentState() == "ATTACKING" then
+        phaseTwoAimPending = false
+        Player.ChangeTarget(phaseTwoTarget == "king" and 1 or 2)
+    end
     if phaseTwo then
         local lang=language()
         if enemies[1].phaseTwoActive then
@@ -662,6 +678,10 @@ function Update()
             end
             updateHudLayout()
             updateBurn()
+            -- Sap heals while the attack runs; a lesson or a recall pauses it.
+            if GetCurrentState() == "DEFENDING" and not (phaseTwoTeleporting or phaseTwoLesson) then
+                magic.tick(Time.dt)
+            end
             updateStatusBar()
             updateChargeBar(magic.charge)
             magicMenu.update(isBurning())
@@ -961,6 +981,10 @@ function EncounterStarting()
     if practicePhase == "2-ending" then
         beginSecondPhase(true, hitGoal, hitGoal+1)
         return
+    elseif practicePhase == "2-medley" then
+        -- One strike before the final medley, as after its checkpoint.
+        beginSecondPhase(true, hitGoal - 1, hitGoal)
+        return
     elseif practicePhase == "2.5" then
         beginSecondPhase(true, soulThreshold, soulThreshold + 1)
         return
@@ -1085,17 +1109,12 @@ function EnemyDialogueStarting()
             speech = table.remove(phaseTwoReply, 1)
             if not phaseTwoReply[1] then phaseTwoReply = nil end
         end
-        if not speech and phaseTwoHits < hitGoal then
-            local exchange, protest
-            if phaseTwoCounted then
-                -- Flowey protests the first swing aimed at him, then the turn plays as usual.
-                local firstAtFlowey = phaseTwoTarget == "flower" and not phaseTwoFloweyStruck
-                if firstAtFlowey and phaseTwoHits == 1 then
-                    exchange, phaseTwoFloweyStruck = phaseTwoDialogue.flowerOpening, true
-                else
-                    exchange = phaseTwoDialogue.turnsFor(hitGoal)[phaseTwoHits]
-                    protest = firstAtFlowey
-                end
+        if not speech and phaseTwoHits <= hitGoal then
+            local exchange
+            if phaseTwoHits == hitGoal then
+                exchange = phaseTwoCounted and phaseTwoDialogue.final
+            elseif phaseTwoCounted then
+                exchange = phaseTwoDialogue.turns[phaseTwoHits]
             else
                 quietTurns = quietTurns + 1
                 exchange = phaseTwoDialogue.quiet[quietTurns]
@@ -1104,11 +1123,6 @@ function EnemyDialogueStarting()
             if exchange then
                 -- The rest of the exchange plays before the menu returns, one line per bubble.
                 local lines = {table.unpack(exchange)}
-                -- A turn holds three lines at most; a full one leaves the protest for a later swing.
-                if protest and #lines < 3 then
-                    table.insert(lines, 1, phaseTwoDialogue.floweyStruck)
-                    phaseTwoFloweyStruck = true
-                end
                 speech = table.remove(lines, 1)
                 phaseTwoReply = lines[1] and lines or nil
             end
@@ -1259,6 +1273,22 @@ function EnteringState(newState, oldState)
             return
         end
     end
+    -- In phase two the duet decides who takes the strike, so FIGHT goes
+    -- straight to the meter; Update aims it at the duet's target on its first
+    -- frame (ChangeTarget only works once the meter runs).
+    if phaseTwo and not phaseThreeBattle and newState == "ACTIONSELECT" then phaseTwoMenuFrame = Time.frameCount end
+    if phaseTwo and not phaseThreeBattle and phaseTwoInMenu and newState == "ENEMYSELECT"
+       and oldState == "ACTIONSELECT" and UI.GetCurrentButton() == "FIGHT" then
+        -- A Z held through a cutscene lands on the frame the menu opens; that
+        -- press stays in the menu instead of starting the meter.
+        if Time.frameCount == phaseTwoMenuFrame then
+            State("ACTIONSELECT")
+            return
+        end
+        phaseTwoAimPending = true
+        State("ATTACKING")
+        return
+    end
     if phaseTwo then return end
     if updateIntro and oldState == "ASGOREINTRO" and newState == "ACTIONSELECT" then
         State("ASGOREINTRO")
@@ -1287,6 +1317,13 @@ function DefenseEnding() --This built-in function fires after the defense round 
         phaseTwoSpell=nil
         setColdProtection(false)
         if completed then phaseTwoRound=phaseTwoRound+1 end
+        -- Checkpoints inside 2.5: halfway through its sixteen duets (after the
+        -- eighth), and with the last duet cleared, so a defeat in the final
+        -- medley retries the medley (the next strike leads straight into it).
+        if completed and not phaseThreeBattle and phaseTwoSoulsActive and not phaseTwoFinalDefense
+           and (phaseTwoHits == hitGoal - 1 or phaseTwoHits == soulThreshold + 8) then
+            saveSecondPhase()
+        end
         if phaseTwoFinalDefense then
             if completed then
                 phaseTwoFinalDefense = false

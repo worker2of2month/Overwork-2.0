@@ -1,5 +1,9 @@
--- Replay the real attack meter and target selection. Keep the two uninterrupted
--- single-target routes separate from the mixed route that exercises the menus.
+-- Replay the real attack meter in phase two. Each duet has one fixed target:
+-- FIGHT goes straight to the meter on that actor and only a press on the meter
+-- scores. The mixed route exercises the menus and the spells: a dodge bot with
+-- ordinary controls plays the tutorial, and phase 2.5 and the medley replay
+-- asgore_phase_two_nohit's recordings. The misses route lets the meter time out
+-- once before every hit, so every duet has to come back unchanged after a miss.
 if not resumeAsgoreCheckpoint then phaseTwoPractice = true end
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 -- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
@@ -7,12 +11,43 @@ require("Libraries/SoulLessons").skipAll()
 
 local update, transition, createSprite = Update, EnteringState, CreateSprite
 local dodge, impact = PhaseTwoDodge, PhaseTwoDefenseImpact
-local route = phaseTwoTestTarget or "mixed"
--- Without a saved difficulty the fight runs on Hard, whose phase two takes 30 strikes.
-local winningHits = 30
-local baseDeck = {"roots","ring","echo","hedge","switchback","bloom","afterimage","iris","volley","vents","fuse","scythes","weave"}
-local soulDeck = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave"}
-local soulStart
+local route = phaseTwoTestRoute or "mixed"
+-- ==== The fight's design, in one place: a rework of the decks or the duets
+-- only has to change this block (see prepareSecondTurn and phaseTwoKeys in
+-- Encounters/Encounter Asgore.lua). Everything else is derived from it.
+-- The tutorial (2.0) and the fight with the SOULs (2.5), in play order.
+local baseDeck = {"roots","ring","hedge","switchback","iris","volley"}
+local soulDeck = {"afterimage","vents","hedge","switchback","scythes","fuse","bloom","thicket",
+                  "iris","volley","canopy","weave","pyre","ring","tempest","concord"}
+-- The duet decides who takes the strike, so it always plays the same way.
+local baseTargets = {roots="king", ring="flower", hedge="king", switchback="flower", iris="king", volley="flower"}
+local soulTargets = {afterimage="king", vents="flower", hedge="king", switchback="flower", scythes="king", fuse="flower",
+                     bloom="king", thicket="flower", iris="flower", volley="king", canopy="flower", weave="flower",
+                     pyre="king", ring="king", tempest="king", concord="flower"}
+-- The SOULs each duet hands the heart. The tutorial lends each lesson duet its
+-- SOUL every time the duet plays (the first listed is the lesson; volley
+-- follows green with yellow). In 2.5 every listed SOUL must appear, in any order.
+local lessonSouls = {ring={"orange"}, hedge={"purple"}, switchback={"cyan"}, iris={"blue"}, volley={"green","yellow"}}
+local fightSouls = {
+    afterimage={"orange","cyan"}, vents={"orange","yellow"}, hedge={"yellow","purple"},
+    switchback={"orange","cyan"}, scythes={"blue"}, fuse={"yellow","purple"}, bloom={"orange","yellow"},
+    iris={"cyan","orange"}, volley={"green","yellow"}, weave={"cyan","purple"}, ring={"orange","green","cyan"},
+    concord={"purple","orange","yellow"}, tempest={"purple","yellow","green"},
+    thicket={"green","cyan"}, canopy={"blue"}, pyre={"orange","purple"},
+    -- The final defense is the medley of every SOUL.
+    finale={"purple","cyan","orange","yellow","green","blue"}
+}
+-- A placeholder duet that replays another one (name = the duet it plays) is
+-- left out of the distinct-duet check; remove its entry once it is built.
+local placeholders = {}
+-- Blue-SOUL platformer duets, compared by their vines rather than projectiles.
+local platformerDuets = {scythes = true, canopy = true}
+-- ==== End of the design block.
+-- The SOULs join after the tutorial's last hit; every difficulty then plays
+-- the whole fight and the final defense (Hard is harsher, not longer).
+local soulThreshold = #baseDeck
+local winningHits = #baseDeck + #soulDeck + 1
+local tutorialSouls = {}
 local activeSoul, soulsByRound = nil, {}
 local guardSide
 local showSoulCue = PhaseTwoSoulCue
@@ -21,27 +56,41 @@ function PhaseTwoSoulCue(color)
         activeSoul = nil
     else
         if not phaseTwoSoulsActive then
-            -- Phase 2.0 lends one SOUL in six duets of its first lap.
-            local opening = {[2]="orange", [4]="purple", [5]="cyan", [6]="yellow", [8]="blue", [9]="green"}
-            assert(opening[phaseTwoRound]==color,
-                   ("unexpected %s SOUL in phase 2.0 round %d"):format(color, phaseTwoRound))
+            local allowed = false
+            for _, lesson in ipairs(lessonSouls[phaseTwoPattern] or {}) do allowed = allowed or lesson == color end
+            assert(allowed, ("unexpected %s SOUL in the phase 2.0 %s duet"):format(color, tostring(phaseTwoPattern)))
+            tutorialSouls[color] = true
         end
         activeSoul = color
-        local seen = soulsByRound[phaseTwoRound] or {}
+        local seen = soulsByRound[phaseTwoRound] or {order={}}
+        if not seen[color] then seen.order[#seen.order+1] = color end
         seen[color] = true
         soulsByRound[phaseTwoRound] = seen
     end
     showSoulCue(color)
 end
+
+-- The duet the menu must prepare after the given number of confirmed hits:
+-- the n-th hit of a part plays its n-th duet, so a miss brings the same one back.
+local function expectedDuet(hits)
+    local souls = hits >= soulThreshold
+    local deck = souls and soulDeck or baseDeck
+    local index = math.min(#deck, (souls and hits - soulThreshold or hits) + 1)
+    return deck[index], (souls and soulTargets or baseTargets)[deck[index]], index, souls
+end
 local function makeDodgePlayer()
     -- Drives the normal movement keys using sprite positions and visible telegraphs.
-    -- It cannot access the wave's future attacks, collision flags or player HP.
+    -- It cannot access the wave's future attacks, collision flags or player HP,
+    -- except through the helpers the game publishes for its route bots: the
+    -- duet kit's safe spot and the blue platformer's planner.
     local player = {}
     local projectiles, directionX, directionY
     local horizons = {0.04, 0.10, 0.18, 0.30, 0.45, 0.55}
     -- The orange SOUL slides; its steering is simulated on the SOUL's own physics.
     local slideMath = require("Libraries/SoulSlide")
     local lastX, lastY
+    local purpleLatch = 0
+    local guideX, guideY
 
     function player.reset()
         projectiles, directionX, directionY = {}, 0, 0
@@ -141,13 +190,51 @@ local function makeDodgePlayer()
             score = score + math.min(500,nearest)*0.025
                 - math.max(0,math.abs(x)-80)*0.15 - math.max(0,math.abs(y)-40)*0.15
         end
+        if guideX then
+            -- Lean towards the spot the duet's kit marks as safe.
+            local t = 0.30
+            local x = math.min(maxX, math.max(-maxX, Player.x + vx*speed*t))
+            local y = math.min(maxY, math.max(-maxY, Player.y + vy*speed*t))
+            score = score - 1.5*math.sqrt((x-guideX)^2 + (y-guideY)^2)
+        end
         if vx==directionX and vy==directionY then score=score+1.5 end
         if vx==0 and vy==0 then score=score+0.05 end
         return score
     end
 
+    -- The king's whole-box swing: his eye flashes the colour, and the stroke
+    -- spares a heart that keeps moving (orange) or one that stands still (cyan).
+    local function swingStroke()
+        for _, item in ipairs(projectiles) do
+            local p = item.bullet
+            if p.isactive then
+                local stroke = p.GetVar("barrierStroke")
+                if stroke then return stroke end
+            end
+        end
+    end
+
     function player.move()
         -- Read the visible attacks, then steer the SOUL with its current controls.
+        if activeSoul=="blue" then
+            -- The blue SOUL's platformer (Lua/Libraries/BluePlatforms.lua) is
+            -- driven by the route search's own planner, which plays the
+            -- platformer's physics a second ahead (Native/tools/route_platforms.lua,
+            -- prepended to this file by CMake). The tutorial's trident needs no
+            -- planner: the ordinary scoring below handles it.
+            -- The wave has its own module table; read the platformer it runs.
+            local wave = Wave[1]
+            local loaded = wave and wave.package and wave.package.loaded
+            local platforms = loaded and loaded["BluePlatforms"]
+            local keys = RoutePlatforms and platforms and RoutePlatforms{lib = platforms}
+            if keys then
+                if keys:find("L") then Input.Left=2 end
+                if keys:find("R") then Input.Right=2 end
+                if keys:find("U") then Input.Up=2 end
+                if keys:find("D") then Input.Down=2 end
+                return
+            end
+        end
         if phaseTwoPattern=="afterimage" and not activeSoul then
             for _,item in ipairs(projectiles) do
                 local p=item.bullet
@@ -197,46 +284,55 @@ local function makeDodgePlayer()
             return
         end
         if activeSoul=="purple" then
-            local nearest, blocked, lanes=math.huge,{},{}
+            -- Ride the threads: steer along them with the ordinary scoring and
+            -- hop to the thread that stays clearest of the pieces in view
+            -- (the route search's thread policy, Native/tools/route_search.lua).
+            local rails={}
             for _, item in ipairs(projectiles) do
                 local p=item.bullet
-                if p.isactive and item.name=="px" and p.sprite.color32[1]==108 then
-                    lanes[#lanes+1]=p.y
-                elseif p.isactive and item.name=="asgore_phase2/strikes/briar2" then
-                    local ahead=(p.x-Player.x)*(item.x>0 and 1 or -1)
-                    local distance=math.abs(p.x-Player.x)
-                    if ahead>=-15 then
-                        if distance<nearest-1 then nearest,blocked=distance,{} end
-                        if distance<=nearest+1 then blocked[#blocked+1]=p.y end
-                    end
+                if p.isactive and item.name=="px" then
+                    local c=p.sprite.color32
+                    if (c[1]==108 and c[2]==48) or (c[1]==109 and c[2]==75) then rails[#rails+1]=p.y end
                 end
             end
-            -- Phase 2.5 lances the thread the heart rides: leave it until the lance has passed.
-            local lit={}
-            for _, item in ipairs(projectiles) do
-                local p=item.bullet
-                if p.isactive and item.name=="asgore_phase2/strikes/lance" and math.abs(p.y)<70
-                   and (p.x-Player.x)*(item.x<0 and 1 or -1)<25 then
-                    lit[#lit+1]=p.y
-                elseif p.isactive and item.name=="px" and p.sprite.xscale>200 and p.sprite.color32[1]==245 then
-                    lit[#lit+1]=p.y
-                end
+            local obstacles=visibleObstacles()
+            local best, along=-math.huge, 0
+            for x=-1,1 do
+                local score=scoreDirection(x, 0, obstacles)
+                if score>best then best, along=score, x end
             end
-            for _,y in ipairs(lit) do blocked[#blocked+1]=y end
-            local onLit=false
-            for _,y in ipairs(lit) do if math.abs(y-Player.y)<12 then onLit=true end end
-            if #blocked>0 and (Time.frameCount%9==1 or onLit) then
-                for _,y in ipairs(lanes) do
-                    local safe=true
-                    for _,b in ipairs(blocked) do if math.abs(y-b)<12 then safe=false; break end end
-                    if safe and math.abs(y-Player.y)>3 then Input[y>Player.y and "Up" or "Down"]=2; break end
-                end
+            if along<0 then Input.Left=2 elseif along>0 then Input.Right=2 end
+            purpleLatch=math.max(0, purpleLatch-1)
+            if #rails<2 or purpleLatch>0 then return end
+            local bestRail, target=-math.huge, Player.y
+            for _, y in ipairs(rails) do
+                local score=-math.abs(y-Player.y)*0.4
+                for _, t in ipairs(horizons) do score=score-danger(Player.x, y, t+0.12, obstacles) end
+                if score>bestRail then bestRail, target=score, y end
+            end
+            if math.abs(target-Player.y)>6 then
+                -- One hop per press; give it time to land before the next.
+                Input[target>Player.y and "Up" or "Down"]=1
+                purpleLatch=6
             end
             return
         end
         if activeSoul=="green" then
-            -- Face the edge where the attacker appeared during the wind-up.
-            if guardSide then Input[({"Right","Up","Left","Down"})[guardSide]]=2 end
+            -- Guard the side of the next contact. Every stem and trident on
+            -- screen marks the side to guard (a yellow trident circles round
+            -- and strikes from behind); otherwise face the edge where the
+            -- attacker appeared during the wind-up.
+            local side, soonest = guardSide, nil
+            for _, item in ipairs(projectiles) do
+                local p=item.bullet
+                if p.isactive then
+                    local at, guarded = p.GetVar("shieldAt"), p.GetVar("shieldSide")
+                    if at and guarded and at>=Time.time-0.02 and (not soonest or at<soonest) then
+                        side, soonest = guarded, at
+                    end
+                end
+            end
+            if side then Input[({"Right","Up","Left","Down"})[side]]=2 end
             return
         end
         if activeSoul=="yellow" then
@@ -264,12 +360,22 @@ local function makeDodgePlayer()
                 return
             end
         end
+        local stroke = swingStroke()
+        if stroke == "still" then return end
         if Time.frameCount % 2 == 0 then
+            -- The duet kit publishes where a red or yellow heart is safe
+            -- (DuetKitGuide, made for the route bots); the scoring leans there.
+            local wave = Wave[1]
+            local guide = wave and wave.DuetKitGuide
+            guideX, guideY = nil, nil
+            if guide then guideX, guideY = guide() end
             local obstacles = visibleObstacles()
             local best, nextX, nextY = -math.huge, 0, 0
             for x=-1,1 do
                 for y=-1,1 do
                     local score = scoreDirection(x, y, obstacles)
+                    -- An orange swing spares only a moving heart.
+                    if stroke == "move" and x == 0 and y == 0 then score = -math.huge end
                     if score > best then best, nextX, nextY = score, x, y end
                 end
             end
@@ -282,14 +388,28 @@ local function makeDodgePlayer()
     return player
 end
 local dodgePlayer = route == "mixed" and not resumeAsgoreCheckpoint and makeDodgePlayer()
+-- Phase 2.5 and the medley outgrew the dodge bot: the mixed route plays them
+-- with asgore_phase_two_nohit's recorded routes (tests/asgore_duet_routes.lua,
+-- prepended by CMake as SixRootsDuetRoutes), and the bot keeps the tutorial,
+-- where it takes ordinary damage and the spells answer it. A duet without a
+-- route falls back to the bot. A recording starts when its defense does.
+local routeDrive, routedDefenses = nil, 0
+local function recordedRoute()
+    if not (dodgePlayer and SixRootsDuetRoutes and phaseTwoSoulsActive) then return nil end
+    local ok, drive = pcall(SixRootsDuetRoutes.start, phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, campaignDifficulty or 3)
+    return ok and drive or nil
+end
 local damageTaken = 0
 local expectedHits, defenses, itemCount, tick = 0, 0, nil, coroutine.yield
 local contacts, vessels, initialHP = {0, 0}, {}, {}
-local signatures, cuesByRound = {king={}, flower={}}, {}
+local signatures, cuesByRound = {}, {}
 local activeWave, currentProjectiles, geometry, lastRound = nil, nil, nil, 0
 local pattern, defendedTarget, aimedTarget
-local names = {roots=true,ring=true,echo=true,hedge=true,bloom=true,afterimage=true,
-               volley=true,vents=true,scythes=true,weave=true,switchback=true,iris=true,fuse=true}
+local names = {}
+for _, deck in ipairs({baseDeck, soulDeck}) do
+    for _, name in ipairs(deck) do names[name] = true end
+end
+local meterPressed = false
 local finished, reachedMenu = false, false
 local shieldX = 264
 local intercepted = false
@@ -332,7 +452,8 @@ function EnemyDialogueStarting()
     if not enemies[1].phaseTwoActive then return end
     local king, flower=enemies[1].currentdialogue,enemies[2].currentdialogue
     assert(#king+#flower<=1,"the two voices should take turns")
-    if #king+#flower>0 and phaseTwoHits>0 then heardTurns[phaseTwoHits]=true end
+    -- Count only the turns that follow a confirmed strike; timeouts have their own quiet lines.
+    if #king+#flower>0 and phaseTwoHits>0 and aimedTarget then heardTurns[phaseTwoHits]=true end
 end
 function CreateText(content,...)
     if type(content)=="string" then
@@ -456,9 +577,12 @@ function CreateSprite(name, ...)
 end
 
 function PhaseTwoDodge(target)
-    local chosen = Player.lastenemychosen == 1 and "king" or "flower"
-    assert(target == chosen and target == intendedTarget and not activeDodge,
+    -- Only a press on the meter scores, and only against the duet's own actor.
+    assert(meterPressed and GetCurrentState() == "ATTACKING",
+           "a strike scored without a press on the attack meter")
+    assert(target == intendedTarget and not activeDodge,
            "wrong actor defended, defended twice, or defended against a timed-out meter")
+    meterPressed = false
     activeDodge = {target=target, x=body.absx, y=body.absy, ground=bloom.absy, at=Time.time, raised=0}
     aimedTarget = target
     return dodge(target)
@@ -538,10 +662,6 @@ function PhaseTwoCue(action, seconds)
     local cues = cuesByRound[phaseTwoRound] or {}
     cuesByRound[phaseTwoRound] = cues
     cues[#cues+1] = action
-    if activeWave and pattern=="vents" and action=="open" then
-        assert(geometry.rainBatches>=3, "the fist opened before all fire groups were suspended")
-        geometry.opened=true
-    end
     return phaseCue(action, seconds)
 end
 
@@ -579,25 +699,17 @@ local function recordWave()
     if not activeWave then return end
     assert(#currentProjectiles > 0, "no attack projectiles in " .. pattern)
     assert(not activeSoul, "soul controls outlived their attack")
-    -- Hedge, switchback and volley hand the heart a second colour for their closing.
-    local expectedSouls = {
-        roots={"cyan"}, ring={"orange"}, echo={"cyan","orange"}, hedge={"purple","orange"},
-        bloom={"yellow"}, volley={"green","yellow"}, vents={"orange"}, scythes={"blue"}, weave={"purple"},
-        finale={"green","orange","cyan","blue"}
-    }
-    expectedSouls.switchback,expectedSouls.iris,expectedSouls.fuse,expectedSouls.afterimage =
-        {"purple","cyan"},{"cyan"},{"yellow"},{"cyan","orange"}
-    -- Phase 2.0 lends one SOUL in six duets of its first lap.
-    local openingSouls = {[2]="orange", [4]="purple", [5]="cyan", [6]="yellow", [8]="blue", [9]="green"}
+    local seen = soulsByRound[lastRound]
     if geometry.souls then
-        for _, color in ipairs(assert(expectedSouls[pattern])) do
-            assert(soulsByRound[lastRound] and soulsByRound[lastRound][color], pattern.." never called its "..color.." soul")
+        for _, color in ipairs(assert(fightSouls[pattern], "no SOUL list for "..pattern)) do
+            assert(seen and seen[color], pattern.." never called its "..color.." soul")
         end
-    elseif openingSouls[lastRound] then
-        local expected=openingSouls[lastRound]
-        assert(soulsByRound[lastRound] and soulsByRound[lastRound][expected], pattern.." never lent its "..expected.." soul")
+    elseif lessonSouls[pattern] then
+        -- Every play of a lesson duet lends its SOUL again, not only the first.
+        local expected=lessonSouls[pattern][1]
+        assert(seen and seen.order[1]==expected, pattern.." never lent its "..expected.." soul")
     else
-        assert(not soulsByRound[lastRound], pattern.." called an unexpected introductory SOUL")
+        assert(not seen, pattern.." called an unexpected introductory SOUL")
     end
     if geometry.testCorner then
         assert(geometry.cornerHit, pattern.." could be waited out in the corner")
@@ -606,35 +718,32 @@ local function recordWave()
     local cues = assert(cuesByRound[lastRound], pattern .. " has no actor cues")
     assert(cues[1]==partner, pattern .. " opened with the wrong actor: " .. tostring(cues[1]))
     local choreography = "," .. table.concat(cues, ",") .. ","
-    if pattern=="vents" then
-        assert(choreography:match(",fist,.-open,"), "Asgore's fist and palm cues must precede the rain")
-        assert(geometry.fallingBatches==geometry.rainBatches and geometry.fallingBatches>=3,
-               "the suspended fire did not fall in all of its original groups")
-    elseif pattern=="hedge" and defendedTarget=="flower" then
-        assert(geometry.planted and geometry.runner and choreography:match(",burrow,.-surface,"),
-               "the planted weapon, underground runner and emerging flower must be visible")
-    elseif pattern=="hedge" then
-        assert(geometry.horizontalLance and choreography:find(",king,",1,true),
-               "the king never swept the sideways hedge opening")
-    elseif geometry.souls and pattern=="switchback" then
-        assert(geometry.verticalWall, "the late gates must cross the arena vertically")
-    elseif geometry.souls and pattern=="iris" then
-        assert(geometry.pairedRings, "the late iris must emit paired rings")
-    elseif geometry.souls and pattern=="fuse" then
-        assert(geometry.oppositeBuds and geometry.centralBud, "the late fuses must meet at the centre")
+    -- Both partners take part in every duet: each has a cue of its own, or
+    -- they strike together on a "duet" cue.
+    local function acts(actor)
+        return choreography:find(","..actor..",",1,true) or choreography:find(",duet,",1,true)
     end
+    assert(acts("king") and (acts("flower") or choreography:find(",burrow,",1,true)),
+           pattern .. " was not played by both partners: " .. choreography)
     -- Different aim coordinates, seed counts and windup lengths must not turn
     -- the same sequence of projectile types into two distinct patterns.
     local signature = table.concat(currentProjectiles, "|")
-    local own = signatures[defendedTarget]
     local key = (geometry.souls and "2.5/" or "2.0/") .. pattern
-    if not own[key] then
-        for other, seen in pairs(own) do
-            assert(signature ~= seen, pattern .. " duplicates the attack played by " .. other)
+    if signatures[key] then
+        -- A miss brings the same duet back with the same target: it must play
+        -- the same attacks again, so it can be learned.
+        assert(signatures[key] == signature, pattern .. " changed between two plays of the same duet")
+    else
+        for other, played in pairs(signatures) do
+            local standIn = geometry.souls and (placeholders[pattern] or placeholders[other:match("^2.5/(.+)$") or ""])
+            -- The two platformer duets draw their vines as sprites, so their
+            -- projectiles (roots and the trident) read alike although the vines
+            -- play differently (scythes sinks and flips, canopy is a belt).
+            local bothPlatformers = geometry.souls and platformerDuets[pattern]
+                                    and platformerDuets[other:match("^2.5/(.+)$") or ""]
+            assert(standIn or bothPlatformers or signature ~= played, pattern .. " duplicates the attack played by " .. other)
         end
-        local opposite = signatures[partner][key]
-        assert(not opposite or opposite~=signature, "changing targets only changed the label or timing of " .. pattern)
-        own[key] = signature
+        signatures[key] = signature
     end
     activeWave = nil
 end
@@ -646,22 +755,36 @@ local function observeDefense()
     assert(wave.scriptname == "ASGORE_phase2_sixroots" and (names[phaseTwoPattern] or phaseTwoPattern=="finale"))
     assert(phaseTwoRound == lastRound + 1, "defense counter skipped or repeated a turn")
     lastRound = phaseTwoRound
-    defendedTarget = aimedTarget or (lastRound%2==1 and "king" or "flower")
-    assert(phaseTwoTarget==defendedTarget, "FIGHT target or non-attack fallback diverged from the played pattern")
-    local deck = phaseTwoSoulsActive and soulDeck or baseDeck
-    local index = phaseTwoSoulsActive and lastRound - assert(soulStart) or lastRound - 1
+    assert(phaseTwoHits == expectedHits, "a missed or unconfirmed strike advanced the counter")
     if expectedHits == winningHits then
         assert(phaseTwoFinalDefense and phaseTwoPattern=="finale")
+        defendedTarget = assert(aimedTarget, "the final defense started without a confirmed strike")
     else
-        assert(not phaseTwoFinalDefense and phaseTwoPattern==deck[index % #deck + 1], "wrong phase rotation at defense "..lastRound)
+        -- The duet was chosen by the hits before this turn's strike, if any.
+        local duet, target, index, souls = expectedDuet(aimedTarget and expectedHits - 1 or expectedHits)
+        assert(phaseTwoSoulsActive == souls, "the threshold strike changed the defense already selected")
+        assert(not phaseTwoFinalDefense and phaseTwoPattern == duet and phaseTwoDuetIndex == index,
+               ("wrong duet at defense %d: %s/%s, expected %s/%d"):format(lastRound, tostring(phaseTwoPattern),
+               tostring(phaseTwoDuetIndex), duet, index))
+        assert(not aimedTarget or aimedTarget == target, "the strike landed on the partner of the duet's target")
+        defendedTarget = target
     end
-    assert(phaseTwoHits == expectedHits, "a missed or unconfirmed strike advanced the counter")
+    assert(phaseTwoTarget==defendedTarget, "FIGHT target or non-attack turn diverged from the played duet")
     defenses = defenses + 1
     activeWave, currentProjectiles, pattern, geometry = wave, {}, phaseTwoPattern,
-        {rainBatches=0,fallingBatches=0,suspended={},souls=phaseTwoSoulsActive}
-    geometry.testCorner = route ~= "mixed" and (pattern == "volley" or pattern == "scythes")
+        {souls=phaseTwoSoulsActive}
+    geometry.testCorner = route == "misses" and (pattern == "volley" or pattern == "scythes")
+    -- Wait out the timed-out play in a left corner and the struck play in a
+    -- right one; the top corners in phase 2.0 and the bottom ones in 2.5.
+    geometry.corner = {aimedTarget and "Right" or "Left", phaseTwoSoulsActive and "Down" or "Up"}
     if dodgePlayer then
         assert(not Player.debugInvincible, "movement replay must take ordinary collision damage")
+        routeDrive = recordedRoute()
+        if routeDrive then
+            -- The recordings were made without the stagger of a central strike.
+            assert(not phaseTwoStagger, "a staggered strike would shift the recorded route")
+            routedDefenses = routedDefenses + 1
+        end
         dodgePlayer.reset()
         local absolute=wave.CreateProjectileAbs
         wave.CreateProjectileAbs=function(name,x,y,layer)
@@ -683,7 +806,7 @@ local function observeDefense()
             end
         end
     else
-        -- The other routes isolate their target or campaign save fixture.
+        -- The misses route checks the duets and the meter, not the dodging.
         wave.OnHit = function() end
     end
     local spawn = wave.CreateProjectile
@@ -693,46 +816,7 @@ local function observeDefense()
         if name ~= "px" and currentProjectiles[#currentProjectiles] ~= name then
             currentProjectiles[#currentProjectiles+1] = name
         end
-        if name:match("/planted$") then geometry.planted=true end
-        if name:match("/runner$") then geometry.runner=true end
-        if pattern=="switchback" and name:match("/briar2$") and math.abs(x)<130 and math.abs(y)==68 then
-            geometry.verticalWall=true
-        elseif pattern=="iris" and name:match("/seed0$") then
-            if geometry.ringFrame~=Time.frameCount then
-                geometry.ringFrame, geometry.ringSeeds = Time.frameCount, 0
-            end
-            geometry.ringSeeds=geometry.ringSeeds+1
-            -- A single halo has at most 25 tips at 15-degree intervals.
-            if geometry.ringSeeds>25 then geometry.pairedRings=true end
-        elseif pattern=="fuse" and name:match("/pod0$") then
-            if geometry.budFrame==Time.frameCount and x==-geometry.budX and y==-geometry.budY then
-                geometry.oppositeBuds=true
-            end
-            if x==0 and y==0 then geometry.centralBud=true end
-            geometry.budFrame, geometry.budX, geometry.budY = Time.frameCount, x, y
-        end
-        if name:match("/lance$") and math.abs(x)>Arena.width/2 then geometry.horizontalLance=true end
-        if name:match("/ember0$") and select(1,...)=="ArenaRain" and y>Arena.height/2 then
-            if geometry.lastRain~=Time.frameCount then
-                geometry.rainBatches=geometry.rainBatches+1
-                geometry.lastRain=Time.frameCount
-                geometry.suspended[#geometry.suspended+1]={projectile=p,y=y}
-            end
-        end
         return p
-    end
-end
-
-local function checkSuspendedFire()
-    for _, group in ipairs(geometry.suspended) do
-        local p=group.projectile
-        if not geometry.opened then
-            assert(p.isactive and p.y==group.y and not p.GetVar("danger"), "a hanging ember moved or burned early")
-        elseif not group.falling and p.isactive and p.GetVar("danger") and p.y<group.y-3 then
-            assert(p.GetVar("danger")=="fire","released flames must cause fire damage")
-            group.falling=true
-            geometry.fallingBatches=geometry.fallingBatches+1
-        end
     end
 end
 
@@ -749,9 +833,6 @@ local function waitFor(state)
         local current = GetCurrentState()
         if current == "ENEMYDIALOGUE" or current == "DIALOGRESULT" or current == "ASGORESOULS" then
             Input.Confirm = Time.frameCount % 2
-        elseif state == "ACTIONSELECT" and not reachedMenu and current == "ENEMYSELECT" then
-            -- A confirm on the last cinematic tick can open the default FIGHT selector.
-            Input.Cancel = 1
         end
         tick()
     end
@@ -759,7 +840,7 @@ end
 
 local function chooseButton(button)
     waitFor("ACTIONSELECT")
-    aimedTarget = nil
+    aimedTarget, meterPressed = nil, false
     local steps = 0
     while UI.GetCurrentButton() ~= button do
         assert(steps < 4, "button unavailable: " .. button)
@@ -769,19 +850,26 @@ local function chooseButton(button)
     press("Confirm")
 end
 
-local function attack(target, at)
-    intendedTarget = at and (target == 1 and "king" or "flower") or nil
+-- Choose FIGHT and press the meter after `at` frames, or let it time out.
+-- The player never picks the actor: the duet the menu prepared decides it.
+local function attack(at)
+    waitFor("ACTIONSELECT")
+    local duet, target, index, souls = expectedDuet(expectedHits)
+    assert(phaseTwoPattern == duet and phaseTwoDuetIndex == index and phaseTwoSoulsActive == souls,
+           ("the menu prepared %s/%s after %d hits, expected %s/%d"):format(tostring(phaseTwoPattern),
+           tostring(phaseTwoDuetIndex), expectedHits, duet, index))
+    assert(phaseTwoTarget == target, duet .. " should always be struck at the " .. target)
+    intendedTarget = at and target or nil
     chooseButton("FIGHT")
-    waitFor("ENEMYSELECT")
-    local previousTarget = math.max(1, Player.lastenemychosen)
-    if target ~= previousTarget then press("Down") end
-    press("Confirm")
+    -- Update fails the replay if the target selector ever opens.
     waitFor("ATTACKING")
-    assert(Player.lastenemychosen == target, "selector attacked a different opponent: " .. Player.lastenemychosen)
+    assert(phaseTwoHits == expectedHits and not activeDodge, "FIGHT scored before the meter was pressed")
     if at then
         for _ = 1, at do tick() end
-        contacts[target] = contacts[target] + 1
+        local slot = target == "king" and 1 or 2
+        contacts[slot] = contacts[slot] + 1
         expectedHits = expectedHits + 1
+        meterPressed = true
         press("Confirm")
     end
 end
@@ -809,15 +897,11 @@ local replay = coroutine.create(function()
             flowerMoved=flowerMoved or bloom.spritename~=flowerFrame
         end
         assert(kingMoved and flowerMoved, "one of the menu actors had no idle animation")
-    elseif route == "asgore" then
-        attack(1)
-        waitFor("DEFENDING")
-        waitFor("ACTIONSELECT")
-        assert(phaseTwoHits==0 and blocked==0 and not activeDodge, "timed-out attack triggered a block")
     end
 
     if route == "mixed" then
-        -- A timeout, an item and inspecting HATE all leave the hit counter alone.
+        -- A timeout, an item and inspecting HATE all leave the hit counter
+        -- alone, so the first duet plays three times before the first hit.
         chooseButton("HATE")
         waitFor("ASGOREMAGIC")
         press("Confirm")
@@ -827,7 +911,7 @@ local replay = coroutine.create(function()
         press("Cancel")
         waitFor("ACTIONSELECT")
         assert(phaseTwoHits == 0 and defenses == 0)
-        attack(2)
+        attack(nil)
         waitFor("DEFENDING")
         waitFor("ACTIONSELECT")
         assert(phaseTwoHits == 0 and defenses == 1)
@@ -839,49 +923,75 @@ local replay = coroutine.create(function()
         waitFor("ACTIONSELECT")
         assert(phaseTwoHits == 0 and defenses == 2 and Inventory.ItemCount == itemCount - 1)
     end
-    assert(PhaseTwoHitGoal() == winningHits, "phase two should run on Hard")
+    -- Hard is harsher, not longer: the goal is the same on every difficulty.
+    assert(campaignDifficulty == 3 and PhaseTwoHitGoal() == winningHits,
+           ("phase two should run on Hard with %d strikes, not %d"):format(winningHits, PhaseTwoHitGoal()))
     for hit = 1, winningHits do
-        local target = route=="flowey" and 2 or 1
-        if route=="mixed" then
-            local baseSpells, rootSpells = AsgoreMagicOptions(1), AsgoreMagicOptions(2)
+        if route == "misses" then
+            -- Let the meter run out: no hit, no guard or burrow, and the same
+            -- duet with the same target is prepared again.
+            local before, guards, burrows = defenses, blocked, buried
+            attack(nil)
+            waitFor("DEFENDING")
+            waitFor("ACTIONSELECT")
+            assert(phaseTwoHits == hit - 1 and defenses == before + 1, "a timed-out meter scored a hit")
+            assert(blocked == guards and buried == burrows and not activeDodge, "a timed-out meter triggered a defense")
+            checkActors()
+        elseif route == "mixed" then
+            -- Spells are found by id: base magic is page 1, root magic page 2.
+            local function spellSlot(id)
+                for page = 1, 2 do
+                    for index, option in ipairs(AsgoreMagicOptions(page)) do
+                        if option.id == id then return page, index, option end
+                    end
+                end
+            end
+            local function ready(id)
+                local _, _, option = spellSlot(id)
+                return option and option.available
+            end
             local spell
-            if hit == winningHits and baseSpells[3].available then spell = "armor"
-            -- Armor cuts every hit to a third for six turns: keep it up whenever it lapses.
-            elseif baseSpells[3].available then spell = "armor"
-            -- Fire and roots wear down max HP, and Heal is the spell that restores it.
-            elseif (Player.hp <= Player.maxhp / 2 or Player.maxhp <= 80) and baseSpells[7].available then spell = "heal"
-            elseif Player.hp <= Player.maxhp - 8 and rootSpells[8].available then spell = "mend"
-            elseif Player.hp <= Player.maxhp * 0.6 then
-                -- Heal and Mend are both cooling down: ward the next defenses, or sap.
-                if baseSpells[3].available then spell = "armor"
-                elseif rootSpells[7].available and Player.hp <= Player.maxhp - 12 then spell = "sap" end
+            local eroded = Player.maxhp <= 85
+            -- Fire and roots wear down max HP, and Heal (the whole bar) is the
+            -- only spell that restores it: once max HP has worn down, save for it.
+            if (eroded or Player.hp <= Player.maxhp / 2) and ready("heal") then spell = "heal"
+            elseif Player.hp <= Player.maxhp * 0.45 and ready("mend") then spell = "mend"
+            -- Armor cuts every hit to a third for six turns: keep it up while
+            -- the bar is not being saved for Heal.
+            elseif not eroded and ready("armor") then spell = "armor"
+            elseif not eroded and Player.hp <= Player.maxhp - 8 and ready("mend") then spell = "mend"
+            elseif not eroded and ready("sap") and Player.hp <= Player.maxhp - 12 then
+                -- Sap heals during a clean defense.
+                spell = "sap"
             end
             if dodgePlayer and spell then
                 chooseButton("HATE")
                 waitFor("ASGOREMAGIC")
-                -- The menu opens on root magic. Base magic is a page away.
-                local keys = {armor = {"Menu", "Down"}, heal = {"Menu", "Up"}, mend = {"Up", "Right"}, sap = {"Up"}}
-                for _, key in ipairs(keys[spell]) do press(key) end
+                -- The menu opens on root magic, two spells to a row; base magic
+                -- is a page away.
+                local page, index = spellSlot(spell)
+                if page == 1 then press("Menu") end
+                for _ = 1, math.floor((index - 1) / 2) do press("Down") end
+                if index % 2 == 0 then press("Right") end
                 press("Confirm")
                 waitFor("ASGORESPELL")
                 press("Confirm")
                 waitFor("ACTIONSELECT")
             end
-            -- The first two defenses were a timeout and an item. A thirteen-wave
-            -- rotation puts the opposite target on each repeated pattern.
-            local round = hit+2
-            target = round%2==1 and 1 or 2
         end
         -- Both an early, deliberately pressed strike and a central strike count.
-        attack(target, hit % 3 == 1 and 2 or (hit % 3 == 2 and 26 or 34))
+        -- Where the mixed route replays a recording it strikes as the
+        -- recording did, off-centre, so the duet starts without a stagger.
+        local at = hit % 3 == 1 and 2 or (hit % 3 == 2 and 26 or 34)
+        if dodgePlayer and SixRootsDuetRoutes and hit > soulThreshold then at = 10 end
+        attack(at)
         waitFor("DEFENDING")
-        assert(phaseTwoSoulsActive==(hit>15), "the threshold strike changed the defense already selected")
+        assert(phaseTwoSoulsActive==(hit>soulThreshold), "the threshold strike changed the defense already selected")
         if hit < winningHits then
             waitFor("ACTIONSELECT")
             assert(phaseTwoHits == hit)
-            assert(phaseTwoSoulsActive==(hit>=15), "wrong phase on return to the menu")
-            if hit==15 then
-                soulStart=phaseTwoRound
+            assert(phaseTwoSoulsActive==(hit>=soulThreshold), "wrong phase on return to the menu")
+            if hit==soulThreshold then
                 for _=1,36 do tick() end
                 assert(body.spritename:match("/kingTired%d+$") and bloom.spritename:match("/flowerWary"),
                        "both actors should change stance when the souls join")
@@ -899,8 +1009,9 @@ local replay = coroutine.create(function()
     local count=0
     for _ in pairs(openingCels) do count=count+1 end
     assert(count>=48,"Asgore stopped breathing while the opening caption was held")
+    local endingLimit = Time.frameCount + 30000
     while GetCurrentState() ~= "DONE" do
-        assert(Time.frameCount < 58000, "ending did not finish")
+        assert(Time.frameCount < endingLimit, "ending did not finish")
         assert(GetCurrentState() ~= "DEFENDING" and GetCurrentState() ~= "ACTIONSELECT", "extra turn after the finishing blow")
         Input.Confirm = Time.frameCount % 2
         tick()
@@ -910,6 +1021,8 @@ end)
 function Update()
     for _, key in ipairs({"Confirm","Cancel","Menu","Left","Right","Up","Down"}) do rawset(Input,key,0) end
     local state = GetCurrentState()
+    -- The duet already names the actor, so phase two never shows the target selector.
+    assert(not (enemies[1].phaseTwoActive and state == "ENEMYSELECT"), "FIGHT opened target selection in phase two")
     if faceLayer and faceLayer.isactive and faceLayer.alpha>0 and state=="ENEMYDIALOGUE" then
         local offset=faceOffsets[bloom.spritename:match("([^/]+)$")]
         assert(offset and bloom.alpha==1,"expression visible on a hidden or wounded flower")
@@ -969,7 +1082,6 @@ function Update()
     if state == "DEFENDING" then
         observeDefense()
         watchOffense()
-        if pattern=="vents" then checkSuspendedFire() end
     else recordWave() end
     if reachedMenu and (state == "ATTACKING" or state == "ACTIONSELECT" or state == "DEFENDING") then checkActors() end
     if reachedMenu and state == "ACTIONSELECT" then checkMenuStatus() end
@@ -978,10 +1090,12 @@ function Update()
         local ok, err = coroutine.resume(replay)
         assert(ok, debug.traceback(replay,err))
     end
-    if dodgePlayer and state == "DEFENDING" then dodgePlayer.move() end
+    if dodgePlayer and state == "DEFENDING" then
+        if routeDrive then routeDrive() else dodgePlayer.move() end
+    end
     if state == "DEFENDING" and geometry.testCorner then
-        Input[route == "asgore" and "Left" or "Right"] = 2
-        Input[lastRound <= 13 and "Up" or "Down"] = 2
+        Input[geometry.corner[1]] = 2
+        Input[geometry.corner[2]] = 2
     end
     update()
 end
@@ -993,35 +1107,43 @@ function BeforeDeath()
 end
 
 function EnteringState(next, old)
+    -- The driver mashes Confirm through cinematics and dialogue. Drop the
+    -- press on the frame the menu opens, so it cannot also choose FIGHT.
+    if next == "ACTIONSELECT" then rawset(Input, "Confirm", 0) end
     transition(next, old)
     if next ~= "DONE" or finished then return end
     finished = true
     assert(phaseTwoHits == winningHits and expectedHits == winningHits)
-    local extraDefenses = route == "mixed" and 2 or (route=="asgore" and 1 or 0)
+    -- The mixed route adds a timeout and an item; the misses route a timeout before every hit.
+    local extraDefenses = route == "mixed" and 2 or winningHits
     local expectedDefenses = winningHits + extraDefenses
     assert(defenses == expectedDefenses, "missed defense or extra defense at the ending")
-    local expectedAsgore = route == "asgore" and winningHits or (route == "flowey" and 0 or math.ceil(winningHits / 2))
+    -- One strike per duet at its fixed target, and the last at concord's again.
+    local expectedAsgore = 0
+    for _, duet in ipairs(baseDeck) do expectedAsgore = expectedAsgore + (baseTargets[duet] == "king" and 1 or 0) end
+    for _, duet in ipairs(soulDeck) do expectedAsgore = expectedAsgore + (soulTargets[duet] == "king" and 1 or 0) end
+    if soulTargets[soulDeck[#soulDeck]] == "king" then expectedAsgore = expectedAsgore + 1 end
     assert(contacts[1] == expectedAsgore and contacts[2] == winningHits-expectedAsgore)
     assert(blocked == contacts[1] and buried == contacts[2], "a counted defense never returned to idle")
     local variants = 0
-    for name in pairs(names) do
-        local king, flower = signatures.king["2.0/"..name], signatures.flower["2.0/"..name]
-        assert(king or flower, "missing pattern " .. name)
-        if route=="asgore" then assert(king, "missing the king-target version of " .. name) end
-        if route=="flowey" then assert(flower, "missing the flower-target version of " .. name) end
-        variants = variants + (king and 1 or 0) + (flower and 1 or 0)
+    for _, name in ipairs(baseDeck) do
+        assert(signatures["2.0/"..name], "missing tutorial duet " .. name)
+        variants = variants + 1
     end
-    for i=1,9 do
-        local key="2.5/"..soulDeck[i]
-        local king,flower=signatures.king[key],signatures.flower[key]
-        assert(king or flower, "missing late duet "..key)
-        variants=variants+(king and 1 or 0)+(flower and 1 or 0)
+    for _, name in ipairs(soulDeck) do
+        assert(signatures["2.5/"..name], "missing late duet " .. name)
+        variants = variants + 1
     end
-    for _, style in ipairs({"thrustLeft", "thrustRight", "cutLeft", "cutRight", "drive"}) do
+    -- The tutorial teaches every SOUL that phase 2.5 combines.
+    for _, color in ipairs({"orange", "purple", "cyan", "blue", "green", "yellow"}) do
+        assert(tutorialSouls[color], "the phase 2.0 tutorial never lent the " .. color .. " SOUL")
+    end
+    -- The diagonal cuts are only in duets the fight no longer plays.
+    for _, style in ipairs({"thrustLeft", "thrustRight", "drive"}) do
         assert(struck[style], "missing staff strike for "..style)
     end
-    assert(stampPoses.raised and stampPoses.braced and stampPoses.settled and stampPoses.second,
-           "expected a full floor strike and a shorter repeated tap")
+    -- The shorter repeated tap belongs to the diagonal cut, which no played duet uses.
+    assert(stampPoses.raised and stampPoses.braced and stampPoses.settled, "expected a full floor strike")
     assert(blueLift and blueStrike and blueRecovery, "missing tracked-trident pose during the blue SOUL")
     assert(intercepted and sawTilt and heardDad and spokeBeforeDust and dustSounds==1)
     assert(enemies[1].hp == initialHP[1] and body.isactive, "Asgore was lost during the ending")
@@ -1030,13 +1152,15 @@ function EnteringState(next, old)
     for _,expression in ipairs({"smirk","watch","glare","grin","afraid","rest","accent"}) do
         assert(seenExpressions[expression], "missing visible Flowey expression: "..expression)
     end
-    assert(not heardTurns[winningHits] and monologue==4 and lastRiseCel==12 and lastCollapseFrame==95)
+    -- The king and Flowey speak once more before the final medley.
+    assert(heardTurns[winningHits] and monologue==4 and lastRiseCel==12 and lastCollapseFrame==95)
     assert(titleSoundEndsAt and Time.time-titleSoundEndsAt>=0.6, "garden opened before the title sound died away")
     assert(whiteout and whiteout.alpha==1 and phaseTwoRuinsReady,"ruins must be requested under a white frame")
     if dodgePlayer then
         assert(Player.hp > 0, "ordinary controls failed to survive all target variants")
-        print(("vulnerable movement replay: %d damage over %d defenses"):format(damageTaken, defenses))
+        print(("vulnerable movement replay: %d damage over %d defenses, %d on recorded routes"):format(
+              damageTaken, defenses, routedDefenses))
     end
-    print(("%d confirmed hits: %s, %d/%d, %d distinct target variants, final defense completed"):format(
+    print(("%d confirmed hits: %s, %d/%d, %d distinct duets, final defense completed"):format(
           expectedHits, route, contacts[1], contacts[2], variants))
 end

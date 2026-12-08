@@ -21,7 +21,10 @@ local colors = {cyan = {87, 229, 253}, orange = {255, 150, 46}, purple = {203, 1
 local steel, white = {170, 188, 220}, {255, 247, 193}
 -- Fronts that only a dash crosses. Attacks are never tinted cyan or orange:
 -- in the king's strokes those colours mean "stand still" and "keep moving".
-local ghost = {236, 230, 255}
+-- The wave dresses them as phase 2 does (Libraries/AttackLook.lua): pale lilac,
+-- nearly opaque, dashed and shimmering; its previews and live pops match too.
+local AttackLook = require("AttackLook")
+local ghost = AttackLook.ghostColor
 local SoulSlide = require("SoulSlide")
 
 local function held(key) return (Input[key] or 0) > 0 end
@@ -43,24 +46,32 @@ return function(options)
     local dashFx = require("SoulDashFeedback")()
     local lessons = require("SoulLessons")
     local objects, blades = {}, {}
+    local look = AttackLook.new()
     local time = 0
     local mode, guard, rail, facing, jumpSpeed, gravity, slamming
     local volley, beforeVolley, slider, lesson
     local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
     local oldColor = Player.sprite.color
-    local ward, quenchedUntil = options.spell, -1
+    -- Root magic: breach widens the gaps (bellows, fireRain, pillars), chain
+    -- absorbs the first two hits and clears the hazards near the heart, rime
+    -- runs the attack clock at pace 0.85 (the heart and the green shield's
+    -- spears keep real time). Sap and mend live in Libraries/AsgoreMagic.lua.
+    local ward = options.spell
+    local chainCharges, chainRadius, shieldUntil = ward == "chain" and 2 or 0, 60, -1
+    local pace = ward == "rime" and 0.85 or 1
     local bait = options.bait
     local wait = coroutine.yield
     local swing, strokeSide = require("ColoredSwing"), 1
-    forge.wait, forge.difficulty, forge.breach = wait, difficulty, options.spell == "breach"
+    forge.wait, forge.difficulty, forge.breach = wait, difficulty, ward == "breach"
     function forge.now() return time end
     function forge.mode() return mode end
 
     function forge.tell(id, value)
         Encounter.Call("BarrierTell", {id, value or 0})
     end
+    -- seconds are forge seconds; the king's gesture is told in real ones.
     function forge.cast(action, seconds, side)
-        Encounter.Call("PhaseTwoSpear", {action, seconds or 0, side == -1 and "cutLeft" or "cutRight"})
+        Encounter.Call("PhaseTwoSpear", {action, (seconds or 0) / pace, side == -1 and "cutLeft" or "cutRight"})
     end
     function forge.place(image, x, y, delay, duration, motion, danger)
         local p = CreateProjectile(image, x, y, "ArenaClipped")
@@ -78,6 +89,8 @@ return function(options)
     end
     -- Paint the projectile rectangle with battle art while keeping its collision mask.
     function forge.paint(o, image, tilesX, tilesY, vertical, longProng)
+        -- A painted piece gets no outline or pop: its shader draws the art.
+        o.painted = true
         local shader = o.p.sprite.shader
         shader.Set("Asgore", "barrier_attack")
         shader.SetTexture("attackInk", art .. image)
@@ -141,7 +154,7 @@ return function(options)
         elseif id == "cyan" then
             Audio.PlaySound("soul_cyan_on", 0.55)
         elseif id == "orange" then
-            slider = SoulSlide.new(emberArt[1])
+            slider = SoulSlide.new()
         end
         -- Chara stops the fight the first time this SOUL appears.
         local lessonId = id == "yellow" and "yellow_barrier" or id
@@ -163,16 +176,14 @@ return function(options)
         forge.guide(0, 0, 2, 24, 0.54, white)
         Audio.PlaySound("blink", 0.38)
         wait(0.54)
-        if ward ~= "anchor" then
-            Player.SetControlOverride(true)
-            forge.place("empty", Player.x, Player.y, 0, 0.32, function(o, t)
-                local remaining = 1 - math.min(1, t / 0.30)
-                Player.MoveTo(o.x * remaining * remaining, o.y * remaining * remaining, true)
-            end)
-            wait(0.33)
-            Player.MoveTo(0, 0, true)
-            Player.SetControlOverride(false)
-        end
+        Player.SetControlOverride(true)
+        forge.place("empty", Player.x, Player.y, 0, 0.32, function(o, t)
+            local remaining = 1 - math.min(1, t / 0.30)
+            Player.MoveTo(o.x * remaining * remaining, o.y * remaining * remaining, true)
+        end)
+        wait(0.33)
+        Player.MoveTo(0, 0, true)
+        Player.SetControlOverride(false)
     end
 
     ---------------------------------------------------------------------------
@@ -197,7 +208,7 @@ return function(options)
             dashDefault = -dir
             local front = forge.shape("px", -dir * 136, 0, 6, 144, lead + 0.12, 0.96, "trident", ghost, forge.linear)
             front.vx, front.vy = dir * 284, 0
-            front.liveAlpha = 0.62
+            front.liveAlpha = AttackLook.ghostAlpha
             front.p.SetVar("dashFront", true)
             wait(lead)
             forge.cast("release", 0, side)
@@ -310,8 +321,8 @@ return function(options)
             local push = 0.34 - 0.20 * tempo
             local recoil = 0.32 - 0.16 * tempo
             local rest = 0.21 - 0.14 * tempo
-            -- The yellow trident takes a moment longer to read, then turns sharply.
-            local approach, whip, lunge = 0.26 - 0.06 * tempo, 0.14 - 0.03 * tempo, 0.17 - 0.04 * tempo
+            -- The yellow trident takes a moment longer to read, circles round and lunges.
+            local approach, whip, lunge = 0.26 - 0.06 * tempo, 0.28 - 0.05 * tempo, 0.17 - 0.04 * tempo
             bait = false
             local throws = type(entry) == "table" and entry or {entry}
             local plans, after = {}, 0
@@ -319,7 +330,7 @@ return function(options)
                 local yellow = n < 0
                 local wind = yellow and lead + 0.10 or lead
                 local contact = volley.contact(wind, yellow and lunge or push, yellow, approach, whip)
-                local length = yellow and wind + approach + whip + lunge + recoil or wind + push + recoil
+                local length = volley.length(wind, yellow and lunge or push, recoil, yellow, approach, whip)
                 -- Each throw of a pair lands pairGap after the one before.
                 local at = k == 1 and 0 or math.max(0, plans[k - 1].at + plans[k - 1].contact + pairGap - contact)
                 plans[k] = {side = math.abs(n), yellow = yellow, wind = wind, contact = contact, at = at}
@@ -575,7 +586,8 @@ return function(options)
                 if dx == 0 and dy == 0 then dx = dashDefault end
                 local length = math.sqrt(dx * dx + dy * dy)
                 dashX, dashY = dx / length, dy / length
-                dashEnd, dashReady = time + 0.19, time + 0.62
+                -- The dash keeps its real length and recharge under rime.
+                dashEnd, dashReady = time + 0.19 * pace, time + 0.62 * pace
                 dashFx.start()
             end
             Player.SetControlOverride(time < dashEnd)
@@ -587,7 +599,7 @@ return function(options)
         elseif mode == "orange" then
             slider.update(dt)
         elseif mode == "yellow" then
-            if held("Confirm") and time >= fireReady then fireShot(); fireReady = time + 0.17 end
+            if held("Confirm") and time >= fireReady then fireShot(); fireReady = time + 0.17 * pace end
         elseif mode == "blue" then
             -- v: height above the floor's side of the box; u: along the floor.
             local rule = floors[gravity]
@@ -623,7 +635,7 @@ return function(options)
             end
             return false
         end
-        time = time + dt
+        time = time + dt * pace
         return true
     end
 
@@ -643,20 +655,28 @@ return function(options)
                 if o.p.isactive then o.p.Remove() end
                 table.remove(objects, i)
             elseif t >= 0 then
+                look.see(o)
                 if not o.live then
                     o.live = true
                     o.p.SetVar("danger", o.danger)
                     o.p.sprite.alpha = o.liveAlpha or 1
+                    look.live(o)
                 end
                 if o.motion then o.motion(o, t) end
+                look.shine(o, time)
             else
+                look.see(o)
                 if o.previewMotion then o.previewMotion(o) end
-                o.p.sprite.alpha = o.previewAlpha or (0.36 + 0.18 * math.abs(math.sin(t * 8)))
+                -- The same steady, outlined preview as phase 2 (Libraries/AttackLook.lua).
+                o.p.sprite.alpha = o.previewAlpha or AttackLook.previewAlpha(t)
+                look.preview(o)
             end
         end
+        look.update(dt)
     end
 
     function forge.onHit(p)
+        if time < shieldUntil then return end
         local danger = p.GetVar("danger")
         if not danger or Player.isHurting or Player.debugInvincible then return end
         local stroke = p.GetVar("barrierStroke")
@@ -665,21 +685,14 @@ return function(options)
             dashFx.passFire()
             return
         end
-        if danger == "fire" and time < quenchedUntil then return end
-        if ward == "scorch" and danger == "fire" then
-            ward = nil
-            quenchedUntil = time + 0.23
+        if chainCharges > 0 then
+            -- Chain Break: the hit and the hazards round the heart break, then a short shield.
+            chainCharges = chainCharges - 1
+            shieldUntil = time + 0.75
             for _, o in ipairs(objects) do
-                if o.danger == "fire" and o.p.isactive and
-                   (o.p == p or (o.p.x - Player.x) ^ 2 + (o.p.y - Player.y) ^ 2 <= 38 ^ 2) then o.p.Remove() end
+                if o.danger and o.p.isactive and
+                   (o.p == p or (o.p.x - Player.x) ^ 2 + (o.p.y - Player.y) ^ 2 <= chainRadius ^ 2) then o.p.Remove() end
             end
-            Audio.PlaySound("blink", 0.45)
-            return
-        end
-        if ward == "chain" then
-            ward = nil
-            forge.clearVolleys()
-            if p.isactive then p.Remove() end
             Audio.PlaySound("dang", 0.48)
             return
         end

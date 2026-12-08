@@ -2,7 +2,7 @@
 return {
     openings = {
         {"Азгор ждёт твоего хода.", "Asgore waits for you to move."},
-        {"Звон колокола стих. Вы снова вдвоём.", "The bell falls silent. It's just the two of you again."},
+        {"Тишина. Вы снова вдвоём.", "Silence. It's just the two of you again."},
         {"Ты снова стоишь перед Азгором.", "Once again, you stand before Asgore."},
         {"На этот раз Азгор первым поднимает взгляд.", "This time Asgore looks up first."},
         {"Азгор упирается каблуком в пол.", "Asgore plants his heel."},
@@ -20,6 +20,8 @@ return {
         {"Ты помнишь все девять смертей. А он?", "You remember all nine deaths. Does he?"},
         {"Десять раз ты погиб. И ты снова здесь.", "Ten deaths, and here you are again."}
     },
+    -- Phase two, by confirmed hits: early 2.0, late 2.0 (SOULs still in their
+    -- vessels), then the first and second halves of 2.5's sixteen duets.
     sixSouls = {
         {from = 0, lines = {
             {"Свет шести душ ложится на порванный плащ Азгора.", "The light of six SOULs falls on Asgore's torn cloak."},
@@ -30,7 +32,7 @@ return {
             {"Трезубец скребёт по камню.", "The trident scrapes against the stone."},
             {"На одном из лепестков Флауи осел пепел.", "Ash has settled on one of Flowey's petals."}
         }},
-        {from = 7, lines = {
+        {from = 3, lines = {
             {"Азгор переводит дух. Флауи всё это время смотрит на тебя.", "Asgore catches his breath. Flowey watches you the whole time."},
             {"Ты видишь своё отражение в стекле ближайшей капсулы.", "You see your reflection in the nearest vessel."},
             {"Из-под края королевского плаща тянется тонкий корень.", "A thin root creeps out from under the king's cloak."},
@@ -39,13 +41,21 @@ return {
             {"Азгор оглядывается на капсулы. Все души на месте.", "Asgore glances back at the vessels. Every SOUL is still there."},
             {"Флауи глядит на сломанный рог короля.", "Flowey eyes the king's broken horn."}
         }},
+        {from = 6, lines = {
+            {"Азгор выпрямляется. За его спиной по-прежнему горят шесть огней.", "Asgore stands tall. Behind him, six lights still shine."},
+            {"В стекле за плечом Азгора отражается улыбка Флауи.", "Flowey's smile is reflected in the glass behind Asgore."},
+            {"Искра догорает в складке рваного плаща.", "An ember fades in a fold of the tattered cloak."},
+            {"Корни Флауи уже оплели подножие трона.", "Flowey's roots have wound around the foot of the throne."},
+            {"По залу тянет гарью.", "The smell of smoke drifts through the hall."},
+            {"Флауи то и дело косится на Азгора.", "Flowey keeps glancing sideways at Asgore."}
+        }},
         {from = 14, lines = {
             {"Азгор всем весом опирается на трезубец.", "Asgore rests his full weight on his trident."},
             {"Теперь ты слышишь каждый вдох короля.", "You can hear every breath the king takes now."},
-            {"В стекле за плечом Азгора отражается улыбка Флауи.", "Flowey's smile is reflected in the glass behind Asgore."},
             {"Рука Азгора дрожит. Он крепче сжимает трезубец.", "Asgore's hand trembles. He tightens his grip on the trident."},
-            {"Искра догорает в складке рваного плаща.", "An ember fades in a fold of the tattered cloak."},
-            {"Азгор выпрямляется. За его спиной по-прежнему горят шесть огней.", "Asgore stands tall. Behind him, six lights still shine."}
+            {"Флауи больше не улыбается.", "Flowey isn't smiling anymore."},
+            {"Плиты под ногами в пепле и обрывках лоз.", "The flagstones are covered in ash and torn vines."},
+            {"Азгор не сводит с тебя глаз.", "Asgore never takes his eyes off you."}
         }}
     },
     phases = {

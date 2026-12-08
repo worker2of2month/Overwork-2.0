@@ -3,7 +3,7 @@ dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local previous, defeat, practice = @previous@, @defeat@, @practice@
 local stage = math.min(@expectedDeaths@ > 0 and @expectedDeaths@ or previous, 5) + 1
 local ru = GetLanguage() == "ru"
-local intros = ru and {"Раньше", "Колокол", "шаги", "тихо", "каблуком", "ветер"} or {"evenings", "bell", "footsteps", "quietly", "heel", "wind"}
+local intros = ru and {"сдаться", "Тори", "шаги", "тихо", "каблуком", "ветер"} or {"giving up", "Tori", "footsteps", "quietly", "heel", "wind"}
 local openings = ru and {"Человек", "речь", "надеялся", "Имя", "Близко", "обеими"} or {"Human", "speech", "hoped", "tip of my tongue", "so close", "Both hands"}
 local losses = ru and {"", "прикрыл", "левее", "Ты опять здесь", "ковра", "Костяшки"} or {"", "covered", "to your left", "Here you are again", "carpet", "knuckles"}
 local create, update, beginSpeech = CreateText, Update, EnemyDialogueStarting
@@ -20,8 +20,16 @@ function CreateText(content, ...)
         assert(finishedPage == page, "the previous caption did not finish typing")
         page = page + 1
         caption = text
-        if page == 1 then assert(content:find(intros[stage], 1, true), content) end
-        assert(text.GetTextWidth() <= 620 and text.GetTextHeight() <= 100, content)
+        -- Four narration lines in the box open every attempt; Asgore's own
+        -- speech follows in his battle balloon, which holds four lines at most.
+        if page <= 4 then
+            assert(content:find("* ", 1, true), content)
+            assert(text.GetTextWidth() <= 536 and text.GetTextHeight() <= 30, content)
+        else
+            assert(content:find("[font:monster]", 1, true), content)
+            assert(text.GetTextWidth() <= 194 and text.GetTextHeight() <= 72, content)
+        end
+        if page == 5 then assert(content:find(intros[stage], 1, true), content) end
     end
     return text
 end
@@ -46,7 +54,7 @@ function Update()
     update()
     local enemy = enemies[1]
     if not practice and GetCurrentState() == "ACTIONSELECT" and not acted then
-        assert(finishedPage == 4)
+        assert(finishedPage == 8)
         local count = GetAlMightyGlobal("Overwork.Asgore.Deaths") or 0
         assert(count == @expectedDeaths@, "incorrect death count: " .. count)
         if reminders[count] then

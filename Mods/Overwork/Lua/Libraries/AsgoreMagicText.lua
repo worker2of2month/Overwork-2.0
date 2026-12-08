@@ -1,10 +1,9 @@
 local ru = {
     names = {cleanse = "Очищение", counter = "Ответный удар", armor = "Броня", endure = "Выдержка", taunt = "Насмешка", extinguish = "Потушить себя", heal = "Лечение",
-             breach = "Просвет", anchor = "Якорь", chain = "Цепной разрыв",
-             rime = "Иней", scorch = "Опалить", sap = "Живица", mend = "Малое лечение"},
+             chain = "Цепной разрыв", rime = "Иней", breach = "Просвет", sap = "Живица", mend = "Малое лечение"},
     reasons = {charge = "Мало заряда HATE.", maxhp = "Максимум ОЗ уже восстановлен.", active = "Заклинание уже действует.",
                wave = "Следующая атака предрешена.", notBurning = "Я и так не горю.", fullHP = "ОЗ уже полны.", turn = "Я уже колдовал в этот ход.",
-               healCooldown = "Ходов до лечения: %d.", mendCooldown = "Ходов до малого лечения: %d.", noEcho = "Нужна атака с возвратом в центр."},
+               healCooldown = "Ходов до лечения: %d.", mendCooldown = "Ходов до малого лечения: %d."},
     cast = {
         cleanse = "Мой максимум вырос на %d ОЗ. Теперь можно лечиться.",
         counter = "Можно бить. Если за весь свой ход Азгор меня не заденет, я ударю ещё раз.",
@@ -14,40 +13,35 @@ local ru = {
         extinguish = "Я сбил пламя.",
         heal = "Я снова в полном здравии. Огонь погас.",
         mend = "Боль немного утихла.",
-        breach = "Я раздвину корни. В их строю появится просвет.",
-        anchor = "Первая метка меня не вернёт. Пусть бьёт туда, где я стоял.",
-        chain = "Первая атака, которая меня заденет, рассыплется.",
-        rime = "Моё сердце покрылось инеем.",
-        scorch = "Пускай только протянет ко мне корни.",
+        chain = "Первые два удара рассыплются, не долетев.",
+        rime = "Иней ложится на арену. Всё движется медленнее.",
+        breach = "Я раздвину корни и пламя. Везде будет просвет.",
         sap = "Я чувствую тёплую каплю на ладони."
     },
     phaseTwoCast = {
-        counter = "Если увернусь от всех атак, ударю в ответ и получу ещё 45 HATE.",
-        anchor = "Пусть тянут. Я останусь здесь."
+        counter = "Если увернусь от всех атак, ударю в ответ и получу ещё 45 HATE."
     },
+    -- Phase 3 (the barrier): the same five spells against fire and steel.
     barrier = {
         title = "Магия барьера",
-        names = {scorch = "Отвод жара", sap = "Второе дыхание"},
+        names = {sap = "Второе дыхание"},
         descriptions = {
-            breach = "Расширю проходы между полосами огня\nи зубцами трезубца на один ход.",
-            anchor = "Один раз удержусь на месте, когда барьер\nпотянет меня к центру.",
-            scorch = "Погашу первое задевшее меня пламя\nи огонь рядом с ним.",
-            sap = "Если переживу следующую атаку,\nвосстановлю до 12 ОЗ."
+            chain = "Два первых попадания за волну рассыплются вместе\nс огнём и сталью рядом. После каждого щит на 0,75 с.",
+            rime = "Вся волна на 15% медленнее, кроме копий у щита\nи моего сердца. Огонь гаснет и не подожжёт меня.",
+            breach = "Шире станут проходы в стенах огня и в огненном\nдожде, а также промежутки между зубцами трезубца.",
+            sap = "За каждые 3 секунды волны без попаданий\nверну 2 ОЗ. Попадание начинает отсчёт заново."
         },
         cast = {
             breach = "Теперь между ударами есть просвет. Я пройду.",
-            anchor = "На этот раз я удержусь на месте.",
-            scorch = "Первое пламя погаснет, как только коснётся меня.",
-            sap = "Дыши. Ещё один удар."
+            sap = "Дыши. Пока он промахивается, я прихожу в себя."
         }
     },
     wardDescriptions = {
-        breach = "Раздвину корни и расширю проход в кольцах.\nВсю волну корни наносят вдвое меньше урона.",
-        anchor = "Каждый раз, когда меня потянут к центру,\nя останусь на месте и на 2 секунды получу щит.",
-        chain = "Трижды за волну щит погасит снаряды на арене.\nПосле каждого разрыва он держится ещё 0,75 с.",
+        chain = "Два первых попадания за волну рассыплются вместе\nсо снарядами рядом. После каждого щит на 0,75 с.",
+        rime = "Вся волна на 15% медленнее, кроме копий у щита\nи моего сердца. Огонь гаснет и не подожжёт меня.",
+        breach = "Проходы в стенах, кольцах и воротах станут шире.\nВсю волну корни наносят вдвое меньше урона.",
+        sap = "За каждые 3 секунды волны без попаданий живица\nвернёт 2 ОЗ. Попадание начинает отсчёт заново.",
         extinguish = "Погашу ожог. До конца следующей волны огонь\nне подожжёт меня и не отнимет максимум ОЗ.",
-        rime = "Иней погасит ожог. Всю следующую волну\nогонь пройдёт сквозь меня без вреда.",
-        scorch = "Всю волну корни сгорают при касании ко мне.\nОгонь захватит и корни рядом.",
         armor = "Шесть ходов я получаю лишь треть урона\nот попаданий и ожогов.",
         endure = "Как только трезубец попадёт, этот и все его удары\nдо конца волны нанесут не больше 2 урона.",
         taunt = "Каждый замах трезубца длится на 0,4 сек. дольше.\nВсю волну я получаю лишь треть урона от него."
@@ -55,12 +49,6 @@ local ru = {
     rootDescriptions = {
         mend = "Сразу восстановлю до 24 ОЗ. Смогу повторить\nпосле двух атак противника.",
         extinguish = "Собью огонь сейчас. Иначе в начале следующей\nатаки ожог отнимет ещё 2 ОЗ.",
-        rime = "На ход защищусь от новых ожогов.\nОгонь отнимет ОЗ, максимум уцелеет.",
-        scorch = "Сожгу первый коснувшийся меня корень\nи все корни рядом. Удар пройдёт мимо.",
-        sap = "Если переживу следующую атаку, живица\nвосстановит мне до 30 ОЗ.",
-        breach = "На ход уберу среднюю полосу корней и расширю\nпроход в кольцах семян. Трезубец пройдёт как обычно.",
-        anchor = "Один раз останусь на месте при возврате.\nТрезубец и корни ударят по старой метке.",
-        chain = "Первое попадание за ход погасит снаряды на арене.\nЩит выдержит один раз.",
         taunt = "Увижу первый замах раньше. До конца атаки\nтрезубец наносит вдвое меньше урона.",
         counter = "Если увернусь от всех атак за ход, ударю\nв ответ и получу ещё 45 HATE."
     },
@@ -77,11 +65,10 @@ local ru = {
 
 local en = {
     names = {cleanse = "Cleanse", counter = "Counter", armor = "Armor", endure = "Endure", taunt = "Taunt", extinguish = "Extinguish", heal = "Heal",
-             breach = "Breach", anchor = "Anchor", chain = "Chain Break",
-             rime = "Rime", scorch = "Scorch", sap = "Sap", mend = "Mend"},
+             chain = "Chain Break", rime = "Rime", breach = "Breach", sap = "Sap", mend = "Mend"},
     reasons = {charge = "Not enough HATE.", maxhp = "Max HP is already restored.", active = "That spell is already active.",
                wave = "The next attack is already set.", notBurning = "I'm not on fire.", fullHP = "My HP is already full.", turn = "I've already cast a spell this turn.",
-               healCooldown = "Turns until Heal: %d.", mendCooldown = "Turns until Mend: %d.", noEcho = "Requires an attack that pulls me to the centre."},
+               healCooldown = "Turns until Heal: %d.", mendCooldown = "Turns until Mend: %d."},
     cast = {
         cleanse = "I got %d max HP back. Now I can heal into it.",
         counter = "I'm ready. I can strike now, then strike again if I dodge everything.",
@@ -91,40 +78,35 @@ local en = {
         extinguish = "I put the fire out.",
         heal = "I'm back at full strength. The fire is out.",
         mend = "The pain eases a little.",
-        breach = "I'll part the roots. There'll be a gap in their ranks.",
-        anchor = "The first mark won't pull me back. Let him strike where I stood.",
-        chain = "The first volley to touch me will scatter.",
-        rime = "Frost settles on my heart.",
-        scorch = "Let him reach for me.",
+        chain = "The first two hits will scatter before they land.",
+        rime = "Frost settles over the arena. Everything slows down.",
+        breach = "I'll part the roots and the flames. There'll be a way through.",
         sap = "I feel a warm drop in my palm."
     },
     phaseTwoCast = {
-        counter = "If I dodge every hit, I'll strike back and earn an extra 45 HATE.",
-        anchor = "Let them pull. I'm staying here."
+        counter = "If I dodge every hit, I'll strike back and earn an extra 45 HATE."
     },
+    -- Phase 3 (the barrier): the same five spells against fire and steel.
     barrier = {
         title = "Barrier magic",
-        names = {scorch = "Quench", sap = "Second Wind"},
+        names = {sap = "Second Wind"},
         descriptions = {
-            breach = "For one turn, I'll widen the gaps between\nthe flames and the trident prongs.",
-            anchor = "Once this turn, I'll hold my ground when\nthe barrier pulls me towards the centre.",
-            scorch = "I'll snuff out the first flame that touches me\nand the fire around it.",
-            sap = "If I survive the next attack,\nI'll recover up to 12 HP."
+            chain = "The first two hits this wave shatter, along with\nthe fire and steel near me. Each leaves a 0.75 s shield.",
+            rime = "The whole wave runs 15% slower, except the shield's\nspears and my heart. Fire goes out and can't ignite me.",
+            breach = "The gaps in fire walls and fire rain will be wider,\nand so will the spaces between the trident's prongs.",
+            sap = "I'll recover 2 HP for every 3 seconds this wave\nwithout a hit. A hit starts the count again."
         },
         cast = {
             breach = "There's an opening between his strikes. I can get through.",
-            anchor = "This time I'll hold my ground.",
-            scorch = "The first flame will go out when it touches me.",
-            sap = "Breathe. One more swing."
+            sap = "Breathe. While he keeps missing, I'll recover."
         }
     },
     wardDescriptions = {
-        breach = "I'll part the roots and widen the gaps in rings.\nRoots deal half damage for the whole wave.",
-        anchor = "Whenever they pull me to the centre, I'll stay\nin place and block all hits for 2 seconds.",
-        chain = "My shield clears the arena up to three times.\nEach break blocks hits for another 0.75 seconds.",
+        chain = "The first two hits this wave shatter, along with\nthe projectiles near me. Each leaves a 0.75 s shield.",
+        rime = "The whole wave runs 15% slower, except the shield's\nspears and my heart. Fire goes out and can't ignite me.",
+        breach = "Gaps in walls, rings and gates will be wider.\nRoots deal half damage for the whole wave.",
+        sap = "The sap restores 2 HP for every 3 seconds this\nwave without a hit. A hit starts the count again.",
         extinguish = "I'll put out the burn. Until the next wave ends,\nfire can't ignite me or lower my max HP.",
-        rime = "Frost will put out the burn. Fire will pass\nharmlessly through me for the next wave.",
-        scorch = "Roots burn away whenever they touch me this wave.\nNearby roots catch fire too.",
         armor = "For six enemy turns I'll take only a third\nof the damage from hits and burns.",
         endure = "Once the trident hits me, that hit and every other\ntrident hit this wave deal at most 2 damage.",
         taunt = "Each trident windup takes 0.4 seconds longer.\nI'll take a third of its damage for the whole wave."
@@ -132,12 +114,6 @@ local en = {
     rootDescriptions = {
         mend = "I'll restore up to 24 HP right away. I can cast it\nagain after two enemy attacks.",
         extinguish = "I'll put the fire out. Otherwise the burn costs\n2 more HP when the next attack begins.",
-        rime = "For one wave, flames can't ignite me or lower\nmy max HP. The impact will still hurt.",
-        scorch = "The first root to touch me will catch fire.\nI'll pass through and burn away nearby roots.",
-        sap = "If I survive the next attack, the sap\nwill restore up to 30 HP.",
-        breach = "For one wave I'll clear the middle root lane and\nwiden the gaps in seed rings. The trident still strikes.",
-        anchor = "I'll resist the first recall this turn. The trident\nand roots will still strike the marked spot.",
-        chain = "The first hit this turn will clear the projectiles\non screen. The shield works once.",
         taunt = "I'll see the first trident swing coming sooner.\nTrident hits deal half damage for the whole wave.",
         counter = "If I dodge every hit this turn, I'll strike back\nand earn an extra 45 HATE."
     },

@@ -38,21 +38,21 @@ local replay = coroutine.create(function()
     initialHP, initialMaxHP = Player.hp, Player.maxhp
     local goal = PhaseTwoHitGoal()
     for hit = 1, goal do
-        local target = hit % 2 == 1 and 1 or 2
+        -- FIGHT goes straight to the meter: each duet has its own target.
         assert(UI.GetCurrentButton() == "FIGHT")
-        press("Confirm")
-        waitFor("ENEMYSELECT")
-        if math.max(1, Player.lastenemychosen) ~= target then press("Down") end
         press("Confirm")
         waitFor("ATTACKING")
         for i = 1, 10 do tick() end
         press("Confirm")
         waitFor("DEFENDING")
         assert(phaseTwoHits == hit and phaseTwoRound == hit and not phaseTwoStagger)
-        assert(phaseTwoSoulsActive == (hit > 15) and phaseTwoFinalDefense == (hit == goal))
-        local routes = phaseTwoSoulsActive and duets or opening
-        drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat,
-                             phaseTwoSoulsActive and phaseTwoSoulLap or phaseTwoRound)
+        assert(phaseTwoSoulsActive == (hit > 6) and phaseTwoFinalDefense == (hit == goal))
+        local difficulty = campaignDifficulty or 3
+        if phaseTwoSoulsActive then
+            drive = duets.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, difficulty)
+        else
+            drive = opening.start(phaseTwoPattern, phaseTwoTarget, false, difficulty)
+        end
         turns = turns + 1
         waitFor(hit == goal and "ASGORESOULS" or "ACTIONSELECT")
         drive = nil

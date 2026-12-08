@@ -1,5 +1,6 @@
--- The first orange and cyan SOULs stop the duet while Chara explains them.
--- The heart and every attack wait for the player; a second run shows nothing.
+-- The 2.0 tutorial's first orange and cyan SOULs stop the duet while Chara
+-- explains them. The heart and every attack wait for the player; a replay
+-- shows nothing.
 dofile(UTPRModRoot .. "/Lua/Encounters/Encounter Asgore.lua")
 local lessons = require("Libraries/SoulLessons")
 lessons.forget()
@@ -9,6 +10,8 @@ local run, wave, cue, cueFrame = 0, nil, nil, nil
 local shown, texts, closed = {}, {}, {}
 local frozen, probe, probeX, probeY, startX
 local step, stepFrame, sawPause
+-- The tutorial's orange lesson, its cyan lesson, then the orange duet again.
+local plays = {{"ring", "flower", 2}, {"switchback", "flower", 4}, {"ring", "flower", 2}}
 
 -- Every line must fit the box at a readable size in both languages.
 for id, pair in pairs(lessons.lines) do
@@ -34,7 +37,7 @@ local function watch(nextWave)
         local text = create(content, ...)
         for id, pair in pairs(lessons.lines) do
             if type(content) == "string" and (content:find(pair[1], 1, true) or content:find(pair[2], 1, true)) then
-                assert(run == 1, "Chara explained a SOUL twice")
+                assert(run <= 2, "Chara explained a SOUL twice")
                 assert(content:find("[voice:v_chara]", 1, true), "the explanation is not in Chara's voice")
                 assert(id == cue, "Chara explained " .. id .. " while the " .. tostring(cue) .. " SOUL began")
                 shown[#shown + 1] = id
@@ -103,22 +106,24 @@ function Update()
     local state = GetCurrentState()
     if state == "ACTIONSELECT" then
         run = run + 1
-        if run == 3 then
+        if run > #plays then
             assert(table.concat(shown, ",") == "orange,cyan" and table.concat(closed, ",") == "orange,cyan",
                    "expected one explanation for each new SOUL: " .. table.concat(shown, ","))
-            assert(not sawPause, "the second run paused for an explanation")
+            assert(not sawPause, "the replay paused for an explanation")
             print("Chara explained the orange and cyan SOULs once")
             State("DONE")
             return
         end
         refill()
-        phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat = "echo", "flower", true
+        local play = plays[run]
+        phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, phaseTwoDuetIndex = play[1], play[2], false, play[3]
+        phaseTwoSoulsActive = false
         nextwaves = {"ASGORE_phase2_sixroots"}
         State("DEFENDING")
     elseif state == "DEFENDING" then
         if Wave[1] ~= wave then watch(Wave[1]) end
         refill()
-        if run == 1 then driveLesson()
+        if run <= 2 then driveLesson()
         elseif phaseTwoLesson then sawPause = true end
     end
 end

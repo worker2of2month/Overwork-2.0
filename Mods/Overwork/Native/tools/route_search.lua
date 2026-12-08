@@ -144,7 +144,13 @@ local function startWave()
         Encounter = {phaseTwoRound = cfg.round, campaignDifficulty = cfg.difficulty or 3, Call = call}
         dofile(UTPRModRoot .. "/Lua/Waves/" .. (cfg.wave == "ascended" and "ASGORE_phase3_ascended" or "ASGORE_phase3_barrier") .. ".lua")
     else
+        -- A duet's tier depends on its place in its deck (Encounter Asgore.lua).
+        local places = cfg.souls and {afterimage = 1, vents = 2, hedge = 3, switchback = 4, scythes = 5, fuse = 6,
+                                      bloom = 7, thicket = 8, iris = 9, volley = 10, canopy = 11, weave = 12,
+                                      pyre = 13, ring = 14, tempest = 15, concord = 16, finale = 16}
+                       or {roots = 1, ring = 2, hedge = 3, switchback = 4, iris = 5, volley = 6}
         Encounter = {
+            phaseTwoDuetIndex = cfg.index or places[cfg.pattern],
             phaseTwoPattern = cfg.pattern, phaseTwoTarget = cfg.target, phaseTwoRound = cfg.round,
             phaseTwoRepeat = cfg.reprise, phaseTwoSoulsActive = cfg.souls, phaseTwoFinalDefense = cfg.pattern == "finale",
             phaseTwoSoulLap = cfg.lap,
@@ -546,6 +552,13 @@ end
 local function policy()
     observe()
     local obstacles = field()
+    -- The blue SOUL's platforming (Lua/Libraries/BluePlatforms.lua) has its own
+    -- planner in route_platforms.lua; wrappers that concatenate it define
+    -- RoutePlatforms. It returns nil while no platforming runs.
+    if RoutePlatforms then
+        local platforming = RoutePlatforms{lib = require("BluePlatforms"), rnd = rnd, temperature = temperature}
+        if platforming then return platforming end
+    end
     local flash = stroke()
     if flash == "still" then return "" end
     findBell()

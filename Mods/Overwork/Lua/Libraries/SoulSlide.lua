@@ -1,11 +1,19 @@
 -- The orange SOUL slides and never comes to rest. The arrows turn its heading
 -- quickly (a quarter turn in about seven frames), so reversing takes a short,
 -- tight arc; its speed stays in a narrow band so the slide is easy to judge. It
--- bounces off the walls of the 276 x 144 box. Shared by phase two
--- (PhaseTwoSoulBeats) and the barrier (BarrierForge); the route search and the
--- replays simulate the same step to plan ahead.
+-- bounces off the walls of the live box: edgeX and edgeY are the walls of the
+-- 276 x 144 box, and a box that a phase 2.5 duet has moved, shrunk or grown
+-- (Libraries/DuetKitArena.lua) shifts them by its change in size. Shared by
+-- phase two (PhaseTwoSoulBeats) and the barrier (BarrierForge); the route
+-- search and the replays simulate the same step to plan ahead.
 local slide = {min = 100, max = 130, turn = 13, accel = 500, edgeX = 129, edgeY = 63}
 local M = {rules = slide}
+
+-- The walls the heart bounces off, from the live box.
+function M.edges()
+    if not Arena then return slide.edgeX, slide.edgeY end
+    return slide.edgeX + (Arena.currentwidth - 276) / 2, slide.edgeY + (Arena.currentheight - 144) / 2
+end
 
 function M.step(x, y, vx, vy, ix, iy, dt)
     local speed = math.sqrt(vx * vx + vy * vy)
@@ -19,10 +27,11 @@ function M.step(x, y, vx, vy, ix, iy, dt)
     speed = math.max(slide.min, math.min(slide.max, speed))
     vx, vy = math.cos(heading) * speed, math.sin(heading) * speed
     x, y = x + vx * dt, y + vy * dt
-    if x > slide.edgeX then x, vx = 2 * slide.edgeX - x, -math.abs(vx)
-    elseif x < -slide.edgeX then x, vx = -2 * slide.edgeX - x, math.abs(vx) end
-    if y > slide.edgeY then y, vy = 2 * slide.edgeY - y, -math.abs(vy)
-    elseif y < -slide.edgeY then y, vy = -2 * slide.edgeY - y, math.abs(vy) end
+    local edgeX, edgeY = M.edges()
+    if x > edgeX then x, vx = 2 * edgeX - x, -math.abs(vx)
+    elseif x < -edgeX then x, vx = -2 * edgeX - x, math.abs(vx) end
+    if y > edgeY then y, vy = 2 * edgeY - y, -math.abs(vy)
+    elseif y < -edgeY then y, vy = -2 * edgeY - y, math.abs(vy) end
     return x, y, vx, vy
 end
 
@@ -34,6 +43,8 @@ end
 
 -- A sliding heart. The owner takes the arrows away from the engine while it
 -- slides (Player.SetControlOverride) and calls update every frame.
+-- trailArt is optional: by default the slide leaves pale sparks, which never
+-- read as fire or as a hazard.
 function M.new(trailArt)
     local self = {vx = 0, vy = 0}
     local trail, trailIn = {}, 0
@@ -54,9 +65,14 @@ function M.new(trailArt)
         trailIn = trailIn - dt
         if trailIn <= 0 then
             trailIn = 0.05
-            local mark = CreateSprite(trailArt, "ArenaClipped")
+            local mark = CreateSprite(trailArt or "px", "ArenaClipped")
             mark.MoveToAbs(Player.absx, Player.absy)
-            mark.Scale(0.45, 0.45)
+            if trailArt then
+                mark.Scale(0.45, 0.45)
+            else
+                mark.Scale(3, 3)
+                mark.color32 = {255, 244, 226}
+            end
             mark.alpha = 0.55
             trail[#trail + 1] = {sprite = mark, age = 0}
         end

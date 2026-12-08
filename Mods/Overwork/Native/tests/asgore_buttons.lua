@@ -71,7 +71,8 @@ function Update()
         return
     end
     if step == 0 then
-        assert(page == 4 and Time.frameCount < 550, "manually advancing the four opening captions failed")
+        -- Four narration lines over the intro theme, then Asgore's four.
+        assert(page == 8 and Time.frameCount < 800, "manually advancing the eight opening captions failed")
         assert(UI.actbtn.alpha == 0 and UI.mercybtn == nil and UI.hatebtn.absx == mercyX)
         assert(UI.itembtn.absx == 265 and UI.hatebtn.alpha == 1)
         assert(not pcall(SetAction, "MERCY"))

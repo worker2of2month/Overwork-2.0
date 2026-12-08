@@ -327,7 +327,8 @@ struct SceneResult {
 bool finishedAsgore(lua_State* L,const Options& opt) {
     if(!opt.encounter || !encounterDone(L) || opt.mod.filename()!="Overwork") return false;
     const auto name=opt.script.filename();
-    if(name!="Encounter Asgore.lua" && name!="Phase 2 - Six Roots.lua" && name!="Phase 2 - Ending.lua") return false;
+    if(name!="Encounter Asgore.lua" && name!="Phase 2 - Six Roots.lua" && name!="Phase 2 - Ending.lua" &&
+       name!="Phase 2 - Final Attack.lua") return false;
     if(!fs::equivalent(opt.script,opt.mod/"Lua/Encounters"/name)) return false;
     lua_getglobal(L,"phaseTwoRuinsReady");
     const bool ready=lua_isboolean(L,-1) && lua_toboolean(L,-1);
@@ -650,6 +651,7 @@ int application(int argc, char** argv) {
                                                                scene.script.filename()=="Phase 3.5 - Ascended.lua");
             const auto scriptName=scene.script.filename();
             const bool isolatedPreview=scene.debugBattle && (scriptName=="Phase 2 - Ending.lua" || scriptName=="Phase 2 - Six Roots.lua" ||
+                                                           scriptName=="Phase 2 - Final Attack.lua" ||
                                                            scriptName=="Phase 3 - Barrier Preview.lua");
             auto restoreGlobals=menu && (practiceEpilogue || scene.previewingAudience() || isolatedPreview || practiceAtBarrier)?suspendRealGlobals():std::function<void()>{};
             int lastFrames=0;

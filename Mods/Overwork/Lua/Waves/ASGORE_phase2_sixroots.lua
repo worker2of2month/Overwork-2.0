@@ -3,19 +3,21 @@ local firstPhaseDamage = require "AsgoreDamage"
 local path = "asgore_phase2/"
 local pattern = Encounter.phaseTwoFinalDefense and "finale" or Encounter.phaseTwoPattern or "roots"
 local repeatedDuet = Encounter.phaseTwoRepeat and pattern
+-- Root magic (Libraries/AsgoreMagic.lua). Breach widens the openings of the
+-- helpers below and of DuetKit, and halves root damage in strike. Chain Break
+-- absorbs the wave's first two hits: each clears the projectiles within
+-- chainRadius of the heart and shields it for a moment. Rime slows the
+-- attack clock (tempo); the Encounter keeps fire from catching.
 local spell = Encounter.phaseTwoSpell
-local breach, anchor = spell == "breach", spell == "anchor"
-local chainCharges = spell == "chain" and 3 or 0
+local breach = spell == "breach"
+local chainCharges, chainRadius = spell == "chain" and 2 or 0, 60
 local shieldUntil = -1
-local scorch = spell == "scorch"
-local rootsClearedUntil = -1
 local taunted, stagger = Encounter.asgoreTauntedWave, Encounter.phaseTwoStagger
 local objects, clock, nextCue = {}, 0, 0
 local pi = math.pi
 local seedArt = {path.."strikes/seed0", path.."strikes/seed1", path.."strikes/seed2"}
 local fireFrames = {path.."strikes/ember0", path.."strikes/ember1", path.."strikes/ember2"}
 local gold, pale = {245, 196, 105}, {178, 248, 201}
-local round = Encounter.phaseTwoRound
 local extraSpearWarning = taunted and 0.40 or 0
 local maxTier = Encounter.campaignMaxTier or 5
 local difficulty = Encounter.campaignDifficulty or 3
@@ -26,19 +28,31 @@ local balance = ({
     {hedgeSpeed = 0.90, extraGap = 18, damageScale = 0.80},
     {hedgeSpeed = 1.00, extraGap = 0,  damageScale = 1.15}
 })[difficulty]
--- The duets harden every three rounds on Normal and Hard; Hard starts a tier up,
--- as in the first phase. Easy keeps a tier for four rounds.
-local function roundTier(r)
-    if difficulty == 1 then return math.ceil(r / 4) end
-    if difficulty == 2 then return 1 + math.floor(r / 3) end
-    return 1 + math.ceil(r / 3)
+local withSouls = Encounter.phaseTwoSoulsActive == true
+-- The duet's place in its deck: 2.0 is a short tutorial of six duets, 2.5 the
+-- fight of sixteen (see prepareSecondTurn in Encounters/Encounter Asgore.lua).
+local position = Encounter.phaseTwoDuetIndex or 1
+-- 2.0 teaches at a low tier; 2.5 ramps up duet by duet.
+-- 2.5 hardens across its sixteen duets (capped by the campaign's max tier).
+local fightTiers = {
+    {1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
+    {2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4},
+    {3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5}
+}
+local function duetTier()
+    if withSouls then return fightTiers[difficulty][math.min(16, position)] end
+    return difficulty == 3 and 2 or 1
 end
-local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, round and roundTier(round) or Encounter.attackTier or 1)
-local reprise = (round or 1) > 10
+local tier = Encounter.phaseTwoFinalDefense and maxTier or math.min(maxTier, duetTier())
+local reprise = withSouls
+-- The old finale also plays as an ordinary 2.5 duet, concord.
+local finaleLike = pattern == "finale" or pattern == "concord"
 -- Phase 2.5 runs its attack clock slower. Warnings, flights and gaps stretch
 -- together, so each duet keeps its shape at a calmer speed. The actors'
--- gestures are told in real seconds.
-local tempo = Encounter.phaseTwoSoulsActive == true and 0.85 or 1
+-- gestures are told in real seconds. Rime slows the clock by another 15 %;
+-- what runs on real time (the green shield's spears, Libraries/BlueTrident.lua,
+-- the heart itself) keeps its pace.
+local tempo = (Encounter.phaseTwoSoulsActive == true and 0.85 or 1) * (spell == "rime" and 0.85 or 1)
 
 local function hint(key)
     Encounter.Call("PhaseTwoSignal", key)
@@ -55,6 +69,60 @@ local function place(image, x, y, delay, duration, motion, danger, layer)
     p.sprite.alpha = 0.52
     objects[#objects + 1] = o
     return o
+end
+
+-- Previews, ghost walls, the live pop and warning signs (Libraries/AttackLook.lua).
+local attackLook = require "AttackLook"
+local look = attackLook.new()
+-- Warning signs at the point an attack enters the box, one per spot (within
+-- 24 px), DuetKit's and the duets' own included. Each entry is a sign sprite
+-- on its wave object (host); own marks a sign of ours and single() a
+-- telegraph that is nothing but its sign: either may be stretched to cover a
+-- later attack at the same spot. moving: the sprite's own place in the box
+-- counts (DuetKit's telegraphs follow the box and may move).
+local signs = {}
+-- When a sign wanted at x, y from delay to delay + life (wave seconds from now)
+-- may start: nil if a sign there already covers it (one of ours is stretched
+-- to), else delay or the end of a sign there that covers only its start.
+local function signFree(x, y, life, delay)
+    delay = delay or 0
+    local from, to = clock + delay, clock + delay + life
+    local free = delay
+    for i = #signs, 1, -1 do
+        local s = signs[i]
+        local h = s.host
+        if not s.sprite.isactive or not h.p.isactive or h.start + h.duration <= clock then
+            table.remove(signs, i)
+        else
+            local sx, sy = s.x, s.y
+            if s.moving then sx, sy = s.sprite.x, s.sprite.y end
+            local a, b = h.start, h.start + h.duration
+            if math.abs(sx - x) < 24 and math.abs(sy - y) < 24 and a <= from + 0.05 and b >= from - 0.05 then
+                if b >= to - 0.05 then return nil end
+                if s.own or (s.single and s.single()) then h.duration = to - a; return nil end
+                free = math.max(free, b - clock)
+            end
+        end
+    end
+    return free
+end
+local function noteSign(sprite, x, y, host, own, moving, single)
+    signs[#signs + 1] = {sprite = sprite, x = x, y = y, host = host, own = own, moving = moving, single = single}
+end
+-- The sign hangs on an empty wave object, which the route bots skip.
+local function sign(x, y, life, delay)
+    delay = delay or 0
+    if not life or life <= 0 then return end
+    local free = signFree(x, y, life, delay)
+    if not free or delay + life - free < 0.1 then return end
+    local host = place("empty", x, y, free, delay + life - free, function(o, t)
+        if o.mark.isactive then o.mark.alpha = attackLook.signAlpha(t) end
+    end)
+    host.previewAlpha, host.liveAlpha = 0, 0
+    host.p.sprite.alpha = 0
+    host.mark = look.sign(host.p.sprite, 0, 0, free > 0)
+    noteSign(host.mark, x, y, host, true)
+    return host
 end
 
 local function clear(keepMemory)
@@ -154,14 +222,21 @@ end
 
 local function spears(lanes, horizontal, dir, delay)
     local style = horizontal and (dir > 0 and "thrustRight" or "thrustLeft") or "drive"
-    local pace = pattern == "finale" and 1.42 or 1
+    local pace = finaleLike and 1.42 or 1
     delay = spearWindup(delay, style)
+    local aim, near = horizontal and Player.y or Player.x, nil
     for i, lane in ipairs(lanes) do
         line(lane, horizontal, delay)
         local x, y = horizontal and -dir * 149 or lane, horizontal and lane or 86
         local o = shot("strikes/lance", x, y, horizontal and dir * 300 * pace or 0,
                        horizontal and 0 or -248 * pace, delay, (horizontal and 1.10 or 0.80) / pace, "trident")
         o.p.sprite.rotation = horizontal and (dir > 0 and 270 or 90) or 180
+        if not near or math.abs(lane - aim) < math.abs(near - aim) then near = lane end
+    end
+    -- The lances fly in from off the box: a sign where the one nearest the heart enters.
+    if near then
+        if horizontal then sign(-dir * 126, clamp(near, -58, 58), delay)
+        else sign(clamp(near, -130, 130), 58, delay) end
     end
     Audio.PlaySound("Warning_2", 0.31)
 end
@@ -191,6 +266,14 @@ local function diagonal(dir)
             spearBeat(clock+delay, "release", style)
         end
     end
+    -- The lance flies in from off the box: a sign where the first one enters.
+    local ex = -126 * dir
+    local ey = intercept + ex * slope
+    if math.abs(ey) > 58 then
+        ey = ey > 0 and 58 or -58
+        ex = clamp((ey - intercept) / slope, -126, 126)
+    end
+    sign(ex, ey, warning)
     Audio.PlaySound("Warning_2", 0.31)
 end
 
@@ -248,7 +331,7 @@ local function hedgeRow(dir, gap, delay, vertical, drift)
     -- A sliding heart cannot stop in the opening, so it gets a wider one.
     if soulColor() == "orange" then opening = opening + 10 end
     local speed = (143 + 6 * (tier - 1)) * balance.hedgeSpeed
-    if pattern == "finale" then speed = speed * 1.40 end
+    if finaleLike then speed = speed * 1.40 end
     local edge = vertical and 68 or 134
     local limit = (vertical and 142 or 76) + math.abs(drift or 0)
     for side = -1, 1, 2 do
@@ -367,7 +450,7 @@ local function saveMark(life)
     local x, y = clamp(Player.x, -128, 128), clamp(Player.y, -63, 63)
     local o = place(path.."memory", x, y, 0, life)
     o.p.sprite.Scale(1.6, 1.6)
-    o.p.sprite.color32 = anchor and pale or gold
+    o.p.sprite.color32 = gold
     o.pulse, o.memory = true, true
     Audio.PlaySound("blink", 0.33)
     return {x = x, y = y}
@@ -387,12 +470,6 @@ end
 
 local function recall()
     clear(false)
-    if anchor then
-        shieldUntil = clock + 2
-        hint("anchored")
-        Audio.PlaySound("dang", 0.42)
-        return
-    end
     if Player.x == 0 and Player.y == 0 then return end
 
     recallCover = CreateSprite("px", "Default")
@@ -552,6 +629,8 @@ local function plant(x, hold)
     line(x, false, delay)
     local o = shot("strikes/lance", x, 88, 0, -235, delay, 0.58, "trident")
     o.p.sprite.rotation = 180
+    -- The lance drives in from above the box.
+    sign(clamp(x, -130, 130), 58, delay)
     wait(delay + 0.58)
     local stake = place(path.."strikes/planted", x, -71, 0, hold)
     stake.p.sprite.SetPivot(0.5, 0)
@@ -724,16 +803,17 @@ local function hangingFire(lanes)
     wait(0.63)
 end
 
-local withSouls = Encounter.phaseTwoSoulsActive == true
 local attacks = withSouls and require("PhaseTwoDuets") or require("PhaseTwoOpening")
 -- Recovery after a hit stays close to the first phase's, so a careless
--- dodge through a crowded duet costs more than one hit.
-local damage = {trident = 18, root = 12, recovery = 0.65}
-if Encounter.phaseTwoFinalDefense or not withSouls then
-    damage = {trident = 18, root = 16, recovery = 0.48}
-end
+-- dodge through a crowded duet costs more than one hit. The fight in 2.5
+-- hurts as much as the tutorial in 2.0, never less.
+local damage = {trident = 18, root = 16, recovery = 0.48}
+-- The tutorial hurts a quarter less.
+if not withSouls then damage = {trident = 14, root = 12, recovery = 0.48} end
 local moves = {
     maxTier = maxTier,
+    -- The duet's own tier (lower in the tutorial than the campaign's maximum).
+    tier = tier,
     difficulty = difficulty,
     extraSpearWarning = extraSpearWarning,
     place = place, cue = cue, hint = hint, wait = wait, clamp = clamp, root = rootLines, spears = spears, plant = plant,
@@ -742,18 +822,18 @@ local moves = {
     ring = ring, halo = halo, hedge = hedge, hedgeRow = hedgeRow, bloom = pattern == "bloom" and fireBloom or bloom, returning = returning, bud = bud,
     mark = saveMark, recall = recall, footprint = footprint, retrace = retrace, vents = vents, fire = hangingFire,
     scythe = scythe, weave = weave, tunnel = tunnel, surface = surface, breach = breach, emberFan = emberFan,
-    swing = swing, tempo = tempo
+    swing = swing, tempo = tempo,
+    -- sign(x, y, life, delay): the warning sign where an attack enters the
+    -- box, for its lead; signFree / noteSign keep one sign per spot (DuetKit's too).
+    sign = sign, signFree = signFree, noteSign = noteSign
 }
 local kingFirst = Encounter.phaseTwoTarget == "flower"
 local secondLap = Encounter.phaseTwoRepeat
--- Phase 2.0 lends the heart one SOUL in most duets of its first lap, at the
--- point the duet marks with a.soulLesson. Phase 2.5 then combines them.
-local openingSouls = {
-    [2] = {"ring", "bravery"}, [4] = {"hedge", "perseverance"}, [5] = {"switchback", "patience"},
-    [6] = {"bloom", "justice"}, [8] = {"iris", "blue"}, [9] = {"volley", "kindness"}
-}
-local openingSoul = not withSouls and round and openingSouls[round]
-if openingSoul and openingSoul[1] ~= pattern then openingSoul = nil end
+-- The 2.0 tutorial lends the heart one SOUL in each lesson duet, at the point
+-- the duet marks with a.soulLesson; volley follows its green SOUL with the
+-- yellow one (a.secondLesson). Phase 2.5 then combines them.
+local openingSouls = {ring = "bravery", hedge = "perseverance", switchback = "patience", iris = "blue", volley = "kindness"}
+local openingSoul = not withSouls and openingSouls[pattern] and {pattern, openingSouls[pattern]}
 local souls = (withSouls or (openingSoul and openingSoul[2] ~= "blue"))
               and require("PhaseTwoSoulBeats").new(moves)
 local blueAttack
@@ -799,9 +879,31 @@ function moves.blueTrident(introductory)
         moves.explain("blue")
         Player.sprite.color = tint
     end
-    -- The first lap of phase 2.5's deck plays it slower; a second lap repeats it at full pace.
-    local gentle = withSouls and (Encounter.phaseTwoSoulLap or 1) == 1
+    -- Easy and Normal play it slower; Hard at full pace.
+    local gentle = withSouls and difficulty < 3
     blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory, extraSpearWarning, gentle)
+    while not blueAttack.update() do wait(0) end
+    blueAttack.clear()
+    blueAttack = nil
+    Encounter.Call("PhaseTwoSoulCue", "clear")
+end
+
+-- The blue SOUL's platformer (Libraries/BlueVines.lua): options.script lays
+-- out the vines, roots, strikes and flips, options.length ends it (wave seconds).
+function moves.bluePlatforms(options)
+    if souls then souls.cleanup() end
+    clear(false)
+    cue("duet", 1.0)
+    Encounter.Call("PhaseTwoSoulCue", "blue")
+    if lessons.pending("blue") then
+        local tint = Player.sprite.color
+        Player.sprite.color = {0, 0, 1}
+        moves.explain("blue")
+        Player.sprite.color = tint
+    end
+    options = options or {}
+    options.tempo = tempo
+    blueAttack = require("BlueVines").start(options)
     while not blueAttack.update() do wait(0) end
     blueAttack.clear()
     blueAttack = nil
@@ -812,6 +914,8 @@ if openingSoul and openingSoul[2] == "blue" then
     moves.soulLesson = function() moves.blueTrident(true) end
 elseif openingSoul then
     moves.soulLesson = function() moves.soul(openingSoul[2], true) end
+    -- A lesson duet may teach a second SOUL right after the first.
+    moves.secondLesson = function(id) moves.soul(id, true) end
 end
 
 local attack = coroutine.create(function()
@@ -820,7 +924,7 @@ local attack = coroutine.create(function()
     wait(stagger and 0.90 or 0.48)
     if stagger then hint(pattern) end
     if Encounter.phaseTwoFinalDefense then
-        require("PhaseTwoFinale")(moves, kingFirst)
+        require("PhaseTwoMedley")(moves, kingFirst)
     else
         attacks[pattern](moves, kingFirst, secondLap)
     end
@@ -878,20 +982,28 @@ function Update()
             o.p.Remove()
             table.remove(objects, i)
         elseif t >= 0 then
+            look.see(o)
             if not o.live then
                 o.live = true
                 if o.liveArt then o.p.sprite.Set(o.liveArt) end
                 if o.danger then o.p.SetVar("danger", o.danger) end
                 o.p.sprite.alpha = o.liveAlpha or 1
+                -- The preview's outline goes and a copy pops: it hurts from now on.
+                look.live(o)
             end
             if o.motion then o.motion(o, t) end
             if o.pulse then o.p.sprite.alpha = 0.50 + 0.40 * math.abs(math.sin(t * 9)) end
+            look.shine(o, clock)
         else
+            look.see(o)
             if o.previewMotion then o.previewMotion(o) end
+            -- A steady outlined copy that brightens as the strike comes (Libraries/AttackLook.lua).
             o.p.sprite.alpha = (o.previewAt and clock < o.previewAt) and 0 or
-                (o.previewAlpha or (0.41 + 0.23 * math.abs(math.sin(t * 9))))
+                (o.previewAlpha or attackLook.previewAlpha(t))
+            look.preview(o)
         end
     end
+    look.update(Time.dt)
 end
 
 local function strike(danger)
@@ -920,32 +1032,31 @@ function OnHit(projectile)
     local stroke = projectile.GetVar("barrierStroke")
     if (stroke == "still" and not Player.isMoving) or (stroke == "move" and Player.isMoving) then return end
     if souls and souls.protects(projectile) then return end
-    if danger == "fire" and spell == "rime" then return end
-    if danger == "root" and clock < rootsClearedUntil then return end
-    if danger == "root" and scorch then
-        rootsClearedUntil=clock+0.45
-        if blueAttack then blueAttack.scorch(Player.x,Player.y,64) end
-        for i=#objects,1,-1 do
-            local o=objects[i]
-            if o.danger=="root" and (o.p==projectile or
-                (o.p.x-Player.x)^2+(o.p.y-Player.y)^2<=64^2) then
-                o.p.Remove()
-                table.remove(objects,i)
-            end
-        end
-        for i=0,5 do
-            local angle=i*pi/3
-            local ash=place(fireFrames[1],Player.x,Player.y,0,0.22,linear)
-            ash.vx,ash.vy=125*math.cos(angle),125*math.sin(angle)
-        end
-        Audio.PlaySound("blink",0.42)
-        return
-    end
     if chainCharges > 0 then
         chainCharges = chainCharges - 1
         shieldUntil = clock + 0.75
-        clear(true)
-        if blueAttack then blueAttack.disperse() end
+        -- Only the hazards round the heart break; the rest of the attack goes on.
+        for i = #objects, 1, -1 do
+            local o = objects[i]
+            if o.danger and not o.memory and o.p.isactive and (o.p == projectile or
+               (o.p.x - Player.x)^2 + (o.p.y - Player.y)^2 <= chainRadius^2) then
+                o.p.Remove()
+                table.remove(objects, i)
+            end
+        end
+        if blueAttack then
+            -- The trident that struck is disarmed; roots and seeds break nearby.
+            if danger == "trident" then blueAttack.disperse()
+            else blueAttack.scorch(Player.x, Player.y, chainRadius) end
+        end
+        -- Sparks run out to the edge of the cleared circle.
+        for i = 0, 7 do
+            local angle = i * pi / 4
+            local spark = place("px", Player.x, Player.y, 0, 0.20, linear)
+            spark.vx, spark.vy = chainRadius / 0.20 * math.cos(angle), chainRadius / 0.20 * math.sin(angle)
+            spark.p.sprite.Scale(3, 3)
+            spark.liveAlpha = 0.85
+        end
         hint("chain")
         Audio.PlaySound("dang", 0.55)
         return

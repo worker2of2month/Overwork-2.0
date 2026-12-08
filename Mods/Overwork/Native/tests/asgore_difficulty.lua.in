@@ -25,7 +25,16 @@ local previous, age, lastWave, observedHits = nil, 0, nil, nil
 local opening, exhausted, finale, newStrikes = 0, 0, 0, 0
 local missed = checkpointRun == "resume"
 local sawOutro, sawPeak, phaseTwoProbe = false, false, 0
-local row, previousX, observedSpeed
+local row, rowFrame, rowLanes, previousX, observedSpeed
+local haloFrame, haloSeeds, haloGap
+-- Stage 1 plays the tutorial's hedge (third of six, struck at the king), which
+-- teaches at tier 1 (tier 2 on Hard). Stage 2 plays phase 2.5's ring (14th of
+-- sixteen, struck at the king), which the tier ramp has brought to the
+-- setting's cap: its first halo of seeds opens 2 * (45 - 3 * (tier - 1)) degrees.
+local stages = {
+    {pattern = "hedge", index = 3, souls = false, tier = @attackLevel@ == 3 and 2 or 1},
+    {pattern = "ring", index = 14, souls = true, tier = cap}
+}
 -- Phase 2.5 runs its attack clock at 0.85, so its thorns cross slower in real
 -- time. The wave reads the SOULs once, when it starts.
 local waveTempo = 1
@@ -64,22 +73,31 @@ local function checkHedgeSpeed(state)
     if state == "ACTIONSELECT" then
         if phaseTwoProbe > 0 then
             if phaseTwoProbe == 1 then
-                -- Two furnace curtains, one petal fan, and one bank of bouncing coals.
-                -- Libraries/Telegraphs.lua shows the full warnings on every difficulty.
-                local assisted = true
+                -- The tutorial's furnace curtains, petal fans and bouncing coals
+                -- follow the setting, however many of each the duet uses.
+                -- Libraries/Telegraphs.lua shows the full warnings on every difficulty:
+                -- one gold tooth beside the gold leading coal of each curtain bank,
+                -- a trailing third bank on Hard, two leaves per fan, and a
+                -- trajectory and a rebound mark for each coal.
                 local bank = math.ceil((cap + 2) / 2) + 1
-                local curtainBanks = @attackLevel@ == 3 and 6 or 4
-                assert(petals == ({2, 5, 9})[@attackLevel@], "incorrect number of petals in the opening fan")
-                assert(fan == (assisted and 2 or 0) and teeth == (assisted and curtainBanks or 0)
-                    and trajectories == (assisted and bank or 0) and bounces == bank
-                    and brightCoals == curtainBanks,
-                    ("difficulty %d: fan %d, teeth %d, paths %d, rebounds %d, bright coals %d"):format(
-                        @difficulty@, fan, teeth, trajectories, bounces, brightCoals))
+                local banksPerCurtain = @attackLevel@ == 3 and 3 or 2
+                assert(fan % 2 == 0 and petals == fan / 2 * ({2, 5, 9})[@attackLevel@]
+                    and teeth == brightCoals and teeth % banksPerCurtain == 0
+                    and trajectories == bounces and bounces % bank == 0,
+                    ("difficulty %d: fan %d, petals %d, teeth %d, paths %d, rebounds %d, bright coals %d"):format(
+                        @difficulty@, fan, petals, teeth, trajectories, bounces, brightCoals))
             end
             if @difficulty@ == 4 then assert(phaseTwoSoulsActive, "midpoint failed to unlock the six souls") end
-            local hedgePace = ({0.80, 0.90, 1})[@attackLevel@]
-            assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (cap-1)) * hedgePace * waveTempo) < 0.1,
-                   "wrong high-round hedge speed in stage " .. phaseTwoProbe .. ": " .. tostring(observedSpeed))
+            local tier = stages[phaseTwoProbe].tier
+            if phaseTwoProbe == 1 then
+                local hedgePace = ({0.80, 0.90, 1})[@attackLevel@]
+                assert(observedSpeed and math.abs(observedSpeed - (143 + 6 * (tier-1)) * hedgePace * waveTempo) < 0.1,
+                       "wrong hedge speed in stage 1: " .. tostring(observedSpeed))
+            else
+                local expected = 2 * (45 - 3 * (tier - 1))
+                assert(haloGap and math.abs(math.deg(haloGap) - expected) < 0.5,
+                       ("the ring's halo opened %s degrees, expected %d"):format(tostring(haloGap and math.deg(haloGap)), expected))
+            end
         end
         if phaseTwoProbe == 2 then
             if @difficulty@ == 4 then
@@ -96,10 +114,13 @@ local function checkHedgeSpeed(state)
             return
         end
         phaseTwoProbe = phaseTwoProbe + 1
-        row, previousX, observedSpeed, lastWave = nil, nil, nil, nil
-        phaseTwoRound, phaseTwoPattern, phaseTwoTarget = 24, "hedge", "king"
-        phaseTwoSoulsActive, phaseTwoRepeat = phaseTwoProbe == 2, true
-        if @difficulty@ == 4 and phaseTwoProbe == 1 then phaseTwoHits = 15 end
+        row, rowFrame, rowLanes, previousX, observedSpeed, lastWave = nil, nil, nil, nil, nil, nil
+        local stage = stages[phaseTwoProbe]
+        phaseTwoDuetIndex, phaseTwoPattern, phaseTwoTarget = stage.index, stage.pattern, "king"
+        -- Only phase 2.5 plays its duets as reprises.
+        phaseTwoSoulsActive, phaseTwoRepeat = stage.souls, stage.souls
+        -- The sixth hit unlocks the SOULs once this defense ends.
+        if @difficulty@ == 4 and phaseTwoProbe == 1 then phaseTwoHits = 6 end
         nextwaves = {"ASGORE_phase2_sixroots"}
         State("DEFENDING")
     elseif state == "DEFENDING" then
@@ -116,12 +137,17 @@ local function checkHedgeSpeed(state)
                     newWarnings[#newWarnings + 1] = p
                 end
                 if phaseTwoProbe == 1 and image == "asgore_phase2/strikes/seed0" then petals = petals + 1 end
-                if not row and image == "asgore_phase2/strikes/briar2" and math.abs(x) == 134 then
-                    local center = phaseTwoProbe == 1 and 26 or -26
-                    local extraGap = ({27, 18, 0})[@attackLevel@]
-                    assert(math.abs(y - center) == 21 - (cap - 1) + extraGap,
-                           "wrong opening between the moving thorns in stage " .. phaseTwoProbe)
-                    row = p
+                -- The ring's first halo: every seed is spawned on one frame.
+                if phaseTwoProbe == 2 and image == "asgore_phase2/strikes/seed0" and not haloGap
+                   and (not haloFrame or haloFrame == Time.frameCount) then
+                    haloFrame, haloSeeds = Time.frameCount, haloSeeds or {}
+                    haloSeeds[#haloSeeds + 1] = {x, y}
+                end
+                -- The tutorial hedge's first sideways row of thorns, all spawned on one frame.
+                if phaseTwoProbe == 1 and image == "asgore_phase2/strikes/briar2" and math.abs(x) == 134
+                   and (not rowFrame or rowFrame == Time.frameCount) and not row then
+                    rowFrame, rowLanes = Time.frameCount, rowLanes or {}
+                    rowLanes[#rowLanes + 1] = {y = y, p = p}
                 end
                 return p
             end
@@ -140,6 +166,33 @@ local function checkHedgeSpeed(state)
             end
         end
         newWarnings = {}
+        if rowLanes and not row and Time.frameCount > rowFrame then
+            -- The thorns stand 9 px apart; the widest step is the opening,
+            -- wherever the duet centres it.
+            table.sort(rowLanes, function(a, b) return a.y < b.y end)
+            local widest = 0
+            for i = 2, #rowLanes do widest = math.max(widest, rowLanes[i].y - rowLanes[i - 1].y) end
+            local extraGap = ({27, 18, 0})[@attackLevel@]
+            local tier = stages[phaseTwoProbe].tier
+            assert(widest == 2 * (21 - (tier - 1) + extraGap),
+                   ("wrong opening between the moving thorns in stage %d: %s"):format(phaseTwoProbe, widest))
+            row = rowLanes[1].p
+        end
+        if haloSeeds and not haloGap and Time.frameCount > haloFrame then
+            -- Recover the circle from three well-separated seeds, then take the
+            -- widest free arc, including the wrap across -pi/pi.
+            assert(#haloSeeds >= 6, "no halo of seeds in the ring")
+            local a, b, c = haloSeeds[1], haloSeeds[1 + math.floor(#haloSeeds / 3)], haloSeeds[1 + math.floor(2 * #haloSeeds / 3)]
+            local bx, by, cx, cy = b[1] - a[1], b[2] - a[2], c[1] - a[1], c[2] - a[2]
+            local det = 2 * (bx * cy - by * cx)
+            local u, v = bx * bx + by * by, cx * cx + cy * cy
+            local ox, oy = a[1] + (u * cy - v * by) / det, a[2] + (bx * v - cx * u) / det
+            local angles = {}
+            for _, seed in ipairs(haloSeeds) do angles[#angles + 1] = math.atan(seed[2] - oy, seed[1] - ox) end
+            table.sort(angles)
+            haloGap = 2 * math.pi + angles[1] - angles[#angles]
+            for i = 2, #angles do haloGap = math.max(haloGap, angles[i] - angles[i - 1]) end
+        end
         if row and row.isactive and row.GetVar("danger") and not observedSpeed then
             if previousX and math.abs(row.x - previousX) > 0.01 then
                 observedSpeed = math.abs(row.x - previousX) / Time.dt
@@ -147,6 +200,14 @@ local function checkHedgeSpeed(state)
             previousX = row.x
         end
     end
+end
+
+local transition = EnteringState
+function EnteringState(newState, oldState)
+    -- The driver mashes Confirm through the phase-two cinematic. Drop the
+    -- press on the frame the menu opens, or it would start the attack meter.
+    if newState == "ACTIONSELECT" and enemies[1].phaseTwoActive then rawset(Input, "Confirm", 0) end
+    return transition(newState, oldState)
 end
 
 function Update()
@@ -158,11 +219,9 @@ function Update()
     previous = state
     rawset(Input, "Confirm", 0)
     rawset(Input, "Cancel", 0)
+    -- The duet names the actor, so phase two never shows the target selector.
+    assert(not (state == "ENEMYSELECT" and monster.phaseTwoActive), "FIGHT opened target selection in phase two")
     if phaseTwoProbe > 0 then checkHedgeSpeed(state); return end
-    if state == "ENEMYSELECT" and monster.phaseTwoActive then
-        rawset(Input, "Cancel", 1)
-        return
-    end
     if state == "ACTIONSELECT" and monster.phaseTwoActive then
         local expectedStrikes = checkpointRun == "resume" and last - boundary or last
         assert(sawOutro and sawPeak and newStrikes == expectedStrikes)

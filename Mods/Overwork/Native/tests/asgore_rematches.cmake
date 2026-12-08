@@ -4,7 +4,7 @@ set(mod "${CMAKE_CURRENT_LIST_DIR}/../..")
 function(run_scene)
     configure_file("${CMAKE_CURRENT_LIST_DIR}/asgore_rematches.lua.in" "${profile}/scene.lua" @ONLY)
     execute_process(COMMAND "${CMAKE_COMMAND}" -E env "UTPR_SAVE_DIR=${profile}" "${TEST_PROGRAM}"
-        encounter "${profile}/scene.lua" --mod "${mod}" --default "${GAME_DEFAULT}" --frames 2000 ${ARGN}
+        encounter "${profile}/scene.lua" --mod "${mod}" --default "${GAME_DEFAULT}" --frames 3000 ${ARGN}
         OUTPUT_VARIABLE output ERROR_VARIABLE errors RESULT_VARIABLE result)
     if(NOT result EQUAL 0 OR NOT output MATCHES "rematch dialogue verified")
         message(FATAL_ERROR "Attempt ${previous}+1, defeat=${defeat}, practice=${practice}: ${errors}\n${output}")

@@ -1,15 +1,15 @@
 local pages = {
     ru = {
-        "Один удар.[w:8] Пора гасить лампы.",
+        "В этот час я обычно гасил лампы.",
         "Я всегда оставлял свет у двери.\nДаже когда дети уже спали.",
         'Сын подшучивал надо мной.\n"Папа, мы ведь уже все дома!"',
-        "Я ждал, что кто-нибудь ещё придёт.\nА второй удар всё не звучал."
+        "Я ждал, что кто-нибудь ещё придёт.\nНо больше никто не пришёл."
     },
     en = {
-        "One bell.[w:8] Time to put out the lamps.",
+        "This was when I put out the lamps.",
         "I always left a light by the door.\nEven after the children fell asleep.",
         "My son used to tease me.\n\"Dad, we're all home already!\"",
-        "I waited for someone else to come home.\nThat second bell never rang."
+        "I waited for someone else to come home.\nNo one else ever did."
     }
 }
 

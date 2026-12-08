@@ -52,6 +52,8 @@ function Update()
     update()
     local state = GetCurrentState()
     rawset(Input, "Confirm", 0)
+    -- The opening is covered by asgore_music and asgore_buttons.
+    rawset(Input, "Menu", state == "ASGOREINTRO" and 1 or 0)
     if state == "ACTIONSELECT" and asgoreHead.spritename == bowed then
         enemies[1].def = 0  -- A confirmed strike would otherwise damage Asgore.
         State("ATTACKING")
