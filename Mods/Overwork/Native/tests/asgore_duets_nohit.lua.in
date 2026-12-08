@@ -6,7 +6,8 @@ local routes = (function()
 end)()
 -- Replays test dodging only; Chara's first-time SOUL explanations would pause them.
 require("SoulLessons").skipAll()
-local order = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave","finale"}
+-- The deck's second lap repeats scythes with its trident at full pace.
+local order = {"echo","hedge","switchback","bloom","scythes","iris","volley","vents","fuse","roots","ring","afterimage","weave","finale","scythes"}
 local nativeEnd = EndWave
 local startingHP = Player.hp
 local index, leader, frame = 1, 1, 0
@@ -19,15 +20,16 @@ local function begin()
     local pattern = order[index]
     local target = leader == 1 and "king" or "flower"
     local round = pattern == "finale" and 25 or 15 + index
+    local lap = index > 14 and 2 or 1
     Encounter = {
         phaseTwoPattern=pattern, phaseTwoTarget=target, phaseTwoRound=round, phaseTwoRepeat=true, phaseTwoSoulsActive=true,
-        phaseTwoFinalDefense=pattern=="finale",
+        phaseTwoFinalDefense=pattern=="finale", phaseTwoSoulLap=lap,
         Call=function(event, args)
             if event == "ResolveAsgoreMagicHit" then return args[2] end
         end
     }
     for _, key in ipairs({"Left","Right","Up","Down","Confirm"}) do rawset(Input, key, 0) end
-    drive = routes.start(pattern, target, true, round)
+    drive = routes.start(pattern, target, true, lap)
     dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase2_sixroots.lua")
     update, cleanup, frame, done = Update, EndingWave, 0, false
     Update = run
@@ -47,14 +49,15 @@ run = function()
         assert(frame >= 32 * 60 and frame <= 40 * 60,
                ("final attack duration %.1f s outside its 32–40 second window"):format(frame / 60))
     else
-        assert(frame >= 19 * 60 and frame <= 29 * 60,
-               ("late duet duration %.1f s outside its 19–29 second window"):format(frame / 60))
+        -- The first lap's slower blue trident makes scythes the longest, about 29 s.
+        assert(frame >= 19 * 60 and frame <= 31 * 60,
+               ("late duet duration %.1f s outside its 19–31 second window"):format(frame / 60))
     end
     cleanup()
     leader = leader + 1
     if leader > 2 then index, leader = index + 1, 1 end
     if index <= #order then begin(); return end
-    print("verified 28 late duet routes without damage")
+    print("verified 30 late duet routes without damage")
     nativeEnd()
 end
 

@@ -327,7 +327,7 @@ local function watchSlide()
         assert(moved>0.01,"the orange SOUL stood still in "..phaseTwoPattern)
         local inside=function(x,y) return math.abs(x)<118 and math.abs(y)<52 end
         if inside(Player.x,Player.y) and inside(slideLast[1],slideLast[2]) then
-            assert(moved*60>=74 and moved*60<=141,("slide speed %.0f outside its range"):format(moved*60))
+            assert(moved*60>=99 and moved*60<=131,("slide speed %.0f outside its range"):format(moved*60))
         end
         -- A quarter turn takes about 21 frames; check before it reaches the ceiling.
         if round==2 and frames>=70 and not steered then

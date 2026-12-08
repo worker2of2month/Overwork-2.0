@@ -1,5 +1,5 @@
 -- Walk through Chara's training with ordinary menu input and confirm that it
--- teaches every lesson, explains each SOUL once and leaves nothing behind.
+-- teaches every lesson, leaves the SOULs to Asgore's phases and leaves nothing behind.
 SetAlMightyGlobal("Overwork.Training.Done", nil)
 local lessons = require("SoulLessons")
 lessons.forget()
@@ -46,13 +46,14 @@ local function verify()
     for i, lesson in ipairs(plan) do
         assert(played[i] == (lesson.wave or lesson.duet), ("lesson %d played %s"):format(i, tostring(played[i])))
     end
+    -- The SOULs belong to the battle: Chara still explains each of them there.
     for _, id in ipairs({"cyan", "orange", "purple", "green", "yellow", "blue"}) do
-        assert(not lessons.pending(id), "the training did not explain the " .. id .. " SOUL")
+        assert(lessons.pending(id), "the training spent the " .. id .. " SOUL's explanation")
     end
     assert(Inventory.ItemCount == #bag and Inventory.GetItem(1) == bag[1] and Inventory.GetItem(2) == bag[2],
            "the training changed the bag")
     assert(GetAlMightyGlobal("Overwork.Training.Done") == true)
-    print("training taught " .. #played .. " lessons and every SOUL")
+    print("training taught " .. #played .. " lessons and left the SOULs to the battle")
 end
 function State(name, ...)
     if name == "DONE" then verify() end

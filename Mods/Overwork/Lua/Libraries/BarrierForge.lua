@@ -44,7 +44,7 @@ return function(options)
     local lessons = require("SoulLessons")
     local objects, blades = {}, {}
     local time = 0
-    local mode, guard, rail, facing, jumpSpeed, gravity
+    local mode, guard, rail, facing, jumpSpeed, gravity, slamming
     local volley, beforeVolley, slider, lesson
     local dashEnd, dashReady, dashX, dashY, dashDefault, fireReady = 0, 0, 0, 0, -1, 0
     local oldColor = Player.sprite.color
@@ -383,13 +383,13 @@ return function(options)
         glow.start, glow.duration = time + lead, 0.25
         wait(lead)
         gravity = id
-        -- The heart is thrown toward its new floor and lands before the next strike.
-        jumpSpeed = -240
+        -- The heart is slammed onto its new floor and lands before the next strike.
+        jumpSpeed, slamming = -600, true
         Player.sprite.rotation = rule.turn
         forge.tell("floor", id)
         Audio.PlaySound("switch", 0.45)
         local fall = rule.ax ~= 0 and 258 or 126
-        wait((-240 + math.sqrt(240 * 240 + 4 * 270 * fall)) / 540 + 0.14)
+        wait((-600 + math.sqrt(600 * 600 + 4 * 270 * fall)) / 540 + 0.20)
     end
     function forge.hammerfall(count, floorsBy)
         forge.setMode("blue")
@@ -597,7 +597,14 @@ return function(options)
             if v <= -reach + 0.2 and Input[rule.jump] == 1 then jumpSpeed = 238 end
             jumpSpeed = jumpSpeed - 540 * dt
             v = clamp(v + jumpSpeed * dt, -reach, reach)
-            if v == -reach then jumpSpeed = math.max(0, jumpSpeed) end
+            if v == -reach then
+                jumpSpeed = math.max(0, jumpSpeed)
+                if slamming then
+                    slamming = false
+                    Audio.PlaySound("hammerhit", 0.30)
+                    Misc.ShakeScreen(10, 3, true)
+                end
+            end
             if across then
                 local dy = (held("Up") and 1 or 0) - (held("Down") and 1 or 0)
                 Player.MoveTo(v * rule.ax, clamp(Player.y + dy * Player.speed * dt, -63, 63), true)

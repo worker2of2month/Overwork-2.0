@@ -108,8 +108,15 @@ bool gameFullscreen() {
 void setGameFullscreen(bool enabled) {
     if (!IsWindowReady() || gameFullscreen() == enabled) return;
     ToggleBorderlessWindowed();
+    if (!enabled) return;
     // raylib raises borderless windows above ordinary desktop windows by default.
-    if (enabled) ClearWindowState(FLAG_WINDOW_TOPMOST);
+    ClearWindowState(FLAG_WINDOW_TOPMOST);
+    // Windows graphics drivers treat a borderless OpenGL window that exactly covers the
+    // monitor as exclusive fullscreen: Alt+Tab blinks black, notifications and the
+    // snipping overlay can't appear over the game, and screenshots come out black.
+    // One extra row below the screen keeps it an ordinary window; the taskbar still hides.
+    const int monitor = GetCurrentMonitor();
+    SetWindowSize(GetMonitorWidth(monitor), GetMonitorHeight(monitor) + 1);
 }
 
 void updateMasterVolume() {

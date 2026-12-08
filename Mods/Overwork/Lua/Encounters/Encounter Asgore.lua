@@ -544,6 +544,8 @@ local function prepareSecondTurn()
     local firstRound = phaseTwoSoulsActive and phaseTwoSoulStartRound or 1
     phaseTwoPattern = deck[(phaseTwoRound-firstRound) % #deck + 1]
     phaseTwoRepeat = phaseTwoSoulsActive or phaseTwoRound > #phaseTwoKeys
+    -- Phase 2.5's first pass through its deck plays some attacks slower.
+    phaseTwoSoulLap = phaseTwoSoulsActive and math.floor((phaseTwoRound-firstRound) / #deck) + 1 or nil
     -- If the player spends this turn on an item or lets the meter run out,
     -- alternate who leads. A confirmed swing overrides this for the next defense.
     phaseTwoTarget = phaseTwoRound % 2 == 1 and "king" or "flower"

@@ -16,7 +16,8 @@ function CreateProjectileAbs(name,...)
 end
 function Audio.PlaySound(name,...)
     if name=="dang" then deflections=deflections+1 end
-    if name=="hammerhit" then impacts=impacts+1 end
+    -- The slam onto a new floor shares the impact sound; count the blade's.
+    if name=="hammerhit" and spear and spear.y<200 then impacts=impacts+1 end
     if name=="eyeflash" then flashes, flashAt=flashes+1, frame end
     return sound(name,...)
 end

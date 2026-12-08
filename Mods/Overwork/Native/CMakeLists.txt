@@ -68,7 +68,8 @@ endif()
 
 add_executable(UTPRmaster src/main.cpp src/launcher.cpp src/asgore_checkpoint.cpp src/settings.cpp src/platform.cpp src/display.cpp src/files.cpp src/globals.cpp src/audio.cpp src/script.cpp src/png_image.cpp
     src/input.cpp src/input_win32.cpp src/battle.cpp src/overworld.cpp src/dialogue.cpp src/encounter.cpp src/inventory.cpp src/items.cpp
-    src/ui.cpp src/shop.cpp src/shaders.cpp src/masks.cpp src/death.cpp src/presence.cpp src/resource_path.cpp src/name_entry.cpp src/intro.cpp)
+    src/ui.cpp src/shop.cpp src/shaders.cpp src/masks.cpp src/death.cpp src/presence.cpp src/resource_path.cpp src/name_entry.cpp src/intro.cpp
+    src/screenshot.cpp src/clipboard_win32.cpp)
 target_compile_features(UTPRmaster PRIVATE cxx_std_17)
 target_include_directories(UTPRmaster PRIVATE "${raylib_SOURCE_DIR}/src/external/glfw/include")
 target_link_libraries(UTPRmaster PRIVATE lua53 raylib pugixml::pugixml discord_rpc png_static)
@@ -259,7 +260,7 @@ if(BUILD_TESTING)
     set_tests_properties(asgore_soul_lessons PROPERTIES PASS_REGULAR_EXPRESSION "Chara explained the orange and cyan SOULs once")
     add_test(NAME asgore_training COMMAND UTPRmaster encounter "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_training.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 40000)
-    set_tests_properties(asgore_training PROPERTIES PASS_REGULAR_EXPRESSION "training taught 10 lessons and every SOUL")
+    set_tests_properties(asgore_training PROPERTIES PASS_REGULAR_EXPRESSION "training taught 4 lessons and left the SOULs to the battle")
     add_test(NAME asgore_blue_dodge COMMAND UTPRmaster battle "${CMAKE_CURRENT_SOURCE_DIR}/tests/asgore_blue_dodge.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 4500)
     set_tests_properties(asgore_blue_dodge PROPERTIES PASS_REGULAR_EXPRESSION "verified the blue trident without a parry, dodges and both cleanups")
@@ -301,8 +302,8 @@ if(BUILD_TESTING)
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 3600)
     set_tests_properties(asgore_afterimage_orbit PROPERTIES PASS_REGULAR_EXPRESSION "orbit defeated by Afterimage")
     add_test(NAME asgore_duets_nohit COMMAND UTPRmaster battle "${CMAKE_CURRENT_BINARY_DIR}/asgore_duets_nohit.lua"
-        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 45000)
-    set_tests_properties(asgore_duets_nohit PROPERTIES PASS_REGULAR_EXPRESSION "verified 28 late duet routes without damage")
+        --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --frames 52000)
+    set_tests_properties(asgore_duets_nohit PROPERTIES PASS_REGULAR_EXPRESSION "verified 30 late duet routes without damage")
     add_test(NAME asgore_phase_two_nohit COMMAND UTPRmaster encounter "${CMAKE_CURRENT_BINARY_DIR}/asgore_phase_two_nohit.lua"
         --mod "${CMAKE_CURRENT_SOURCE_DIR}/.." --phase 2 --frames 60000)
     set_tests_properties(asgore_phase_two_nohit PROPERTIES PASS_REGULAR_EXPRESSION "30 hits and 30 defenses without taking damage")

@@ -799,7 +799,9 @@ function moves.blueTrident(introductory)
         moves.explain("blue")
         Player.sprite.color = tint
     end
-    blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory, extraSpearWarning)
+    -- The first lap of phase 2.5's deck plays it slower; a second lap repeats it at full pace.
+    local gentle = withSouls and (Encounter.phaseTwoSoulLap or 1) == 1
+    blueAttack = require("BlueTrident").startPhaseTwo(secondLap, introductory, extraSpearWarning, gentle)
     while not blueAttack.update() do wait(0) end
     blueAttack.clear()
     blueAttack = nil

@@ -147,6 +147,7 @@ local function startWave()
         Encounter = {
             phaseTwoPattern = cfg.pattern, phaseTwoTarget = cfg.target, phaseTwoRound = cfg.round,
             phaseTwoRepeat = cfg.reprise, phaseTwoSoulsActive = cfg.souls, phaseTwoFinalDefense = cfg.pattern == "finale",
+            phaseTwoSoulLap = cfg.lap,
             campaignDifficulty = cfg.difficulty, Call = call
         }
         dofile(UTPRModRoot .. "/Lua/Waves/ASGORE_phase2_sixroots.lua")

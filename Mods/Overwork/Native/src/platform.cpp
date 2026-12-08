@@ -10,6 +10,7 @@
 #include "shop.hpp"
 #include "travel.hpp"
 #include "text_render.hpp"
+#include "screenshot.hpp"
 #include <lua.hpp>
 #include <raylib.h>
 #include <rlgl.h>
@@ -36,6 +37,7 @@ void captureFrame() {
     }();
     static int frame = 0;
     if (frame++ % every) return;
+    rlDrawRenderBatchActive();
     Image image = LoadImageFromScreen();
     char name[32];
     std::snprintf(name, sizeof name, "/frame%05d.png", frame - 1);
@@ -307,7 +309,7 @@ void showScene(lua_State* L,const fs::path& mod,const fs::path& defaults,bool ba
     defaultSprites = defaults/"Sprites";
     BeginDrawing();
     if(deathScreenActive(L)) {
-        ClearBackground(BLACK);beginView();drawDeathScreen(L,drawSprite);endView(L);drawSettingsOverlay();EndDrawing();return;
+        ClearBackground(BLACK);beginView();drawDeathScreen(L,drawSprite);endView(L);screenshotOverlay(L);drawSettingsOverlay();EndDrawing();return;
     }
     bool offscreen=beginScreenShader(L);
     ClearBackground(BLACK);
@@ -331,6 +333,7 @@ void showScene(lua_State* L,const fs::path& mod,const fs::path& defaults,bool ba
         float alpha=sceneFadeOpacity(L);
         if(alpha>0) DrawRectangle(0,0,GetScreenWidth(),GetScreenHeight(),Fade(BLACK,alpha));
     }
+    screenshotOverlay(L);
     captureFrame();
     drawSettingsOverlay();
     EndDrawing();

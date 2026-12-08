@@ -12,6 +12,7 @@
 #include "settings.hpp"
 #include "profile.hpp"
 #include "presence.hpp"
+#include "screenshot.hpp"
 #include <cstdlib>
 #include "death.hpp"
 #include <lua.hpp>
@@ -588,6 +589,7 @@ int application(int argc, char** argv) {
                 SetConfigFlags(FLAG_WINDOW_HIDDEN);
             InitWindow(640,480,"UTPRmaster");
             if (!IsWindowReady()) throw std::runtime_error("cannot create game window");
+            installScreenshotKeys();
             SetTargetFPS(60);
             SetExitKey(KEY_NULL);
         }

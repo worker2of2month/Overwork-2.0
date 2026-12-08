@@ -7,6 +7,9 @@ local seedFrames = {flowerArt.."seed0", flowerArt.."seed1", flowerArt.."seed2"}
 require "GlobalAnimFunc"
 require "AdditionalMath"
 
+-- The first lap of phase 2.5's deck plays the duet's flipping trident slower;
+-- a second lap repeats the same slams and flips at full pace.
+local gentleProfile = { fire = 2.50, slams = 4, recovery = 78, tracking = 2.2, spacing = 6.5, soulSpeed = 5 }
 local profiles = {
     { fire = 1.25, slams = 3, recovery = 100, tracking = 1.7, spacing = 8, soulSpeed = 3.5 },
     { fire = 2.15, slams = 4, recovery = 78,  tracking = 2.2, spacing = 7, soulSpeed = 4 },
@@ -24,7 +27,7 @@ eyeFrames[#eyeFrames + 1] = "empty"
 -- ceiling or back: the floor before each slam, by the number of slams.
 local floorsBySlams = {[3] = {[2] = "up", [3] = "down"}, [4] = {[2] = "up", [4] = "down"}}
 
-local function start(profile, slams, phaseTwo, introductory, extraWarning)
+local function start(profile, slams, phaseTwo, introductory, extraWarning, gentle)
     -- Keep room for a full jump between floor embers; speed up their travel
     -- independently of the bud's warning and the interval between pairs.
     local shotSpeed = phaseTwo and profile.fire * 1.40 or profile.fire
@@ -46,7 +49,8 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     local stage, tick, strikes, aimTicks = introductory and "aim" or "pickup", 0, 0, 0
     local nextPair, recoverAt, returnAt
     local floors = phaseTwo and not introductory and floorsBySlams[slams] or {}
-    local castTicks, castAt, castFloor, glow = slams >= 4 and 30 or 36
+    local castTicks, castAt, castFloor, glow = gentle and 48 or slams >= 4 and 30 or 36
+    local slamming
     local balls = {}
     local leftX, rightX = -Arena.width / 2 - 48, Arena.width / 2 + 16
     local high = Arena.height / 2 - 8
@@ -90,7 +94,7 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
     end
 
     -- The king raises an open hand and the new floor glows; then gravity
-    -- turns and throws the heart onto it. The fire keeps to the lower edge and
+    -- turns and slams the heart onto it. The fire keeps to the lower edge and
     -- the seeds to the upper one, so on the ceiling the seeds are hopped.
     local function cast()
         local age = tick - castAt
@@ -108,7 +112,8 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         glow.alpha = age < castTicks and 0.35 + 0.30 * math.abs(math.sin(age * 0.25)) or 1 - (age - castTicks) / 12
         if age == castTicks then
             blue.Dir(castFloor)
-            blue.SetJump(-3)
+            blue.SetJump(-6)
+            slamming = true
             Audio.PlaySound("switch", 0.45)
         end
         if age >= castTicks + 12 then
@@ -132,7 +137,8 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
             local pose = flowerArt .. (left > 12 and "pod0" or left > 5 and "pod1" or "pod2")
             if bud.spritename ~= pose then bud.Set(pose) end
         end
-        if tick >= nextPair then
+        -- On the first lap the bud holds its next pair while the king casts.
+        if tick >= nextPair and not (gentle and stage == "cast") then
             fireball(leftX, -high, 1)
             if bud then
                 -- Read the opening bud, then duck under the seed or jump the lower fire.
@@ -274,6 +280,12 @@ local function start(profile, slams, phaseTwo, introductory, extraWarning)
         elseif stage == "strike" then strike()
         else done = withdraw() end
         if gravityActive then blue.Update() end
+        -- The slammed heart lands about ten frames after gravity turns.
+        if slamming and blue.CheckIfGrounded() then
+            slamming = false
+            Audio.PlaySound("hammerhit", 0.30)
+            Misc.ShakeScreen(10, 3, true)
+        end
         if phaseTwo then poseKing() end
         if attack.whiteover then attack.whiteover.alpha = math.max(attack.whiteover.alpha - 0.045, 0) end
         return done
@@ -330,8 +342,10 @@ function blueTrident.startPractice()
     local profile = profiles[Encounter.attackTier or 5]
     return start(profile, profile.slams, false)
 end
-function blueTrident.startPhaseTwo(reprise, introductory, extraWarning)
+function blueTrident.startPhaseTwo(reprise, introductory, extraWarning, gentle)
     if introductory then return start(profiles[3], 1, true, true, extraWarning or 0) end
+    -- A longer eye flash too: 0.095 s a frame instead of 0.075.
+    if gentle then return start(gentleProfile, reprise and 4 or 3, true, false, (extraWarning or 0) + 0.16, true) end
     return start(profiles[reprise and 5 or 3], reprise and 4 or 3, true, false, extraWarning or 0)
 end
 return blueTrident

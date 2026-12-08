@@ -8,6 +8,7 @@
 #include "travel.hpp"
 #include "presence.hpp"
 #include "text_render.hpp"
+#include "screenshot.hpp"
 #include <lua.hpp>
 #include <raylib.h>
 #include <algorithm>
@@ -496,6 +497,7 @@ class Menu {
         else if(resetNotice && !resetDone) hint=uiText("Z / Enter  Confirm     X  Back","Z / Enter  Подтвердить     X  Назад");
         label(hint,43,441,16,dim);
         EndMode2D();
+        screenshotOverlay(state.get());
         drawSettingsOverlay();
         EndDrawing();
     }

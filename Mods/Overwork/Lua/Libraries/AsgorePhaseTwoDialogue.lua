@@ -132,12 +132,13 @@ local hardExtras = {
     [16] = {king("Давно я так не дрался.", "I haven't fought like this in years.", "watch"),
             flower("Оно и видно.", "It shows.", "smirk")},
     [18] = {flower("Король... он что, улыбается?", "King... is the human smiling?", "afraid")},
-    [19] = {flower("Король, он даже нож не вытер.", "King, the human hasn't even wiped the knife.", "afraid"),
-            king("Видел.", "I saw.", "watch")},
-    [20] = {flower("Долго ещё? У меня корни горят.", "How much longer? My roots are burning.", "afraid"),
-            king("Потерпи ещё немного.", "Just a little more.", "watch")},
-    [21] = {king("Жена говорила, что я никого не умею прогонять.", "My wife used to say I could never turn anyone away.", "watch"),
-            flower("Она была права. Посмотри, кого ты впустил.", "She was right. Look who you let in.", "smirk")}
+    [19] = {flower("У тебя плащ порван, король.", "Your cloak is torn, King.", "watch"),
+            king("Тори когда-то зашивала его по вечерам.", "Tori used to mend it in the evenings.", "watch"),
+            flower("Больше не зашьёт.", "She won't anymore.", "glare")},
+    [20] = {flower("Знаешь, что самое мерзкое? Ты даже не злишься.", "Know what's the worst part? You're not even angry.", "glare")},
+    -- Turn 10's refusal, reversed: now the king asks for the roots himself.
+    [21] = {king("Цветок. Корни.", "Flower. The roots.", "watch"),
+            flower("Давно бы так.", "About time.", "grin")}
 }
 local hardTurns = {}
 for i, turn in ipairs(turns) do

@@ -51,7 +51,8 @@ local replay = coroutine.create(function()
         assert(phaseTwoHits == hit and phaseTwoRound == hit and not phaseTwoStagger)
         assert(phaseTwoSoulsActive == (hit > 15) and phaseTwoFinalDefense == (hit == goal))
         local routes = phaseTwoSoulsActive and duets or opening
-        drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat, phaseTwoRound)
+        drive = routes.start(phaseTwoPattern, phaseTwoTarget, phaseTwoRepeat,
+                             phaseTwoSoulsActive and phaseTwoSoulLap or phaseTwoRound)
         turns = turns + 1
         waitFor(hit == goal and "ASGORESOULS" or "ACTIONSELECT")
         drive = nil

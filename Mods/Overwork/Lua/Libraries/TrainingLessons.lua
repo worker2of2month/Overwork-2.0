@@ -1,8 +1,9 @@
 -- The training before the battle (Encounters/Training.lua). Chara walks the
--- player through each kind of attack at its gentlest, then lets each SOUL take
--- the heart once, so the battle itself no longer stops to explain them.
--- wave: a first-phase attack and its tier. duet: a phase 2.5 duet, played at
--- its first tier without the actors; its SOUL explains itself when it appears.
+-- player through each kind of first-phase attack at its gentlest. The SOULs
+-- are left out: the player meets them in Asgore's phases, where Chara explains
+-- each one the first time it takes the heart.
+-- wave: a first-phase attack and its tier. duet (still supported): a phase 2.5
+-- duet, played at its first tier without the actors.
 local lessons = {
     {wave = "ASGORE_phase1_trident", tier = 1,
      ru = "Красная рамка - путь трезубца. Уйди из неё до броска.",
@@ -15,15 +16,7 @@ local lessons = {
      en = "HATE builds up. The HATE menu heals and shields. One spell a turn."},
     {wave = "ASGORE_phase1_tridentswing", tier = 1,
      ru = "Глаз вспыхнет. Оранжевый - двигайся, голубой - замри.",
-     en = "His eye will flash. Orange - keep moving. Cyan - stand still."},
-    {duet = "roots",
-     ru = "Потом он отдаст тебе души. Голубая первая.",
-     en = "Later he'll hand you the SOULs. Cyan first."},
-    {duet = "ring", ru = "Оранжевая.", en = "Orange."},
-    {duet = "hedge", ru = "Фиолетовая.", en = "Purple."},
-    {duet = "volley", ru = "Зелёная.", en = "Green."},
-    {duet = "bloom", ru = "Жёлтая.", en = "Yellow."},
-    {duet = "scythes", ru = "И синяя. Последняя.", en = "And blue. The last one."}
+     en = "His eye will flash. Orange - keep moving. Cyan - stand still."}
 }
 
 local text = {

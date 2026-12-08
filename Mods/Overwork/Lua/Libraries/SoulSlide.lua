@@ -1,10 +1,10 @@
 -- The orange SOUL slides and never comes to rest. The arrows turn its heading
--- at a fixed rate, so reversing takes an arc; steering with the slide speeds it
--- up and steering against it slows it, never below the minimum. It bounces off
--- the walls of the 276 x 144 box. Shared by phase two (PhaseTwoSoulBeats) and
--- the barrier (BarrierForge); the route search and the replays simulate the
--- same step to plan ahead.
-local slide = {min = 75, max = 140, turn = 4.5, accel = 300, edgeX = 129, edgeY = 63}
+-- quickly (a quarter turn in about seven frames), so reversing takes a short,
+-- tight arc; its speed stays in a narrow band so the slide is easy to judge. It
+-- bounces off the walls of the 276 x 144 box. Shared by phase two
+-- (PhaseTwoSoulBeats) and the barrier (BarrierForge); the route search and the
+-- replays simulate the same step to plan ahead.
+local slide = {min = 100, max = 130, turn = 13, accel = 500, edgeX = 129, edgeY = 63}
 local M = {rules = slide}
 
 function M.step(x, y, vx, vy, ix, iy, dt)
